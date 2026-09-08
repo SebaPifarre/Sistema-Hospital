@@ -27,16 +27,18 @@ if operando_es_invalido(operando_2):
 
 operando_1 = int(operando_1)
 operando_2 = int(operando_2)
+try:
+    if operador == "+":
+        resultado = suma(operando_1, operando_2)
+    elif operador == "-":
+        resultado = restar(operando_1, operando_2)
+    elif operador == "*":
+        resultado = multiplicar(operando_1, operando_2)
+    elif operador == "/":
+     resultado = division(operando_1, operando_2)
+    else:
+        print("Operador desconocido.")
 
-if operador == "+":
-    resultado = suma(operando_1, operando_2)
-elif operador == "-":
-    resultado = restar(operando_1, operando_2)
-elif operador == "*":
-    resultado = multiplicar(operando_1, operando_2)
-elif operador == "/":
-    resultado = division(operando_1, operando_2)
-else:
-    print("Operador desconocido.")
-
-print("El resultado de la operación es: " + str(resultado))
+    print("El resultado de la operación es: " + str(resultado))
+except Exception as e:
+    print(str(e))
