@@ -2,7 +2,7 @@ from validar_numero import operando_es_invalido
 from resta import restar
 from division import division
 from multiplicacion import multiplicar
-'''Agregar suma cuando lo tenga Emi'''
+from suma import suma
 
 print("Iniciando calculadora...")
 
@@ -29,7 +29,7 @@ operando_1 = int(operando_1)
 operando_2 = int(operando_2)
 
 if operador == "+":
-    pass
+    resultado = suma(operando_1, operando_2)
 elif operador == "-":
     resultado = restar(operando_1, operando_2)
 elif operador == "*":
