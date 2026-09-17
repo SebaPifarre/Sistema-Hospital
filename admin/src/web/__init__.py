@@ -13,4 +13,5 @@ def create_app(static_folder="../../static"):
     app.register_error_handler(401, error.unauthorized)
     app.register_error_handler(500, error.internal_server_error)
 
+
     return app
