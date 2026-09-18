@@ -1,0 +1,51 @@
+body {
+    font-family: Arial, sans-serif;
+    font-style: italic;
+    margin: 0;
+    padding: 0;
+    background-color: #f4f4f9;
+    color: #8800e2;
+}
+
+header {
+    font-family: Arial, sans-serif;
+    font-size:large;
+    background-color: #8800e2;
+    color: white;
+    padding: 1rem 0;
+    text-align: center;
+}
+
+nav {
+    font-family: Arial, sans-serif;
+    background-color: #05003c;
+    color: white;
+    padding: 0.5rem;
+    text-align: center;
+}
+
+nav a {
+    font-family: Arial, sans-serif;
+    color: white;
+    text-decoration: none;
+    margin: 0 10px;
+}
+
+nav a:hover {
+    font-family: Arial, sans-serif;
+    text-decoration: underline;
+}
+
+main {
+    padding: 2rem;
+    min-height: calc(100vh - 160px);
+}
+
+footer {
+    font-family: Arial, sans-serif;
+    background-color: #ff18c5;
+    color: white;
+    text-align: center;
+    padding: 1rem 0;   
+}
+
