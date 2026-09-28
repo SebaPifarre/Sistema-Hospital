@@ -1,7 +1,7 @@
 services:
   bd:
     image: postgres:16.15-trixie
-    enviroment:
+    environment:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: admin
       POSTGRES_DB: proyecto
