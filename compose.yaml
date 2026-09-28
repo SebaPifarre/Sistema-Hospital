@@ -1,0 +1,21 @@
+services:
+  bd:
+    image: postgres:16.15-trixie
+    enviroment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: proyecto
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+  
+  backend:
+    build: ./admin
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./admin:/app
+
+volumes:
+  pgdata:
