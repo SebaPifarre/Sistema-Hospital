@@ -30,10 +30,6 @@ instance/
 .env
 .env.*
 
-# Poetry / dependency lock handling
-poetry.toml
-poetry.lock
-
 # IDE settings
 .vscode/
 .idea/
