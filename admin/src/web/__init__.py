@@ -3,7 +3,7 @@ from flask import render_template
 from src.web.handlers import error
 from src.core import database
 
-from config import config
+from src.config import config
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
