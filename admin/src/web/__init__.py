@@ -2,9 +2,12 @@ from flask import Flask
 from flask import render_template
 from src.web.handlers import error
 
-def create_app(static_folder="../../static"):
+from config import Config
+
+def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
+    app.config.from_object(Config[env])
     @app.route('/')
     def home():
         return render_template('home.html')
