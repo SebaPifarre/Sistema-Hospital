@@ -4,5 +4,5 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class permissions(BaseModel):
+class Permission(BaseModel):
     rol: Mapped[str] = mapped_column(String(100)) 

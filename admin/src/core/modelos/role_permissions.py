@@ -4,6 +4,6 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class RolePermissions(BaseModel):
+class RolePermission(BaseModel):
     role_id: Mapped[int]  # FK a la tabla de roles.
     permission_id: Mapped[int]   # FK a la table de permisos,
