@@ -17,6 +17,6 @@ class Personal(BaseModel):
 
     menu_id: Mapped[int] = mapped_column() # FK a la tabla de menus
 
-    activo: Mapped[bool] = mapped_column()
+   # activo: Mapped[bool] = mapped_column()
     
 

@@ -9,4 +9,4 @@ class Cupo(BaseModel):
     id_sector: Mapped[int] = mapped_column() #fk al sector perteneciente
     id_tipo_comida: Mapped[int] = mapped_column() #fk al tipo de comida perteneciente
     cantidad_de_comensales: Mapped[int] = mapped_column()
-    activo: Mapped[bool] = mapped_column()
+    #activo: Mapped[bool] = mapped_column()
