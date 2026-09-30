@@ -1,10 +1,16 @@
 from flask import Flask
 from flask import render_template
-from web.handlers import error
-from flask import Flask, abort
+from src.web.handlers import error
+from src.core import database
 
-def create_app(static_folder="../../static"):
+from config import config
+
+def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
+
+    app.config.from_object(config[env])
+
+    database.init_app(app)
 
     @app.route('/')
     def home():
@@ -14,13 +20,10 @@ def create_app(static_folder="../../static"):
     app.register_error_handler(401, error.unauthorized)
     app.register_error_handler(500, error.internal_server_error)
 
-#para probar errores 401 y 500
-    @app.route('/error-401')
-    def error_401():
-        abort(401)
+    @app.cli.command('reset-db')
+    def reset_db():
+        database.reset_db()
+        print("Database reset completed.")
 
-    @app.route('/error-500')
-    def error_500():
-        abort(500)
 
     return app
