@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class pedido(baseModel):
+class pedido(BaseModel):
     _tablename__ = "pedidos"
     id_periodicidad: Mapped[int] = mapped_column() #fk a la perioricidad ??
     fecha_inicio: Mapped[datetime] = mapped_column(DateTime, default=func.now())

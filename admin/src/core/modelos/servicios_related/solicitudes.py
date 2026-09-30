@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class solicitudes(baseModel):
+class solicitudes(BaseModel):
     _tablename_ = "solicitudes"
     id_personal: Mapped[int] = mapped_column() #fk al personal al que pertenece la solicitud
     id_pedido: Mapped[int] #fk al pedido al que pertenece la solicitud
