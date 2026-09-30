@@ -25,3 +25,7 @@ def reset_db():
 
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)
+
+def init_db():
+    import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
+    BaseModel.metadata.create_all(db.engine)
