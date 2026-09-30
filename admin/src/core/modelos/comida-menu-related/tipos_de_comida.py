@@ -4,5 +4,6 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class Rol(BaseModel):
-    rol: Mapped[str] = mapped_column(String(50)) # Jefe de Servicio, Servicio Alimentación, Sector Comedor, Admin.
+class TipoDeComida(BaseModel):
+    __tablename__ = "tipos_de_comida"
+    tipo: Mapped[str] = mapped_column(String(100))  # Desayuno, Almuerzo, Cena, Merienda.
