@@ -12,6 +12,9 @@ def create_app(env='development', static_folder="../../static"):
 
     database.init_app(app)
 
+    with app.app_context():   # Esto es para probar el deplyo 
+        database.init_db()
+
     @app.route('/')
     def home():
         return render_template('home.html')
@@ -24,6 +27,5 @@ def create_app(env='development', static_folder="../../static"):
     def reset_db():
         database.reset_db()
         print("Database reset completed.")
-
 
     return app
