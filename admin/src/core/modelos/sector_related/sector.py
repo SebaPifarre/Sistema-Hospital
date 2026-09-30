@@ -1,4 +1,4 @@
-from admin.src.core.database import BaseModel
+from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String
 from datetime import datetime

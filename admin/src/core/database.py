@@ -21,4 +21,7 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     __abstract__ = True
 
 def reset_db():
-    pass
+    import src.core.modelos
+
+    BaseModel.metadata.drop_all(db.engine)
+    BaseModel.metadata.create_all(db.engine)

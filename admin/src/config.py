@@ -1,4 +1,5 @@
 import os
+from dotenv import load_dotenv
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'mysecretkey')
@@ -7,6 +8,7 @@ class Config:
 
 
 class DevelopmentConfig(Config):
+    load_dotenv()  
     TESTING = False
     DB_USER = os.environ.get('DB_USER', 'admin')
     DB_PASSWORD = os.environ.get('DB_PASSWORD', 'admin')

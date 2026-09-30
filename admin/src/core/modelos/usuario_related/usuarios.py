@@ -1,9 +1,8 @@
-from admin.src.core.database import BaseModel
+from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
-from core.modelos import Rol, Sector
 
 class Usuario(BaseModel):
     __tablename__ = "usuarios"
@@ -13,6 +12,6 @@ class Usuario(BaseModel):
     apellido:  Mapped[str] = mapped_column(String(100))
     dni:  Mapped[int] = mapped_column()
     contrasenia:  Mapped[str] = mapped_column(String(100))
-    activo:  Mapped[bool] = mapped_column
+    activo:  Mapped[bool] = mapped_column()
     # Chequear si esto está bien (tipo x el 'opcional')
     sector_id: Mapped[int] = mapped_column(nullable=True)  # FK a la tabla de sectores, solo para JDS.
