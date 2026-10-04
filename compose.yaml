@@ -18,6 +18,9 @@ services:
 
   backend:
     build: ./admin
+    environment:
+      DB_HOST: bd
+      DB_NAME: proyecto
     ports:
       - "5000:5000"
     volumes:

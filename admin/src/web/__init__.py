@@ -13,7 +13,7 @@ def create_app(env='development', static_folder="../../static"):
 
     database.init_app(app)
 
-    with app.app_context():   # Esto es para probar el deplyo 
+    with app.app_context():   # Esto es para probar el deploy
         database.init_db()
 
     @app.route('/')
