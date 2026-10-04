@@ -12,4 +12,5 @@ class solicitudes(BaseModel):
     id_menu: Mapped[int] = mapped_column() #fk al menu que se solicita
     id_estado: Mapped[int] = mapped_column() #fk al estado de la solicitud
     id_tipo_solicitud: Mapped[int] = mapped_column() #fk al tipo de solicitud
-    #id_entrega: Mapped[int | None] = mapped_column(nullable=True) #fk a la entrega que pertenece la solicitud
+    id_entrega: Mapped[int | None] = mapped_column(nullable=True) #fk a la entrega que pertenece la solicitud
+    fecha_para_retiro: Mapped[datetime] = mapped_column() #fecha en que se retira la 
