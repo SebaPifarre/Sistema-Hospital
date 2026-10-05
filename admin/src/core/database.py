@@ -18,6 +18,7 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), onupdate=func.now()
     )
+    activo: Mapped[bool] = mapped_column(default=False)  # Para borrado lógico
     __abstract__ = True
 
 def reset_db():
