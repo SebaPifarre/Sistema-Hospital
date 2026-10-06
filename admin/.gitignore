@@ -29,6 +29,7 @@ instance/
 *.db
 .env
 .env.*
+flaske-session/
 
 # IDE settings
 .vscode/
