@@ -18,6 +18,7 @@ def create_app(env='development', static_folder="../../static"):
 
     @app.route('/')
     def home():
+        flash("Mensaje de prueba", "success")
         return render_template('home.html')
 
     app.register_error_handler(404, error.not_found)
