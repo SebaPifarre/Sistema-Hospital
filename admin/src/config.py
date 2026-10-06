@@ -1,10 +1,19 @@
+from datetime import timedelta
 import os
 from dotenv import load_dotenv
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'mysecretkey')
     TESTING = False
-    SESSION_TYPE = 'filesystem'
+    SESSION_TYPE = 'cachelib'
+
+    SESSION_PERMANENT = True
+
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=1)
+
+    SESSION_COOKIE_HTTPONLY = True
+
+    SESSION_COOKIE_SAMESITE = 'Lax'
 
 
 class DevelopmentConfig(Config):

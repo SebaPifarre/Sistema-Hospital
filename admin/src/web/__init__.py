@@ -1,9 +1,9 @@
-from flask import Flask
+from flask import Flask, session
 from flask import render_template
+from flask_session import Session
 from src.web.handlers import error
 from src.core import database
 
-from src.config import config
 from src.config import config
 
 def create_app(env='development', static_folder="../../static"):
@@ -11,13 +11,16 @@ def create_app(env='development', static_folder="../../static"):
 
     app.config.from_object(config[env])
 
+    Session(app)
+
     database.init_app(app)
 
-    with app.app_context():   # Esto es para probar el deploy
+    with app.app_context():   # Esto es para probar el deplyo 
         database.init_db()
 
     @app.route('/')
     def home():
+        session['x'] = 1
         return render_template('home.html')
 
     app.register_error_handler(404, error.not_found)
