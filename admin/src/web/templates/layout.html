@@ -18,9 +18,12 @@
         <h1>Grupo 27</h1>
         {% endblock %}
     </header> -->
-    <nav>
-        <li></li><a href="#">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
-        <li><a href="#"> Cerrar sesión</a></li>
+    <nav class="navbar">
+        <ul>
+            <li><a href="#">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
+            <li><a href="#"> Cerrar sesión</a></li>
+        </ul>
+        
     </nav>
 
     <!-- Botón para cerrar o abrir el menú.-->

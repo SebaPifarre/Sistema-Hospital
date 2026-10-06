@@ -102,3 +102,13 @@ footer {
     font-size: 20px;
     color: white;
 }
+
+.navbar ul {
+    display: flex;
+    justify-content: flex-end;   /* a la derecha */
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
