@@ -50,13 +50,27 @@
         <a href="#" class="close-btn" onclick="toggleMenu()">&times;</a>
         <ul>
             <!-- Cuando estén las rutas a las páginas correspondientes las reemplazamos en # -->
-
             
             <!-- para que se marque en qué sección estamos actualmente: -->
-            <li><a href="#">Gestión de usuarios</a></li>
-            <li><a href="#">Gestión de sectores</a></li>
-            <li><a href="#">Gestión de personal</a></li>
-            <li><a href="#">Gestión de tipos de menú</a></li>
+             <!-- lo del radio lo que hace es que el navegador se va a acordar de qué radio está marcado, y el css le da estilo con :checked. 
+              Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
+
+            <li>
+                <input type="radio" name="menu-opcion" id="op-usuarios" checked>
+                <label for="op-usuarios">Gestión de usuarios</label>
+            </li>
+            <li>
+                <input type="radio" name="menu-opcion" id="op-sectores">
+                <label for="op-sectores">Gestión de sectores</label>
+            </li>
+            <li>
+                <input type="radio" name="menu-opcion" id="op-personal">
+                <label for="op-personal">Gestión de personal</label>
+            </li>
+            <li>
+                <input type="radio" name="menu-opcion" id="op-tipos">
+                <label for="op-tipos">Gestión de tipos de menú</label>
+            </li>
         </ul>
     </aside>
         
