@@ -5,7 +5,7 @@ from src.core.database import db
 class ServicioSector: # aca el modelo se comunica con la bd
 
     def get_all_sectores():
-        return db.session.execute(select(Sector)).scalars().all()
+        return db.session.scalars(select(Sector).where(Sector.activo)).all()
 
     def get_sector_by_id(id):
         return db.session.get(Sector, id)
@@ -16,4 +16,10 @@ class ServicioSector: # aca el modelo se comunica con la bd
         db.session.commit()
         return sector_nuevo
 
-    
+    def delete_sector(id):
+        sector_eliminar = db.session.get_sector_by_id(id)
+        if sector_eliminar is None:
+            return False
+        sector_eliminar.activo = False;
+        db.session.commit()
+        return True
