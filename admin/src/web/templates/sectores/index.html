@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+
+{% block title %}Sectores{% endblock %}
+
+{% block content %}
+<h1>Sectores</h1>
+{% if sectores %}
+    <table>
+        <thead>
+            <tr><th>Nombre</th><th>Descripcion</th></tr>
+        </thead>
+        <tbody>
+                {% for sec in sectores %}
+                <tr><td>{{ sec.nombre }}</td><td>{{ sec.descripcion }}</td></tr>
+                {% endfor %}
+            
+        </tbody>
+    </table>
+{% else %}
+    <tr><td>No hay sectores cargados</td></tr>
+{% endif %}
+{% endblock %}

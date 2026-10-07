@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+
+{% block content%}
+<h1>Crear un sector</h1>
+<form method="post">
+    <label for="nombre">Nombre</label>
+    <input id="nombre" name="nombre" value="{{ datos.nombre }}">
+
+    <label for="descripcion">Descripcion</label>
+    <input id="descripcion" name="descripcion" value="{{ datos.descripcion }}">
+
+    <button type="submit">Guardar</button>
+    <a href="{{ url_for('sectores.pagina_principal') }}">Volver</a>
+</form>
+{% endblock %}
