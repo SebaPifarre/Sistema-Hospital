@@ -1,8 +1,9 @@
-from flask import Flask, session
+from flask import Flask
 from flask import render_template
 from flask_session import Session
 from src.web.handlers import error
 from src.core import database
+from src.web.controllers.auth import auth_bp
 
 from src.config import config
 
@@ -13,8 +14,6 @@ def create_app(env='development', static_folder="../../static"):
 
     app.config.from_object(config[env])
 
-    Session(app)
-
     database.init_app(app)
     session.init_app(app)
 
@@ -23,9 +22,10 @@ def create_app(env='development', static_folder="../../static"):
 
     @app.route('/')
     def home():
-        session['x'] = 1
         return render_template('home.html')
 
+
+    app.register_blueprint(auth_bp)
     app.register_error_handler(404, error.not_found)
     app.register_error_handler(401, error.unauthorized)
     app.register_error_handler(500, error.internal_server_error)
