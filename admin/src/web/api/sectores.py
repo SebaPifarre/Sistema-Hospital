@@ -27,10 +27,16 @@ def post_sector():
 
 @bp.put("/<int:id_sector>")
 def put_sector(id_sector):
-    # modificar sector
-    return 0
+    req_body = request.get_json()
+    datos = SectorPOST.model_validate(req_body)
+    sector_modificado = ServicioSector.modify_sector(id_sector, datos.nombre, datos.apellido)
+    if sector_modificado is None:
+        return jsonify({"error": "Sector no encontrado"}), 404
+    return jsonify({"data": SectorGET.model_validate(sector_modificado).model_dump()})
 
 @bp.delete("/<int:id_sector>")
 def delete_sector(id_sector):
-    # eliminar sector 
-    return 0
+    pude_eliminar = ServicioSector.delete_sector(id_sector)
+    if not pude_eliminar:
+        return jsonify({"error": "Sector no encontrado"}), 404
+    return "", 204
