@@ -6,6 +6,8 @@ from src.core import database
 
 from src.config import config
 
+session = Session()
+
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
@@ -14,6 +16,7 @@ def create_app(env='development', static_folder="../../static"):
     Session(app)
 
     database.init_app(app)
+    session.init_app(app)
 
     with app.app_context():   # Esto es para probar el deplyo 
         database.init_db()
