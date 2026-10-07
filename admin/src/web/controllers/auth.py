@@ -32,6 +32,11 @@ def authenticate():
     # session.clear()
     # session['user_id'] = user.id
     # session['user_email'] = user.correo_electronico
+
+
+    # tengo que agregar los permisos a la sesion
+
+
     # flash('Bienvenido, {}!'.format(user.nombre), 'success')
     # return redirect(url_for('home'))
 
