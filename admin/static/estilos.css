@@ -1,3 +1,4 @@
+/*Body -------------------------------------------*/
 body {
     font-family: Verdana, sans-serif;
     font-style: normal;
@@ -6,6 +7,9 @@ body {
     background-color: #dbecec;
     color: #163d50;
 }
+/*Fin body-------------------------------------------*/
+
+/*Header -------------------------------------------*/
 
 header {
     font-family: Arial, sans-serif;
@@ -16,6 +20,9 @@ header {
     text-align: center;
 }
 
+/*fin header -------------------------------------------*/
+
+/*Nav barrrrrr -------------------------------------------*/
 nav {
     display: flex !important;
     font-family: Verdana, sans-serif;
@@ -52,7 +59,7 @@ nav a {
     display: flex;
     align-items: center;
     gap: 2.1rem;
-    list-style: none;   /* removes bullets */
+    list-style: none;   
     margin: 0;
     padding: 0;
 }
@@ -100,10 +107,18 @@ nav a:hover {
     padding: 0;
 }
 
+/*Fin navbar -------------------------------------------*/
+
+/*main-------------------------------------------*/
+
 main {
     padding: 2rem;
     min-height: calc(100vh - 160px);
 }
+
+/*fin main -------------------------------------------*/
+
+/*footer-------------------------------------------*/
 
 footer {
     font-family: Verdana, sans-serif;
@@ -112,6 +127,10 @@ footer {
     text-align: center;
     padding: 1rem 0;   
 }
+
+/*fin footer -------------------------------------------*/
+
+/*menú -------------------------------------------*/
 
 .menu-btn {
     position: block;
@@ -202,3 +221,4 @@ footer {
   }
 
 
+/*fin menú -------------------------------------------*/
