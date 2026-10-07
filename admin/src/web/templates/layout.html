@@ -19,9 +19,26 @@
         {% endblock %}
     </header> -->
     <nav class="navbar">
-        <ul>
-            <li><a href="#">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
-            <li><a href="#"> Cerrar sesión</a></li>
+
+        <a href="/" class="nav-logo">
+            <img src="{{url_for('static', filename='images/logo-hospital-real.png')}}" alt="Logo del hospital">
+        </a>
+
+        <ul class="nav-links">
+            <!-- Esta parte es todo para el loguito que va con los mensajes. -->
+            <a href="#" class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                Mensajes
+              </a>
+
+            <li><a href="#" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
+
+            <li><a href="#" class="nav-btn"> Cerrar sesión</a></li>
         </ul>
         
     </nav>
@@ -32,6 +49,10 @@
     <aside id="sidebar" class="sidebar">
         <a href="#" class="close-btn" onclick="toggleMenu()">&times;</a>
         <ul>
+            <!-- Cuando estén las rutas a las páginas correspondientes las reemplazamos en # -->
+
+            
+            <!-- para que se marque en qué sección estamos actualmente: -->
             <li><a href="#">Gestión de usuarios</a></li>
             <li><a href="#">Gestión de sectores</a></li>
             <li><a href="#">Gestión de personal</a></li>
@@ -41,6 +62,7 @@
         
 
     <main>
+        <!-- Acá cada uno va a completar con la info de sus páginas -->
         {% block content %}
         {% endblock %}
     </main>

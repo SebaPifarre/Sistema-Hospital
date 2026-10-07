@@ -18,8 +18,8 @@ def create_app(env='development', static_folder="../../static"):
 
     @app.route('/')
     def home():
-        session["nombre"] = "Juli"
-        session["apellido"] = "Murias" 
+        session["nombre"] = "Sesión de"
+        session["apellido"] = "Prueba" 
         flash("Mensaje de prueba", "success")
         return render_template("home.html")
 
