@@ -16,6 +16,7 @@ def pagina_principal():
 def formulario_alta():
     return render_template("sectores/form.html", datos={})
 
+"""
 bp.post("/")
 def dar_de_alta():
     try:
@@ -23,5 +24,4 @@ def dar_de_alta():
     except ValidationError as e:
         errores = {}
         for err in e.errors():
-            
-        
+"""
