@@ -1,5 +1,6 @@
 from datetime import timedelta
 import os
+from cachelib.file import FileSystemCache
 from dotenv import load_dotenv
 
 class Config:
@@ -14,6 +15,10 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
 
     SESSION_COOKIE_SAMESITE = 'Lax'
+
+    SESSION_CACHELIB = FileSystemCache(cache_dir='flask_session', threshold=500)
+
+    SESSION_USE_SIGNER = True
 
 
 class DevelopmentConfig(Config):

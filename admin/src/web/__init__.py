@@ -7,7 +7,7 @@ from src.web.controllers.auth import auth_bp
 
 from src.config import config
 
-session = Session()
+server_session = Session()
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
@@ -15,7 +15,7 @@ def create_app(env='development', static_folder="../../static"):
     app.config.from_object(config[env])
 
     database.init_app(app)
-    session.init_app(app)
+    server_session.init_app(app)
 
     with app.app_context():   # Esto es para probar el deplyo 
         database.init_db()
