@@ -9,6 +9,11 @@ def init_app(app): # Esto se llama desde la app factory
     db.init_app(app)
     return db
 
+class ValidacionException(Exception):
+    def __init__(self, errores):
+        super().__init__("Datos invalidos")
+        self.errores = errores  
+
 class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     """Base model class for all models."""
    

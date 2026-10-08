@@ -1,12 +1,8 @@
-from pydantic import BaseModel as Schema, ConfigDict, Field
+from marshmallow import Schema, fields, validate
 
-class SectorPOST(Schema):
-    model_config = ConfigDict(str_strip_whitespace=True) # Que borre los espacios en blanco
-    nombre: str = Field(min_length=1, max_length=100)
-    descripcion: str = Field(max_length=200)
+class SectorSchema(Schema):
+    id = fields.Int(dump_only=True)  # solo sale en las respuestas, no se acepta de entrada
+    nombre = fields.Str(required=True, validate=validate.Length(min=1, max=100, error="Debe tener entre {min} y {max} caracteres"))
+    descripcion = fields.Str(required=True, validate=validate.Length(max=200))
 
-class SectorGET(Schema):
-    model_config = ConfigDict(from_attributes=True)
-    id: int
-    nombre: str
-    descripcion: str
+sector_schema = SectorSchema()

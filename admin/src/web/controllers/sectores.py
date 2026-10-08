@@ -1,8 +1,7 @@
-from pydantic import ValidationError
+from src.core.database import ValidacionException
+from src.core.modelos.sector_related.sector import Sector
 from src.core.servicios.servicio_sectores import ServicioSector
-from src.web.schemas.sectores import SectorPOST
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-
 
 # endpoints de la pagina, devuelven HTML
 
@@ -16,12 +15,18 @@ def pagina_principal():
 def formulario_alta():
     return render_template("sectores/form.html", datos={})
 
-"""
-bp.post("/")
+
+@bp.post("/nuevo")
 def dar_de_alta():
+    nom = request.form.get("nombre")
+    desc = request.form.get("descripcion")
     try:
-        datos = SectorPOST.model_validate(request.form)
-    except ValidationError as e:
-        errores = {}
-        for err in e.errors():
-"""
+        Sector.validar(nom, desc)
+    except ValidacionException as e:
+        for err in e.errores.values():
+            flash(err, "error")
+        return render_template("sectores/form.html", datos=request.form), 400
+
+    ServicioSector.create_sector(nom, desc)
+    flash("Sector creado", "success")
+    return redirect(url_for("sectores.pagina_principal"))

@@ -8,7 +8,10 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return db.session.scalars(select(Sector).where(Sector.activo)).all()
 
     def get_sector_by_id(id):
-        return db.session.get(Sector, id)
+        aux = db.session.get(Sector, id)
+        if (aux is None or aux.activo == False):
+            return None
+        return aux
 
     def create_sector(nombre, descripcion):
         sector_nuevo = Sector(nombre=nombre, descripcion = descripcion)
@@ -17,7 +20,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return sector_nuevo
 
     def delete_sector(id):
-        sector_eliminar = db.session.get_sector_by_id(id)
+        sector_eliminar = ServicioSector.get_sector_by_id(id)
         if sector_eliminar is None:
             return False
         sector_eliminar.activo = False;
@@ -25,7 +28,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return True
 
     def modify_sector(id, nombre, descripcion):
-        sector_modificar = db.session.get_sector_by_id(id)
+        sector_modificar = ServicioSector.get_sector_by_id(id)
         if sector_modificar is None:
             return None
         sector_modificar.nombre = nombre
