@@ -5,5 +5,5 @@ from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
 class estados(BaseModel):
-    _tablename_ = "estados"
+    __tablename_ = "estados"
     nombre: Mapped[str] = mapped_column(String(100))
