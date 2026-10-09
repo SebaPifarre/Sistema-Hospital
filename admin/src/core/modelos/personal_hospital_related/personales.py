@@ -1,21 +1,24 @@
+from typing import Optional
+
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, ForeignKey, func, String
 from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Personal(BaseModel):
     __tablename__ = "personales"
-    dni: Mapped[int] = mapped_column()
+    dni: Mapped[int] = mapped_column(unique=True)
     nombre: Mapped[str] = mapped_column(String(100))
-    apellido: Mapped[int] = mapped_column(String(100))
+    apellido: Mapped[str] = mapped_column(String(100))
 
-    id_tipo_personal: Mapped[int] = mapped_column() # FK a su tipo (residente o personal fijo)
-
+    id_tipo_personal: Mapped[int] = mapped_column(ForeignKey("tipos_personal_hospital.id")) # FK a su tipo (residente o personal fijo)
+    tipo_personal: Mapped["TipoPersonalHospital"] = relationship("TipoPersonalHospital")
      # Chequear si esto está bien (tipo x el 'opcional')
-    sector_id: Mapped[int] = mapped_column(nullable=True)  # FK a la tabla de sectores (si o si personal fijo, residentes opcional).
+    sector_id: Mapped[int | None] = mapped_column(ForeignKey("sectores.id"))  # FK a la tabla de sectores (si o si personal fijo, residentes opcional).
+    sector: Mapped[Optional["Sector"]] = relationship("Sector")
 
-    menu_id: Mapped[int] = mapped_column() # FK a la tabla de menus
+    menu_id: Mapped[int] = mapped_column(ForeignKey("menus.id")) # FK a la tabla de menus
 
    # activo: Mapped[bool] = mapped_column()
     
