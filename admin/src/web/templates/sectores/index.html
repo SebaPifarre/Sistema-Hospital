@@ -11,7 +11,13 @@
         </thead>
         <tbody>
                 {% for sec in sectores %}
-                <tr><td>{{ sec.nombre }}</td><td>{{ sec.descripcion }}</td></tr>
+                <tr>
+                    <td>{{ sec.nombre }}</td>
+                    <td>{{ sec.descripcion }}</td>
+                    <td>
+                        <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}">Modificar</a>
+                    </td>
+                </tr>
                 {% endfor %}
             
         </tbody>

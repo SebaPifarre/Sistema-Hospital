@@ -13,6 +13,12 @@ class ServicioSector: # aca el modelo se comunica con la bd
             return None
         return aux
 
+    def get_sector_by_nombre(nombre):
+        aux = db.session.get(Sector, nombre)
+        if (aux is None or aux.activo == False):
+            return None
+        return aux
+
     def create_sector(nombre, descripcion):
         sector_nuevo = Sector(nombre=nombre, descripcion = descripcion)
         db.session.add(sector_nuevo)
