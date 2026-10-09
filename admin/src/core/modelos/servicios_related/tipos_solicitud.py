@@ -6,4 +6,4 @@ from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
 class tipos_solicitud(BaseModel):
     __tablename_ = "tipos_solicitud"
-    nombre: Mapped[str] = mapped_column(String(100))
+    nombre: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
