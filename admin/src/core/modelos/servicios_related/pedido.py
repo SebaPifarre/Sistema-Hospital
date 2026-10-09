@@ -1,14 +1,20 @@
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
 class pedido(BaseModel):
     __tablename__ = "pedidos"
-    id_periodicidad: Mapped[int] = mapped_column() #fk a la perioricidad ??
-    fecha_inicio: Mapped[datetime] = mapped_column(DateTime, default=func.now())
+
+    # Restricción: No registrar más de un pedido para el mismo sector y fecha de inicio
+    __table_args__ = (
+        UniqueConstraint("id_sector", "fecha_inicio", name="uq_pedido_sector_fecha"),
+    )
+
+    id_periodicidad: Mapped[int] = mapped_column(ForeignKey("periodicidades.id")) #fk a la perioricidad 
+    fecha_inicio: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False)
     fecha_fin: Mapped[datetime | None] = mapped_column(DateTime, nullable = True)
-    id_sector: Mapped[int] = mapped_column() #fk al sector perteneciente
-    id_estado: Mapped[int] = mapped_column() #fk al estado del pedido
-    #id_jefe_de_servicio: Mapped[int] = mapped_column() #fk al jefe de servicio que realiza el pedido????
+    id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=False) #fk al sector perteneciente
+    id_estado: Mapped[int] = mapped_column(ForeignKey("estados.id"), nullable=False) #fk al estado del pedido
+        
