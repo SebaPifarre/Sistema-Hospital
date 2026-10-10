@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
+
 class Menu(BaseModel):
     __tablename__ = "menus"
     name: Mapped[str] = mapped_column(String(255))

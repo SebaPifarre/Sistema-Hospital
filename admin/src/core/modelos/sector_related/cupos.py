@@ -6,6 +6,7 @@ from sqlalchemy.orm  import Mapped, mapped_column, relationship
 if TYPE_CHECKING:   # Es para que no marque sector en amarillo nomas
     from src.core.modelos.sector_related.sector import Sector
 
+
 class Cupo(BaseModel):
     __tablename__ = "cupos"
     __table_args__ = (UniqueConstraint("id_sector", "id_tipo_comida"),)

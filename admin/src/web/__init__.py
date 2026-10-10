@@ -2,6 +2,7 @@ from flask import Flask, flash, session, request
 from flask import render_template
 from src.web.handlers import error
 from src.core import database
+from src.web.controllers.usuarios import usuarios_bp
 from src.config import config
 from src.config import config
 from src.web.api.init import api_bp

@@ -6,6 +6,7 @@ from sqlalchemy.orm  import Mapped, mapped_column, relationship
 if TYPE_CHECKING:   # Es para que no marque cupos en amarillo nomas
     from src.core.modelos.sector_related.cupos import Cupo
 
+
 class Sector(BaseModel):
     __tablename__ = "sectores"
     nombre: Mapped[str] = mapped_column(String(100))  
