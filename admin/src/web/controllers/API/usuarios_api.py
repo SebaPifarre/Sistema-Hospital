@@ -1,6 +1,6 @@
 
 from flask import Blueprint, request, jsonify
-from src.core.servicios import usuario_servicio
+from src.core.servicios.usuario_servicio import usuario_servicio
 from src.core.schemas import usuario_schema
 from src.core.validaciones.validador_usuario import validar_campos, validar_act
 

@@ -1,6 +1,7 @@
 from functools import wraps
 from flask import session, abort, flash, redirect, url_for
-from src.core.servicios import usuario_servicio, rol_service
+from src.core.servicios.usuario_servicio import usuario_servicio
+from src.core.servicios.rol_service import rol_service
 
 servicio = usuario_servicio()
 def requiere_permiso(nombre_permiso):
