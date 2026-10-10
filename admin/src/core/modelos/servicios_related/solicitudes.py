@@ -1,10 +1,12 @@
+from core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
+from core.modelos.servicios_related.pedido import Pedido
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
-class solicitudes(BaseModel):
+class Solicitud(BaseModel):
     __tablename__ = "solicitudes"
 
     # Retsriccion: 
@@ -12,8 +14,8 @@ class solicitudes(BaseModel):
     __table_args__ = ( #__table_args__ es donde pongo configuración a nivel tabla (como restricciones, por ej).
         UniqueConstraint(
             "id_personal", "id_sector", "fecha_para_retiro", "id_tipo_comida",
-            name="uq_solicitud_personal_sector_fecha_tipo_comida"
-        )
+            name="uq_solicitud_personal_sector_fecha_tipo_comida",
+        ),
     )
 
     id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=False) #fk al sector al que pertenece la solicitud
@@ -33,3 +35,7 @@ class solicitudes(BaseModel):
     id_entrega: Mapped[int | None] = mapped_column(ForeignKey("entregas.id"), nullable=True) #fk a la entrega que pertenece la solicitud
 
     fecha_para_retiro: Mapped[datetime] = mapped_column(nullable=False) #fecha en que se retira la 
+
+    # Relationships
+    tipo_comida: Mapped["TipoDeComida"] = relationship()
+    pedido: Mapped["Pedido"] = relationship(back_populates="solicitudes")

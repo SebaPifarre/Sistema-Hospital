@@ -1,10 +1,11 @@
+from core.modelos.servicios_related.solicitudes import Solicitud
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
-class pedido(BaseModel):
+class Pedido(BaseModel):
     __tablename__ = "pedidos"
 
     # Restricción: No registrar más de un pedido para el mismo sector y fecha de inicio
@@ -18,3 +19,6 @@ class pedido(BaseModel):
     id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=False) #fk al sector perteneciente
     id_estado: Mapped[int] = mapped_column(ForeignKey("estados.id"), nullable=False) #fk al estado del pedido
         
+    solicitudes: Mapped[list["Solicitud"]] = relationship(
+        back_populates="pedido", cascade="all, delete-orphan"
+    )
