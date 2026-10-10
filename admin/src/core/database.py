@@ -1,5 +1,5 @@
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, func, String, select
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
@@ -21,12 +21,39 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     activo: Mapped[bool] = mapped_column(default=True)  # Para borrado lógico
     __abstract__ = True
 
+TIPOS_PERSONAL = ("Residente", "Personal Fijo")
+
+def seed_tipos_personal():
+    # Carga los tipos de personal predefinidos. Si ya existen no los toca, asi que se puede llamar en cada arranque.
+    
+    from src.core.modelos import TipoPersonalHospital
+    for nombre in TIPOS_PERSONAL:
+        existente = db.session.scalar(select(TipoPersonalHospital).where(TipoPersonalHospital.nombre == nombre))
+        if existente is None:
+            db.session.add(TipoPersonalHospital(nombre=nombre))
+    db.session.commit()
+
+MENUS = ("General", "Vegetariano", "Celíaco")
+
+def seed_menus():
+    # Igual que los tipos de personal: carga los tipos de menu que falten y deja los que ya estan.
+    from src.core.modelos import Menu
+    for nombre in MENUS:
+        existente = db.session.scalar(select(Menu).where(Menu.name == nombre))
+        if existente is None:
+            db.session.add(Menu(name=nombre))
+    db.session.commit()
+
 def reset_db():
     import src.core.modelos
 
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)
+    seed_tipos_personal()
+    seed_menus()
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
     BaseModel.metadata.create_all(db.engine)
+    seed_tipos_personal()
+    seed_menus()
