@@ -1,0 +1,95 @@
+{% extends "layout.html" %}
+
+{% set editando = request.endpoint.endswith("modificar") %}
+{% set titulo = "Modificar personal" if editando else "Nuevo personal" %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='personal.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="form-sector" aria-labelledby="titulo-form">
+  <h1 id="titulo-form">{{ titulo }}</h1>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  <form method="post" action="{{ accion }}">
+    <p class="campo">
+      <label for="dni">DNI <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="dni" name="dni" value="{{ datos.dni or '' }}"
+             required inputmode="numeric" pattern="[0-9]{7,8}" maxlength="8" autocomplete="off"
+             aria-describedby="dni-ayuda">
+      <span id="dni-ayuda" class="campo__ayuda">7 u 8 dígitos, sin puntos. No puede repetirse con otra persona.</span>
+    </p>
+
+    <p class="campo">
+      <label for="nombre">Nombre <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="nombre" name="nombre" value="{{ datos.nombre or '' }}"
+             required maxlength="100" autocomplete="off">
+    </p>
+
+    <p class="campo">
+      <label for="apellido">Apellido <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="apellido" name="apellido" value="{{ datos.apellido or '' }}"
+             required maxlength="100" autocomplete="off">
+    </p>
+
+    <p class="campo">
+      <label for="id_tipo_personal">Tipo de personal <span class="campo__req">(obligatorio)</span></label>
+      <select id="id_tipo_personal" name="id_tipo_personal" required>
+        <option value="">Seleccione un tipo</option>
+        {% for t in tipos %}
+        <option value="{{ t.id }}" data-residente="{{ 'si' if t.nombre|lower == 'residente' else 'no' }}"
+                {% if (datos.id_tipo_personal|string) == (t.id|string) %}selected{% endif %}>{{ t.nombre }}</option>
+        {% endfor %}
+      </select>
+    </p>
+
+    <p class="campo">
+      <label for="sector_id">Sector</label>
+      <select id="sector_id" name="sector_id" aria-describedby="sector-ayuda">
+        <option value="">Sin sector</option>
+        {% for s in sectores %}
+        <option value="{{ s.id }}" {% if (datos.sector_id|string) == (s.id|string) %}selected{% endif %}>{{ s.nombre }}</option>
+        {% endfor %}
+      </select>
+      <span id="sector-ayuda" class="campo__ayuda">Obligatorio para el personal fijo. Los residentes pueden no tener sector.</span>
+    </p>
+
+    <p class="campo">
+      <label for="menu_id">Menú predeterminado <span class="campo__req">(obligatorio)</span></label>
+      <select id="menu_id" name="menu_id" required>
+        <option value="">Seleccione un menú</option>
+        {% for m in menus %}
+        <option value="{{ m.id }}" {% if (datos.menu_id|string) == (m.id|string) %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </p>
+
+    <p class="form-sector__acciones">
+      <button type="submit" class="btn btn--primario">Guardar</button>
+      <a href="{{ url_for('personal.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
+    </p>
+  </form>
+</section>
+
+<script>
+  // el sector es obligatorio salvo para residentes (el servidor valida lo mismo)
+  (function () {
+    var tipo = document.getElementById("id_tipo_personal");
+    var sector = document.getElementById("sector_id");
+    function actualizar() {
+      var opcion = tipo.options[tipo.selectedIndex];
+      sector.required = tipo.value !== "" && opcion.dataset.residente !== "si";
+    }
+    tipo.addEventListener("change", actualizar);
+    actualizar();
+  })();
+</script>
+{% endblock %}
