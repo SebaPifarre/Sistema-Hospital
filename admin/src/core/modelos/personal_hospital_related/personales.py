@@ -1,8 +1,9 @@
+from core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String
 from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Personal(BaseModel):
     __tablename__ = "personales"
@@ -19,4 +20,4 @@ class Personal(BaseModel):
 
    # activo: Mapped[bool] = mapped_column()
     
-
+    tipo_personal: Mapped["TipoPersonalHospital"] = relationship()

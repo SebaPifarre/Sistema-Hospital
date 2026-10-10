@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from src.core.servicios.servicio_pedidos import ServicioPedido as servicio
-from src.core.validaciones.validador_pedido import validar_sector
+from src.core.validaciones.validador_pedido import validar_crear_pedido
 
 
 # endpoints de la pagina, devuelven HTML

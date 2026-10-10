@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class estados(BaseModel):
+class Estado(BaseModel):
     __tablename__ = "estados"
     nombre: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     # nullable=False -> La columna no acepta NULL. Siempre hay que darle un valor a nombre.
