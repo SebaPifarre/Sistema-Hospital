@@ -56,12 +56,11 @@
               Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
 
             <li>
-                <input type="radio" name="menu-opcion" id="op-usuarios" checked>
+                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint != 'sectores' %}checked{% endif %}>
                 <label for="op-usuarios">Gestión de usuarios</label>
             </li>
             <li>
-                <input type="radio" name="menu-opcion" id="op-sectores">
-                <label for="op-sectores">Gestión de sectores</label>
+                <a href="{{ url_for('sectores.pagina_principal') }}" {% if request.blueprint == 'sectores' %}aria-current="page"{% endif %}>Gestión de sectores</a>
             </li>
             <li>
                 <input type="radio" name="menu-opcion" id="op-personal">
