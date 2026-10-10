@@ -1,0 +1,190 @@
+/*Botones -------------------------------------------*/
+
+.btn {
+    display: inline-block;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+    color: #1e3a5f;
+    font: inherit;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn:hover {
+    background-color: #2f5d94;
+    border-color: #2f5d94;
+    color: white;
+}
+
+.btn--primario {
+    background-color: #1e3a5f;
+    color: white;
+}
+
+.btn--peligro {
+    border-color: #b3261e;
+    color: #b3261e;
+}
+
+.btn--peligro:hover {
+    background-color: #b3261e;
+    border-color: #b3261e;
+}
+
+/*Mensajes flash -------------------------------------------*/
+
+.mensaje {
+    margin: 0 0 1rem;
+    padding: 0.8rem 1rem;
+    border-left: 5px solid;
+    border-radius: 6px;
+}
+
+.mensaje--success {
+    border-color: #2e7d32;
+    background-color: #dff3e3;
+}
+
+.mensaje--error {
+    border-color: #b3261e;
+    background-color: #fbe3e1;
+}
+
+/*Listado -------------------------------------------*/
+
+/* De padding para abajo se anula la regla global de header de estilos.css */
+.listado__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 0;
+    font: inherit;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+.listado h1,
+.form-sector h1 {
+    margin: 0 0 1rem;
+}
+
+.listado__encabezado h1 {
+    margin: 0;
+}
+
+/* En pantallas chicas la tabla se desplaza hacia el costado sin romper la pagina */
+.listado__tabla {
+    overflow-x: auto;
+    border-radius: 6px;
+    background-color: white;
+}
+
+.listado table {
+    width: 100%;
+    border-spacing: 0;
+}
+
+.listado th,
+.listado td {
+    padding: 0.8rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid #dbecec;
+}
+
+.listado thead th {
+    background-color: #1e3a5f;
+    color: white;
+}
+
+.listado td form {
+    display: inline-block;
+    margin: 0;
+}
+
+.listado td .btn {
+    margin: 0.15rem 0;
+}
+
+/*Formulario -------------------------------------------*/
+
+.form-sector {
+    max-width: 40rem;
+}
+
+.form-sector form {
+    padding: 1.5rem;
+    border-radius: 6px;
+    background-color: white;
+}
+
+.campo {
+    margin: 0 0 1.25rem;
+}
+
+.campo label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: bold;
+}
+
+.campo input,
+.campo textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem;
+    border: 1px solid #2f5d94;
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+}
+
+.campo textarea {
+    resize: vertical;
+}
+
+.campo__req,
+.campo__ayuda {
+    font-size: 0.85rem;
+    font-weight: normal;
+}
+
+.campo__ayuda {
+    display: block;
+    margin-top: 0.3rem;
+}
+
+.form-sector__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+/*Menú: opción marcada al estar en sectores, igual que el :checked de estilos.css -------------------------------------------*/
+
+.sidebar a[aria-current="page"] {
+    background-color: #2f5d94;
+    color: white;
+    font-weight: bold;
+    border-left: 5px solid #4da3ff;
+    padding-left: 20px;
+}
+
+/*Texto solo para lectores de pantalla -------------------------------------------*/
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

@@ -2,27 +2,54 @@
 
 {% block title %}Sectores{% endblock %}
 
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+{% endblock %}
+
 {% block content %}
-<h1>Sectores</h1>
-{% if sectores %}
+<section class="listado" aria-labelledby="titulo-listado">
+  <header class="listado__encabezado">
+    <h1 id="titulo-listado">Sectores</h1>
+    <a href="{{ url_for('sectores.formulario_alta') }}" class="btn btn--primario">Nuevo sector</a>
+  </header>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  {% if sectores %}
+  <div class="listado__tabla" role="region" aria-labelledby="titulo-tabla" tabindex="0">
     <table>
-        <thead>
-            <tr><th>Nombre</th><th>Descripcion</th></tr>
-        </thead>
-        <tbody>
-                {% for sec in sectores %}
-                <tr>
-                    <td>{{ sec.nombre }}</td>
-                    <td>{{ sec.descripcion }}</td>
-                    <td>
-                        <a href="{{ url_for('sectors.edit', sector_id=sector.id) }}">Modificar</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            
-        </tbody>
+      <caption id="titulo-tabla" class="visually-hidden">Listado de sectores</caption>
+      <thead>
+        <tr>
+          <th scope="col">Nombre</th>
+          <th scope="col">Descripción</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sector in sectores %}
+        <tr>
+          <th scope="row">{{ sector.nombre }}</th>
+          <td>{{ sector.descripcion or '' }}</td>
+          <td>
+            <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
+              Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
+            </a>
+            <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
+                  onsubmit="return confirm('¿Eliminar este sector?')">
+              <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
     </table>
-{% else %}
-    <tr><td>No hay sectores cargados</td></tr>
-{% endif %}
+  </div>
+  {% else %}
+  <p>No hay sectores cargados.</p>
+  {% endif %}
+</section>
 {% endblock %}

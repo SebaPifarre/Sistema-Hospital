@@ -1,15 +1,44 @@
 {% extends "layout.html" %}
 
-{% block content%}
-<h1>Crear un sector</h1>
-<form method="post">
-    <label for="nombre">Nombre</label>
-    <input id="nombre" name="nombre" value="{{ datos.nombre }}">
+{% set editando = request.endpoint.endswith("modificar") %}
+{% set titulo = "Modificar sector" if editando else "Nuevo sector" %}
 
-    <label for="descripcion">Descripcion</label>
-    <input id="descripcion" name="descripcion" value="{{ datos.descripcion }}">
+{% block title %}{{ titulo }}{% endblock %}
 
-    <button type="submit">Guardar</button>
-    <a href="{{ url_for('sectores.pagina_principal') }}">Volver</a>
-</form>
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="form-sector" aria-labelledby="titulo-form">
+  <h1 id="titulo-form">{{ titulo }}</h1>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  <form method="post" action="{{ accion }}">
+    <p class="campo">
+      <label for="nombre">Nombre <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="nombre" name="nombre"
+             value="{{ datos.nombre or '' }}"
+             required maxlength="100" autocomplete="off"
+             aria-describedby="nombre-ayuda">
+      <span id="nombre-ayuda" class="campo__ayuda">Hasta 100 caracteres. No puede repetirse con otro sector.</span>
+    </p>
+
+    <p class="campo">
+      <label for="descripcion">Descripción</label>
+      <textarea id="descripcion" name="descripcion" rows="4" maxlength="200"
+                aria-describedby="descripcion-ayuda">{{ datos.descripcion or '' }}</textarea>
+      <span id="descripcion-ayuda" class="campo__ayuda">Opcional. Hasta 200 caracteres.</span>
+    </p>
+
+    <p class="form-sector__acciones">
+      <button type="submit" class="btn btn--primario">Guardar</button>
+      <a href="{{ url_for('sectores.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
+    </p>
+  </form>
+</section>
 {% endblock %}
