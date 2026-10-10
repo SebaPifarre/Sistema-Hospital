@@ -1,8 +1,9 @@
+from core.modelos.usuario_related.roles import Rol
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String
 from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Usuario(BaseModel):
     __tablename__ = "usuarios"
@@ -15,3 +16,5 @@ class Usuario(BaseModel):
     #activo:  Mapped[bool] = mapped_column()
     # Chequear si esto está bien (tipo x el 'opcional')
     sector_id: Mapped[int] = mapped_column(nullable=True)  # FK a la tabla de sectores, solo para JDS.
+
+    tipo_usuario: Mapped["Rol"] = relationship()
