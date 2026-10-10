@@ -32,7 +32,7 @@ def dar_de_alta():
     return redirect(url_for("sectores.pagina_principal"))
 
 @bp.get("<int:id_sector>/modificar/")
-def formulario_modificar(id_sector):
+def boton_modificar(id_sector):
     sector_modificar = servicio.get_sector_by_id(id_sector)
     try:
         validar_sector_existente(id_sector)
@@ -59,7 +59,22 @@ def modificar(id_sector):
     return redirect(url_for("sectores.pagina_principal"))
 
 
-# metodos auxiliares
+@bp.post("<int:id_sector>/eliminar/")
+def eliminar(id_sector):
+    try:
+        validar_sector_existente(id_sector)
+        # faltan las cosas de los chicos para ver si tiene cosas asociadas
+    except HTTPException as e:
+        flash(e.description, "error")
+        return redirect(url_for("sectores.pagina_principal"))
+
+    servicio.delete_sector(id_sector)
+    flash("Sector eliminado correctamente", "success")
+    return redirect(url_for("sectores.pagina_principal"))
+
+
+
+# metodos
 def leer_form():
     nom = request.form.get("nombre", "").strip()
     desc = request.form.get("descripcion", "").strip()

@@ -14,7 +14,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return aux
 
     def get_sector_by_nombre(nombre):
-        aux = db.session.get(Sector, nombre)
+        aux = db.session.scalar(select(Sector).where(Sector.nombre == nombre, Sector.activo))
         if (aux is None or aux.activo == False):
             return None
         return aux
