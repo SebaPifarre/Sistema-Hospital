@@ -51,10 +51,11 @@ class servicio_usuarios:
         return usuario_nuevo
             
     async def crear_usuario(datos:dict)->Usuario:
-        # TODO: filtrar campos sensibles
+        # TODO: validar rol 
         # el doble asterisco desempaqueta los datos del dict y los convierte en atributos del modelo
         # cambio: al momento de crear un usuario no hace falta poner un sector
-        # solo los jefes de servicio tienene sector
+        # solo los jefes de servicio tienen sector
+        datos['contrasenia'] = hash_password(datos['contrasenia'])
         usuario = Usuario(**datos)
         await db.session.add(usuario)
         await db.session.commit()
@@ -89,6 +90,7 @@ class servicio_usuarios:
         return await db.session.execute(consulta).scalar() is not None
     
     async def dar_permiso(self,usuario_id:int, rol_id:int):
+        # TODO : validar usuario y rol
         usuario = db.session.get(Usuario,usuario_id)
         usuario.rol_id=rol_id
         await db.session.commit()

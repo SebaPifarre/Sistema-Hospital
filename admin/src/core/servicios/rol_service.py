@@ -1,3 +1,12 @@
+from ..modelos import Rol
+from ..database import db
+
+def existe_rol(rol_id:int)->bool:
+    rol = db.session.get(Rol,rol_id)
+    if Rol is None:
+        return False
+    return True
+
 from ..modelos import Rol, Permission, RolePermission
 from ..database import db
 from sqlalchemy import select

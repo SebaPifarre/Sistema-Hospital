@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.validaciones.validador_usuario import validador_usuario
+from src.core.validaciones.validador_rol import validador_rol
 from src.core.validaciones.utils import * 
 
 # TODO: generar docstrings
@@ -32,9 +33,10 @@ def get_usuarios():
 def post_usuario():
     datos = request.get_json()
     validar_JSON(datos)
-    if datos is None:
-        return jsonify(error="No se recibieron datos en formato JSON."), 400
-    validador_usuario.validar_campos(datos)    
+    validador_usuario.validar_campos(datos)
+    validador_usuario.validar_mail_unico(datos['correo_electronico']) 
+    # Si no hay rol, envia None
+    validador_rol.validar_rol(datos.get('rol_id'))
     servicio_usuarios.crear_usuario(datos)
     return jsonify(mensaje="Usuario creado exitosamente."), 201
 
