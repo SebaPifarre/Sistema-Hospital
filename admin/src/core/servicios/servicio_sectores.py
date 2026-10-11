@@ -1,7 +1,7 @@
 from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
-from sqlalchemy import select
+from sqlalchemy import select, func
 from src.core.database import db, commit
 
 class ServicioSector: # aca el modelo se comunica con la bd
@@ -16,7 +16,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return aux
 
     def get_sector_by_nombre(nombre):
-        aux = db.session.scalar(select(Sector).where(Sector.nombre == nombre, Sector.activo))
+        aux = db.session.scalar(select(Sector).where(func.lower(Sector.nombre) == func.lower(nombre), Sector.activo))   # no distingue mayusculas de minusculas
         if (aux is None or aux.activo == False):
             return None
         return aux
