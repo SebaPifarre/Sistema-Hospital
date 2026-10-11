@@ -87,7 +87,6 @@ def permiso_requerido(permiso):
                 flash('Debe iniciar sesión para acceder a esta página.', 'error')
                 return redirect(url_for('auth.login'))
             if permiso not in session.get('user_permissions', []):
-                flash('No tiene permiso para acceder a esta página.', 'error')
                 abort(403)
             return f(*args, **kargs)
         return wrapper
