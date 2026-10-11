@@ -21,6 +21,8 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     activo: Mapped[bool] = mapped_column(default=True) 
     __abstract__ = True
 
+    borrado_logico: Mapped[bool] = mapped_column(default=False)  # Campo para borrado lógico
+
 def reset_db():
     import src.core.modelos
 

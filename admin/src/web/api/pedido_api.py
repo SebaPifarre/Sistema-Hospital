@@ -122,3 +122,24 @@ def obtener_pedido(pedido_id):
         return jsonify({"error": str(ve)}), 404
     except Exception as e:
         return jsonify({"error": f"Error al obtener el pedido: {str(e)}"}), 500
+    
+
+
+@api_pedido_bp.route("/<int:pedido_id>", methods=["DELETE"])
+def eliminar_pedido(pedido_id):
+    try:
+        # Chequeo que el usuario pueda operar antes que nada:
+        usuario_id = session['user_id'] 
+        # Obtener el sector asociado al usuario autenticado a partir de su usuario_id.
+        sector_id  =  servicio.obtener_sector_por_usuario(usuario_id)
+
+
+        if not servicio.puede_operar(usuario_id, sector_id):
+            return jsonify({
+                "error": "No tenés permisos para realizar esta operación"
+            }), 403
+        
+        servicio.eliminar_log_pedido(pedido_id)
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 404
+

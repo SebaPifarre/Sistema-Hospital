@@ -322,3 +322,27 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         except Exception as e:
             raise Exception(f"Error al obtener el sector del usuario: {str(e)}")
     
+    def _obtener_estado(self, estado_id: int) -> Estado:
+        estado = db.session.get(Estado, estado_id)
+        if not estado:
+            raise ValueError(f"No se encontró el estado con id {estado_id}")
+        return estado
+
+    def eliminar_log_pedido(self, pedido_id: int):
+        try: 
+            pedido = self.obtener_pedido_por_id(pedido_id)
+            if not pedido:
+                raise ValueError("No existe el pedido que se desea eliminar")
+            estado= self._obtener_estado(pedido.id_estado)
+
+            if estado and estado.nombre.lower() != 'confirmado':
+                raise ValueError("Solo se pueden eliminar pedidos en estado 'confirmado'")
+            
+            pedido.borrado_logico = False
+            db.session.commit()
+        except ValueError as e:
+            db.session.rollback()
+            raise ValueError(str(e))
+        except Exception as e:
+            db.session.rollback()
+            raise Exception(f"Error interno en el servidor: {str(e)}")
