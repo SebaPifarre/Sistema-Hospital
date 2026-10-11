@@ -6,7 +6,7 @@ from src.core.validaciones.utils import *
 # TODO: generar docstrings
 # TODO: estandarizar nombre de excepciones (también se pueden hacer manejadores globales)
 
-bp = Blueprint("users", __name__, url_prefix="/api/users")
+bp = Blueprint("api_users", __name__, url_prefix="/api/users")
 
 # @bp.get("/")
 # def get_usuarios():
