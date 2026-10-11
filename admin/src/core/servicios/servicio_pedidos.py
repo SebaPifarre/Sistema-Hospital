@@ -3,6 +3,9 @@ from venv import logger
 from sqlalchemy import select
 from src.core.database import db
 
+from werkzeug.exceptions import NotFound
+
+
 from src.core.modelos.servicios_related.pedido import Pedido
 from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.servicios_related.perioricidad import Periodicidad
@@ -302,7 +305,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     def obtener_pedido_por_id(self, pedido_id: int) -> Pedido:
         pedido = db.session.get(Pedido, pedido_id)
         if not pedido:
-            raise ValueError(f"No se encontró el pedido con id {pedido_id}")
+            raise NotFound(f"No se encontró el pedido con id {pedido_id}")
         return pedido
 
 

@@ -98,27 +98,13 @@ def crear_pedido_api():
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
-def obtener_pedido(pedido_id):
+def obtener_pedido():
     try:
-       # Chequeo que el usuario pueda operar antes que nada:
-        usuario_id = session['user_id'] 
-        # Obtener el sector asociado al usuario autenticado a partir de su usuario_id.
-        sector_id  =  servicio.obtener_sector_por_usuario(usuario_id)
-
-
-        if not servicio.puede_operar(usuario_id, sector_id):
-            return jsonify({
-                "error": "No tenés permisos para realizar esta operación"
-            }), 403
-
-
-        pedido = servicio.obtener_pedido_por_id(pedido_id)
+        pedido = g.pedido
         return jsonify(pedido.to_dict()), 200
    
-    except ValueError as ve:
-        return jsonify({"error": str(ve)}), 404
     except Exception as e:
-        return jsonify({"error": f"Error al obtener el pedido: {str(e)}"}), 500
+        return jsonify({"error": f"Ocurrió un error interno al obtener el pedido"}), 500
     
 
 

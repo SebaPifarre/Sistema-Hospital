@@ -38,10 +38,11 @@ def requiere_jefe_servicio(pedido_id_param = None): # Esta fn sirve para configu
                 if pedido_id_param is not None:
                     pedido_id = kwargs.get('pedido_id') or args[0]  # Obtengo el pedido_id de los argumentos de la función.
 
-                    pedido = servicio_pedidos.obtener_pedido_por_id(pedido_id) 
-                    if pedido is None:
-                        return jsonify({"error": "Pedido no encontrado"}), 404
-                    
+                    try:
+                        pedido = servicio_pedidos.obtener_pedido_por_id(pedido_id) 
+                    except NotFound as e:
+                        return jsonify({"error": e.description}), 404
+                   
                     if pedido.id_sector != sector_id:
                         return jsonify({"error": "No tenés permisos para operar sobre este pedido"}), 403
                     
