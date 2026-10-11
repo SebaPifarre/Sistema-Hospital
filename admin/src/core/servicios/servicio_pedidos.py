@@ -228,3 +228,54 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         logger.info("Pedido %s creado por usuario %s (sector %s, %d solicitudes)",
                     pedido_id, usuario.id, sector.id, len(pedido.solicitudes))
         return pedido
+
+
+    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str):
+        query = db.session.query(Pedido)
+        try:
+            per_page = 25
+
+            campos_ordenables = {
+                "fecha_inicio": Pedido.fecha_inicio,
+                "fecha_fin": Pedido.fecha_fin,
+                "estado": Pedido.estado,
+                "id": Pedido.id
+            }
+
+            # Chequear que el campo para ordenar sea válido.
+            if sort_by not in campos_ordenables:
+                raise ValueError(f"Campo de ordenamiento inválido: {sort_by}")
+            
+            if order not in ("asc", "desc"):
+                raise ValueError("El orden debe ser 'asc' o 'desc'")
+            
+            campo = campos_ordenables[sort_by] # agarro el ordenamiento que voy a usar.
+            
+            if order == "asc":
+                query = query.order_by(campo.asc())
+            else: 
+                query = query.order_by(campo.desc())
+
+            total = query.count()
+            items = query.offset((page - 1) * per_page).limit(per_page).all()
+            class Paginador:
+                def __init__(self, items, page, total, per_page):
+                    self.items = items
+                    self.page = page
+                    self.total = total
+                    self.pages = (total + per_page - 1) // per_page
+                    self.has_prev = page > 1
+                    self.has_next = page < self.pages
+                    self.prev_num = page - 1
+                    self.next_num = page + 1
+                    
+            def iter_pages(self): # Esto dsp de usa en el front.
+                return range(1, self.pages + 1)
+            
+            return Paginador(items, page, total, per_page)
+        
+        except Exception as e:
+            raise Exception(f"Error al obtener los usuarios: {str(e)}")
+
+
+

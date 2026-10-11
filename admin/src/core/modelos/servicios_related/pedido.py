@@ -1,3 +1,4 @@
+from core.modelos.servicios_related.estados import Estado
 from core.modelos.servicios_related.solicitudes import Solicitud
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
@@ -22,3 +23,5 @@ class Pedido(BaseModel):
     solicitudes: Mapped[list["Solicitud"]] = relationship(
         back_populates="pedido", cascade="all, delete-orphan"
     )
+
+    estado: Mapped["Estado"] = relationship("Estado", back_populates="pedidos")

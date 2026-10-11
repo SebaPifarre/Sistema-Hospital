@@ -11,11 +11,44 @@ servicio = servicio_pedidos.ServicioPedido
 def listar_pedidos():
     try:
         page = request.args.get("page", default=1, type=int) # Agarro la página que el usuario quiere ver.
+        sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
+        order = request.args.get('order', 'asc')
+        pedidos = servicio.obtener_pedidos_paginados(page, sort_by, order)
         # pipiripi
 
+        # Construyo la respuesta JSON.
+        ''' Ejemplo de respuesta:
+                {
+                    "pages": 3,
+                    "current_page": 1,
+                    "total": 60,
+                    "pedidos": [
+                        {
+                            "id": 1,
+                            "fecha_inicio": "2026-10-01",
+                            "fecha_fin": "2026-10-05",
+                            "estado": "pendiente"
+                        },
+                        {
+                            "id": 2,
+                            "fecha_inicio": "2026-10-03",
+                            "fecha_fin": "2026-10-08",
+                            "estado": "aprobado"
+                        }
+                    ]
+                }
+        '''
+        return jsonify({
+            "pages": pedidos.pages, # Cant total de páginas
+            "current_page": pedidos.page, # Número de la página actual
+            "total": pedidos.total, # Cant total de pedidos
+            "pedidos": [pedido.to_dict() for pedido in pedidos.items] 
+        }), 200
         
     except Exception as e:
         return jsonify({"error": f"Error al listar los pedidos: {str(e)}"}), 500
+    
+
 
 @api_pedido_bp.route("", methods=["POST"])
 def crear_pedido_api():
