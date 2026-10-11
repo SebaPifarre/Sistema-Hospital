@@ -32,7 +32,6 @@ def get_usuarios():
 @bp.post("/")
 def post_usuario():
     try:
-        # (se asumen los datos enviados por JSON en formato de diccionario)
         datos = request.get_json()
         validar_JSON(datos)
         if datos is None:
@@ -60,7 +59,6 @@ def get_usuario(id_usuario):
 @bp.put("/<int:id_usuario>/")
 def modificar_usuario(id_usuario):
     try:
-        # (se asumen los datos enviados en formato de diccionario)
         datos = request.get_json()
         validar_JSON(datos)
         if datos is None:
