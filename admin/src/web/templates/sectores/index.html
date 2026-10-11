@@ -26,30 +26,36 @@
         <h2 id="sector-{{ sector.id }}">{{ sector.nombre }}</h2>
         <p class="tarjeta__descripcion">{{ sector.descripcion or 'Sin descripción.' }}</p>
 
-        {% if tipos_de_comida %}
-        <h3>Cupos</h3>
-        <dl class="tarjeta__cupos">
-          {% for comida in tipos_de_comida %}
-          {% set cupo = sector.cupos | selectattr('id_tipo_comida', 'equalto', comida.id) | first %}
-          <dt>{{ comida.tipo }}</dt>
-          <dd>{{ cupo.cantidad_de_comensales if cupo else 'Sin cupo' }}</dd>
-          {% endfor %}
-        </dl>
-        {% endif %}
+        <footer class="tarjeta__pie">
+          {% if tipos_de_comida %}
+          <section class="tarjeta__cupos">
+            <h3>Cupos</h3>
+            <ul>
+              {% for comida in tipos_de_comida %}
+              {% set cupo = sector.cupos | selectattr('id_tipo_comida', 'equalto', comida.id) | first %}
+              <li>
+                <strong>{% if cupo %}{{ cupo.cantidad_de_comensales }}{% else %}–<span class="visually-hidden"> (sin cupo)</span>{% endif %}</strong>
+                {{ comida.tipo }}
+              </li>
+              {% endfor %}
+            </ul>
+          </section>
+          {% endif %}
 
-        <ul class="tarjeta__acciones">
-          <li>
-            <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
-              Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
-            </a>
-          </li>
-          <li>
-            <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
-                  onsubmit="return confirm('¿Eliminar este sector?')">
-              <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
-            </form>
-          </li>
-        </ul>
+          <ul class="tarjeta__acciones">
+            <li>
+              <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
+                Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
+              </a>
+            </li>
+            <li>
+              <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
+                    onsubmit="return confirm('¿Eliminar este sector?')">
+                <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+              </form>
+            </li>
+          </ul>
+        </footer>
       </article>
     </li>
     {% endfor %}

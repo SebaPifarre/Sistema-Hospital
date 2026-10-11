@@ -80,10 +80,10 @@
     margin: 0;
 }
 
-/* Entran tantas tarjetas por fila como quepan: una en celular, dos en tablet, tres o mas en pantallas grandes */
+/* Entran tantas tarjetas por fila como quepan. El minimo es el ancho en el que cupos y botones comparten fila */
 .tarjetas {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(25.5rem, 100%), 1fr));
     gap: 1.25rem;
     margin: 0;
     padding: 0;
@@ -95,62 +95,159 @@
     flex-direction: column;
     box-sizing: border-box;
     height: 100%;
-    padding: 1.5rem;
+    padding: 1.25rem;
     border-top: 5px solid #1e3a5f;
     border-radius: 6px;
     background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
     overflow-wrap: anywhere;
 }
 
 .tarjeta h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.4rem;
-}
-
-.tarjeta h3 {
     margin: 0 0 0.4rem;
-    font-size: 1rem;
+    font-size: 1.3rem;
+    color: #1e3a5f;
 }
 
 .tarjeta__descripcion {
-    margin: 0 0 1rem;
+    margin: 0 0 1.25rem;
+    line-height: 1.5;
+    color: #4a6572;
 }
 
-.tarjeta__cupos {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.3rem 1rem;
-    margin: 0 0 1rem;
-}
-
-.tarjeta__cupos dd {
-    margin: 0;
-    font-weight: bold;
-    text-align: right;
-}
-
-/* El margen automatico manda las acciones al fondo, asi quedan alineadas entre tarjetas de distinto alto */
-.tarjeta__acciones {
+/* Pie: cupos a la izquierda y acciones a la derecha. El margen automatico lo manda al fondo de la tarjeta.
+   De padding para abajo se anula la regla global de footer de estilos.css */
+.tarjeta__pie {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: auto 0 0;
+    align-items: center;
+    gap: 1rem;
+    margin-top: auto;
+    padding: 1rem 0 0;
+    border-top: 1px solid #dbecec;
+    font: inherit;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+/* Crece mucho mas que las acciones: se queda con el espacio libre. Su base es lo que ocupan cuatro comidas en fila */
+.tarjeta__cupos {
+    flex: 999 1 15.75rem;
+}
+
+.tarjeta__cupos h3 {
+    margin: 0 0 0.3rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #4a6572;
+}
+
+.tarjeta__cupos ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
+    gap: 0.5rem 0.4rem;
+    margin: 0;
     padding: 0;
     list-style: none;
+}
+
+/* En celulares muy angostos no entran las cuatro comidas en una fila: van de a dos */
+@media (max-width: 22rem) {
+    .tarjeta__cupos ul {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Numero arriba y comida abajo. La letra de la comida es chica para que entre en su columna */
+.tarjeta__cupos li {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.7rem;
+    color: #4a6572;
+    overflow-wrap: normal;
+}
+
+.tarjeta__cupos strong {
+    font-size: 1.6rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: #1e3a5f;
+}
+
+/* Al lado de los cupos solo entra un boton por renglon y quedan apilados; cuando bajan a su propia fila se reparten el ancho */
+.tarjeta__acciones {
+    display: flex;
+    flex: 1 1 5.5rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tarjeta__acciones li {
+    flex: 1 1 5rem;
 }
 
 .tarjeta__acciones form {
     margin: 0;
 }
 
+.tarjeta__acciones .btn {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+/* Tabla: la usa el listado de personal. En pantallas chicas se desplaza hacia el costado sin romper la pagina */
+.listado__tabla {
+    overflow-x: auto;
+    border-radius: 6px;
+    background-color: white;
+}
+
+.listado table {
+    width: 100%;
+    border-spacing: 0;
+}
+
+.listado th,
+.listado td {
+    padding: 0.8rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid #dbecec;
+}
+
+.listado thead th {
+    background-color: #1e3a5f;
+    color: white;
+}
+
+.listado td form {
+    display: inline-block;
+    margin: 0;
+}
+
+.listado td .btn {
+    margin: 0.15rem 0;
+}
+
 /*Formulario -------------------------------------------*/
 
+/* El margen automatico a los costados lo deja centrado en la pagina */
 .form-sector {
     max-width: 40rem;
+    margin: 0 auto;
 }
 
 .form-sector form {
-    padding: 1.5rem;
+    padding: 2rem;
+    border-top: 5px solid #1e3a5f;
     border-radius: 6px;
     background-color: white;
 }
@@ -177,6 +274,7 @@
 }
 
 .campo input:focus-visible,
+.campo select:focus-visible,
 .campo textarea:focus-visible {
     outline: 2px solid #1e3a5f;
     outline-offset: 2px;
@@ -234,6 +332,8 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid #dbecec;
 }
 
 /*Menú: opción marcada al estar en sectores, igual que el :checked de estilos.css -------------------------------------------*/
