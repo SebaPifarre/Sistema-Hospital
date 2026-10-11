@@ -1,0 +1,36 @@
+from flask import Blueprint, request, jsonify
+from src.core.servicios import servicio_pedidos
+from src.web.schemas import pedido_schema
+from src.core.validaciones.validador_pedido import validar_crear_pedido
+
+api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
+
+servicio = servicio_pedidos.ServicioPedido
+
+@api_pedido_bp.route("", methods=["POST"])
+def crear_pedido_api():
+    try:
+        json_data = request.get_json()
+        if not json_data:
+            return jsonify({"error": "El cuerpo de la solicitud debe ser un JSON válido."}), 400
+        
+        datos = {
+            # No recibo el sector ni el usuario, lo saco del usuario autenticado en el servicio.
+            'periodicidad': json_data.get('periodicidad'),
+            'fecha_inicio': json_data.get('fecha_inicio'),
+            'fecha_fin': json_data.get('fecha_fin'),
+            # Se recibe por tipo de comida la lista de personas incluidas.
+            'personas_desayuno': json_data.get('personas_desayuno', []),
+            'personas_almuerzo': json_data.get('personas_almuerzo', []),
+            'personas_merienda': json_data.get('personas_merienda', []),
+            'personas_cena': json_data.get('personas_cena', [])
+        }
+
+        validar_crear_pedido(datos)
+        servicio.crear_pedido(datos)
+        return jsonify({"message": "Pedido creado exitosamente."}), 201
+    
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    except Exception as e:
+        return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
