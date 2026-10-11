@@ -1,6 +1,9 @@
 from flask import Blueprint, abort, flash,request, redirect, render_template, session, url_for
 from functools import wraps
-
+# from sqlalchemy import select
+# import bcrypt
+# from src.core.database import db
+# from src.core.modelos import Usuario
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -17,7 +20,7 @@ def authenticate():
         flash('Complete el email y contraseña.', 'error')
         return redirect(url_for('auth.login'))
 
-    # lo dejo comentado hasta que se implementen las funciones de usuario
+    # lo dejo comentado hasta que se pushee el resto
 
     # user = check_user(email, passw)
 
@@ -34,7 +37,7 @@ def authenticate():
     # session['user_email'] = user.correo_electronico
 
 
-    # tengo que agregar los permisos a la sesion
+    # tengo que agregar los permisos a la sesion(al final no)
 
 
     # flash('Bienvenido, {}!'.format(user.nombre), 'success')
@@ -51,6 +54,21 @@ def logout():
     else:
         flash('No hay sesión activa.', 'error')
     return redirect(url_for('auth.login'))
+
+# lo dejo comentado hasta que llegue la parte de usuarios (feature/users). Para activarlo:
+
+# # hash de relleno: si el email no existe se verifica igual contra este, asi tarda lo mismo y no se puede saber que emails estan registrados
+# HASH_RELLENO = bcrypt.hashpw(b"relleno", bcrypt.gensalt()).decode()
+#
+# def check_user(email, password):
+#     # devuelve el usuario si el email existe y la contraseña coincide, sino None
+#     user = db.session.scalar(select(Usuario).where(Usuario.correo_electronico == email))
+#     hash_guardado = user.contrasenia if user else HASH_RELLENO
+#     try:
+#         coincide = bcrypt.checkpw(password.encode(), hash_guardado.encode())
+#     except ValueError:    # el hash guardado no es un bcrypt valido, o la contraseña supera los 72 bytes
+#         return None
+#     return user if (user and coincide) else None
 
 def login_requerido(f):
     @wraps(f)
