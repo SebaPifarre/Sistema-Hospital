@@ -3,7 +3,7 @@ from ..database import db
 
 def existe_rol(rol_id:int)->bool:
     rol = db.session.get(Rol,rol_id)
-    if Rol is None:
+    if rol is None:
         return False
     return True
 
