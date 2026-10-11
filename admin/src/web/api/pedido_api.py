@@ -7,6 +7,16 @@ api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
 
 servicio = servicio_pedidos.ServicioPedido
 
+@api_pedido_bp.route("", methods=["GET"])
+def listar_pedidos():
+    try:
+        page = request.args.get("page", default=1, type=int) # Agarro la página que el usuario quiere ver.
+        # pipiripi
+
+        
+    except Exception as e:
+        return jsonify({"error": f"Error al listar los pedidos: {str(e)}"}), 500
+
 @api_pedido_bp.route("", methods=["POST"])
 def crear_pedido_api():
     try:
