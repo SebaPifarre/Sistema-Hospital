@@ -29,11 +29,27 @@
     </p>
 
     <p class="campo">
-      <label for="descripcion">Descripción</label>
-      <textarea id="descripcion" name="descripcion" rows="4" maxlength="200"
+      <label for="descripcion">Descripción <span class="campo__req">(opcional)</span></label>
+      <textarea id="descripcion" name="descripcion" rows="3" maxlength="200"
                 aria-describedby="descripcion-ayuda">{{ datos.descripcion or '' }}</textarea>
-      <span id="descripcion-ayuda" class="campo__ayuda">Opcional. Hasta 200 caracteres.</span>
+      <span id="descripcion-ayuda" class="campo__ayuda campo__ayuda--contador">Hasta 200 caracteres.</span>
     </p>
+
+    {% if tipos_de_comida %}
+    <fieldset class="cupos" aria-describedby="cupos-ayuda">
+      <legend>Cupos por comida <span class="campo__req">(obligatorios)</span></legend>
+      <p id="cupos-ayuda" class="campo__ayuda">Cantidad máxima de personas que pueden cargarse como solicitud regular en cada comida. Tiene que ser un número entero mayor a cero.</p>
+      {% for comida in tipos_de_comida %}
+      {% set cantidad = (cupos or {}).get(comida.id) %}
+      <p class="campo">
+        <label for="cupo-{{ comida.id }}">{{ comida.tipo }}</label>
+        <input type="number" id="cupo-{{ comida.id }}" name="cupo_{{ comida.id }}"
+               value="{{ cantidad if cantidad is not none else '' }}"
+               required min="1" step="1" inputmode="numeric">
+      </p>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
 
     <p class="form-sector__acciones">
       <button type="submit" class="btn btn--primario">Guardar</button>
@@ -41,4 +57,13 @@
     </p>
   </form>
 </section>
+
+<script>
+  // Reemplaza la ayuda de la descripcion por un contador que se actualiza al escribir
+  const descripcion = document.getElementById("descripcion");
+  const contador = document.getElementById("descripcion-ayuda");
+  const contar = () => { contador.textContent = `${descripcion.value.length} de ${descripcion.maxLength} caracteres`; };
+  descripcion.addEventListener("input", contar);
+  contar();
+</script>
 {% endblock %}

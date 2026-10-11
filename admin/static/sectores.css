@@ -80,37 +80,67 @@
     margin: 0;
 }
 
-/* En pantallas chicas la tabla se desplaza hacia el costado sin romper la pagina */
-.listado__tabla {
-    overflow-x: auto;
+/* Entran tantas tarjetas por fila como quepan: una en celular, dos en tablet, tres o mas en pantallas grandes */
+.tarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tarjeta {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 1.5rem;
+    border-top: 5px solid #1e3a5f;
     border-radius: 6px;
     background-color: white;
+    overflow-wrap: anywhere;
 }
 
-.listado table {
-    width: 100%;
-    border-spacing: 0;
+.tarjeta h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.4rem;
 }
 
-.listado th,
-.listado td {
-    padding: 0.8rem 1rem;
-    text-align: left;
-    border-bottom: 1px solid #dbecec;
+.tarjeta h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
 }
 
-.listado thead th {
-    background-color: #1e3a5f;
-    color: white;
+.tarjeta__descripcion {
+    margin: 0 0 1rem;
 }
 
-.listado td form {
-    display: inline-block;
+.tarjeta__cupos {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.3rem 1rem;
+    margin: 0 0 1rem;
+}
+
+.tarjeta__cupos dd {
     margin: 0;
+    font-weight: bold;
+    text-align: right;
 }
 
-.listado td .btn {
-    margin: 0.15rem 0;
+/* El margen automatico manda las acciones al fondo, asi quedan alineadas entre tarjetas de distinto alto */
+.tarjeta__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: auto 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tarjeta__acciones form {
+    margin: 0;
 }
 
 /*Formulario -------------------------------------------*/
@@ -146,7 +176,15 @@
     color: inherit;
 }
 
+.campo input:focus-visible,
+.campo textarea:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
+}
+
 .campo textarea {
+    display: block;
+    line-height: 1.5;
     resize: vertical;
 }
 
@@ -159,6 +197,36 @@
 .campo__ayuda {
     display: block;
     margin-top: 0.3rem;
+}
+
+.campo__ayuda--contador {
+    text-align: right;
+}
+
+/* Los cupos se acomodan en una grilla: entran en una fila en escritorio y se apilan en celular */
+.cupos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 1rem;
+    min-width: 0;
+    margin: 0 0 1.25rem;
+    padding: 1rem;
+    border: 1px solid #2f5d94;
+    border-radius: 6px;
+}
+
+.cupos legend {
+    padding: 0 0.4rem;
+    font-weight: bold;
+}
+
+.cupos .campo,
+.cupos .campo__ayuda {
+    margin: 0;
+}
+
+.cupos .campo__ayuda {
+    grid-column: 1 / -1;
 }
 
 .form-sector__acciones {

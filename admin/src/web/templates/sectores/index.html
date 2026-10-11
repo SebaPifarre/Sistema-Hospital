@@ -19,35 +19,41 @@
   {% endfor %}
 
   {% if sectores %}
-  <div class="listado__tabla" role="region" aria-labelledby="titulo-tabla" tabindex="0">
-    <table>
-      <caption id="titulo-tabla" class="visually-hidden">Listado de sectores</caption>
-      <thead>
-        <tr>
-          <th scope="col">Nombre</th>
-          <th scope="col">Descripción</th>
-          <th scope="col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for sector in sectores %}
-        <tr>
-          <th scope="row">{{ sector.nombre }}</th>
-          <td>{{ sector.descripcion or '' }}</td>
-          <td>
+  <ul class="tarjetas">
+    {% for sector in sectores %}
+    <li>
+      <article class="tarjeta" aria-labelledby="sector-{{ sector.id }}">
+        <h2 id="sector-{{ sector.id }}">{{ sector.nombre }}</h2>
+        <p class="tarjeta__descripcion">{{ sector.descripcion or 'Sin descripción.' }}</p>
+
+        {% if tipos_de_comida %}
+        <h3>Cupos</h3>
+        <dl class="tarjeta__cupos">
+          {% for comida in tipos_de_comida %}
+          {% set cupo = sector.cupos | selectattr('id_tipo_comida', 'equalto', comida.id) | first %}
+          <dt>{{ comida.tipo }}</dt>
+          <dd>{{ cupo.cantidad_de_comensales if cupo else 'Sin cupo' }}</dd>
+          {% endfor %}
+        </dl>
+        {% endif %}
+
+        <ul class="tarjeta__acciones">
+          <li>
             <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
               Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
             </a>
+          </li>
+          <li>
             <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
                   onsubmit="return confirm('¿Eliminar este sector?')">
               <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
             </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+          </li>
+        </ul>
+      </article>
+    </li>
+    {% endfor %}
+  </ul>
   {% else %}
   <p>No hay sectores cargados.</p>
   {% endif %}
