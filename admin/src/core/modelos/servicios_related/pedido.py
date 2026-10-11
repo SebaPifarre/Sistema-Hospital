@@ -25,3 +25,17 @@ class Pedido(BaseModel):
     )
 
     estado: Mapped["Estado"] = relationship("Estado", back_populates="pedidos")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "id_sector": self.id_sector,
+            "id_estado": self.id_estado,
+            "id_periodicidad": self.id_periodicidad,
+            "fecha_inicio": self.fecha_inicio,
+            "fecha_fin": self.fecha_fin,
+
+            "solicitudes": [
+                solicitud.to_dict() for solicitud in self.solicitudes
+            ]
+        }

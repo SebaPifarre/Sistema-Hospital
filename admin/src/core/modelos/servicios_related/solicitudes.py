@@ -39,3 +39,16 @@ class Solicitud(BaseModel):
     # Relationships
     tipo_comida: Mapped["TipoDeComida"] = relationship()
     pedido: Mapped["Pedido"] = relationship(back_populates="solicitudes")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "id_sector": self.id_sector,
+            "id_estado": self.id_estado,
+            "id_personal": self.id_personal,
+            "fecha_para_retiro": self.fecha_para_retiro,
+            "id_menu": self.id_menu,
+            "id_entrega": self.id_entrega,
+            "id_tipo_comida": self.id_tipo_comida,
+            "id_tipo_solicitud": self.id_tipo_solicitud,
+        }
