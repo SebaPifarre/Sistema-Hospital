@@ -51,10 +51,8 @@ def modificar_usuario(id_usuario):
     validar_JSON(datos)
     if datos is None:
         return jsonify(error="No se recibieron datos para actualizar."), 400
-    if (not datos['contrasenia']):
-        validador_usuario.validar_act(datos)
-    else:
-        validador_usuario.validar_campos(datos)
+    incluir_contrasenia = 'contrasenia' in datos
+    validador_usuario.validar_campos(datos,incluir_contrasenia)
     servicio_usuarios.actualizar_usuario(id_usuario, datos)
     return jsonify(mensaje="Usuario actualizado exitosamente."), 200
     

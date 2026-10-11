@@ -9,6 +9,8 @@ from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 #TODO: docstrings de funciones
 #TODO: fijarse excepciones o definir nuevas
 
+CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id'}
+
 class servicio_usuarios:
 
     # devuelve listado de usuarios como lista de python
@@ -24,25 +26,26 @@ class servicio_usuarios:
         usuario = await db.session.get(Usuario, id_usuario)
         return usuario
 
-    def obtener_usuario_mail(usuario_email:str):
-            usuario= Usuario.query.filter_by(correo_electronico = usuario_email).first()
-            return usuario
+    async def obtener_usuario_mail(usuario_email:str):
+        usuario= await Usuario.query.filter_by(correo_electronico = usuario_email).first()
+        return usuario
 
-    def existe_usuario_id(id_usuario:int)-> bool:
-         return db.session.get(Usuario,id_usuario) is not None
+    async def existe_usuario_id(id_usuario:int)-> bool:
+        return await db.session.get(Usuario,id_usuario) is not None
          
 
-    def existe_usuario_mail(correo_electronico:str)-> bool:
-         Usuario.query.filter_by(correo_electronico=correo_electronico).first() is not None
+    async def existe_usuario_mail(correo_electronico:str)-> bool:
+        return await Usuario.query.filter_by(correo_electronico=correo_electronico).first() is not None
 
-    def obtener_rol(self, rol:int):
-          return  db.session.get(Rol, rol)
+    async def obtener_rol(self, rol:int):
+        return await db.session.get(Rol, rol)
     
     # def modificar_usuario(id_usuario):
     async def actualizar_usuario(self, usuario_id:int, datos:dict)->Usuario:
         # controlador que llame validador para chequear id existente e email unico, y que jefe de sector tenga sector (al final no)
-        # agregar control de seguridad que verifique que solo se modifican los campos repetidos
-        consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos).returning(Usuario)
+        # filtro solo los campos permitidos
+        datos_filtrados = {k: v for k, v in datos.items() if k in CAMPOS_PERMITIDOS}
+        consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos_filtrados).returning(Usuario)
         usuario_nuevo = await db.session.execute(consulta)
         await db.session.commit()
         return usuario_nuevo
@@ -73,7 +76,6 @@ class servicio_usuarios:
         usuario.bloqueado=True
         await db.session.commit()
 
-    # --------------------------------------------------------------
     async def tiene_pedidos(self,usuario_id:int)->bool:
         consulta = select(exists().where(pedido.id_jefe_de_servicio == usuario_id))
         return await db.session.execute(consulta).scalar() is not None
@@ -91,15 +93,16 @@ class servicio_usuarios:
         usuario.rol_id=rol_id
         await db.session.commit()
 
-    def obtener_usuarios_paginados(self, page: int, sort_by: str, order: str):
-            query = db.session.query(Usuario)
-            try:
-             #paginacion de 25 como pedia el enunciado, un quilombo
-             per_page = 25
-             total = query.count()
-             items = query.offset((page - 1) * per_page).limit(per_page).all()
-             class Paginador:
-                 def __init__(self, items, page, total, per_page):
+    async def obtener_usuarios_paginados(self, page: int, sort_by: str, order: str):
+        query = await db.session.query(Usuario)
+        try:
+            # paginacion de 25 como pedia el enunciado
+            per_page = 25
+            total = query.count()
+            items = query.offset((page - 1) * per_page).limit(per_page).all()
+            # dejar clase o mover afuera?
+            class Paginador:
+                def __init__(self, items, page, total, per_page):
                     self.items = items
                     self.page = page
                     self.total = total
@@ -107,12 +110,12 @@ class servicio_usuarios:
                     self.has_prev = page > 1
                     self.has_next = page < self.pages
                     self.prev_num = page - 1
-                    self.next_num = page + 1
-                    
-             def iter_pages(self):
-                 return range(1, self.pages + 1)
-             return Paginador(items, page, total, per_page)
-            except Exception as e:
-                raise Exception(f"Error al obtener los usuarios: {str(e)}")
+                    self.next_num = page + 1    
+                def iter_pages(self):
+                    return range(1, self.pages + 1)
+                
+            return Paginador(items, page, total, per_page)
+        except Exception as e:
+            raise Exception(f"Error al obtener los usuarios: {str(e)}")
 
-  
+
