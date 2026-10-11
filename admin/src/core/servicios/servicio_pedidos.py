@@ -235,10 +235,20 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         return pedido
 
 
-    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str):
-        query = db.session.query(Pedido)
+    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
         try:
             per_page = 25
+
+            # Validar que el número de página sea válido.
+            if page < 1:
+                raise ValueError("El número de página debe ser mayor o igual a 1.")
+
+
+            # Agarro solo los pedidos del sector.
+            query = db.session.query(Pedido).filter(
+                Pedido.id_sector == sector_id
+            )
+
 
             campos_ordenables = {
                 "fecha_inicio": Pedido.fecha_inicio,
@@ -263,6 +273,8 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
             total = query.count()
             items = query.offset((page - 1) * per_page).limit(per_page).all()
+
+            # Clase que tiene los rts de la paginación.         
             class Paginador:
                 def __init__(self, items, page, total, per_page):
                     self.items = items
@@ -274,10 +286,13 @@ class ServicioPedido: # aca el modelo se comunica con la bd
                     self.prev_num = page - 1
                     self.next_num = page + 1
                     
-            def iter_pages(self): # Esto dsp de usa en el front.
-                return range(1, self.pages + 1)
+                def iter_pages(self): # Esto dsp de usa en el front.
+                    return range(1, self.pages + 1)
             
             return Paginador(items, page, total, per_page)
+        
+        except ValueError:
+            raise
         
         except Exception as e:
             raise Exception(f"Error al obtener los usuarios: {str(e)}")
