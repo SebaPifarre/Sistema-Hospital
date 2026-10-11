@@ -10,6 +10,15 @@ servicio = servicio_pedidos.ServicioPedido
 @api_pedido_bp.route("", methods=["GET"])
 def listar_pedidos():
     try:
+        usuario_id # estos valores los agarro del token de autenticación
+        sector_id  #  estos valores los agarro del token de autenticación
+
+        if not servicio.puede_operar(usuario_id, sector_id):
+            return jsonify({
+                "error": "No tenés permisos para realizar esta operación"
+            }), 403
+
+
         page = request.args.get("page", default=1, type=int) # Agarro la página que el usuario quiere ver.
         sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
         order = request.args.get('order', 'asc')
@@ -53,6 +62,15 @@ def listar_pedidos():
 @api_pedido_bp.route("", methods=["POST"])
 def crear_pedido_api():
     try:
+        usuario_id # estos valores los agarro del token de autenticación
+        sector_id  #  estos valores los agarro del token de autenticación
+
+        if not servicio.puede_operar(usuario_id, sector_id):
+            return jsonify({
+                "error": "No tenés permisos para realizar esta operación"
+            }), 403
+
+
         json_data = request.get_json()
         if not json_data:
             return jsonify({"error": "El cuerpo de la solicitud debe ser un JSON válido."}), 400
@@ -77,3 +95,26 @@ def crear_pedido_api():
         return jsonify({"error": str(ve)}), 400
     except Exception as e:
         return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
+
+
+
+@api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])
+def obtener_pedido(pedido_id):
+    try:
+       # Chequeo que el usuario pueda operar antes que nada:
+        usuario_id  # estos valores los agarro del token de autenticación
+        sector_id  #  estos valores los agarro del token de autenticación
+
+        if not servicio.puede_operar(usuario_id, sector_id):
+            return jsonify({
+                "error": "No tenés permisos para realizar esta operación"
+            }), 403
+
+
+        pedido = servicio.obtener_pedido_por_id(pedido_id)
+        return jsonify(pedido.to_dict()), 200
+   
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 404
+    except Exception as e:
+        return jsonify({"error": f"Error al obtener el pedido: {str(e)}"}), 500

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from venv import logger
 from sqlalchemy import select
 from src.core.database import db
 
@@ -143,6 +144,10 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         if not sector.activo:
             raise ValueError(f"El sector {sector.nombre} está inactivo.")
         
+        # Chequear que el usuario sea jefe de servicio de ese sector.
+        if not ServicioPedido.puede_operar(usuario.id, sector.id):
+            raise ValueError(f"El usuario {usuario.id} no tiene permisos para crear pedidos en el sector {sector.nombre}.")
+        
         solicitudes = datos["solicitudes"]
         personal = ServicioPedido._chequear_personal(session, solicitudes, sector)
 
@@ -278,4 +283,23 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             raise Exception(f"Error al obtener los usuarios: {str(e)}")
 
 
+    def obtener_pedido_por_id(self, pedido_id: int) -> Pedido:
+        pedido = db.session.get(Pedido, pedido_id)
+        if not pedido:
+            raise ValueError(f"No se encontró el pedido con id {pedido_id}")
+        return pedido
 
+
+    def puede_operar(id_user: int, id_sector: int) -> bool:
+        # Chequear que el usuario sea jefe de servicio de ese sector.
+        user = db.session.get(Usuario, id_user)
+        if not user:
+            raise ValueError(f"Usuario con id {id_user} no encontrado.")
+        
+        if user.tipo_usuario.nombre.lower() != "jefe de servicio":
+            return False
+        
+        if user.sector_id != id_sector:
+            return False
+        
+        return True
