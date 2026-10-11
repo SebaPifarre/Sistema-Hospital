@@ -46,9 +46,12 @@ def listar_pedidos():
             "total": pedidos.total, # Cant total de pedidos
             "pedidos": [pedido.to_dict() for pedido in pedidos.items] 
         }), 200
+    
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
         
     except Exception as e:
-        return jsonify({"error": f"Error al listar los pedidos: {str(e)}"}), 500
+        return jsonify({"error": f"Ocurrió un error interno al listar los pedidos: {str(e)}"}), 500
     
 
 

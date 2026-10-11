@@ -295,8 +295,9 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             raise
         
         except Exception as e:
-            raise Exception(f"Error al obtener los usuarios: {str(e)}")
-
+            raise Exception(
+                f"Error al obtener los pedidos paginados: {str(e)}"
+            ) from e
 
     def obtener_pedido_por_id(self, pedido_id: int) -> Pedido:
         pedido = db.session.get(Pedido, pedido_id)
