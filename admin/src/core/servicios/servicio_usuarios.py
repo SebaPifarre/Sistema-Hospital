@@ -1,19 +1,16 @@
 from utils.hashing import hash_password, verify_password
-from src.core.database import BaseModel
-from src.core.modelos import Usuario, Rol
-from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
-from datetime import datetime
-from sqlalchemy  import Mapped, mapped_column, DeclarativeBase
 from src.core.database import db
-from sqlalchemy import update
+from src.core.modelos import Usuario, Rol
+from flask_sqlalchemy_lite import exists, select, update
+from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # todo: revisar imports
 
 
-#TODO: agregar descripciones  a las funciones
+#TODO: docstrings de funciones
 #TODO: fijarse excepciones o definir nuevas
 
 class servicio_usuarios:
+
     # devuelve listado de usuarios como lista de python
     async def obtener_usuarios_todos():
         # prepara la consulta
@@ -38,22 +35,12 @@ class servicio_usuarios:
     def existe_usuario_mail(correo_electronico:str)-> bool:
          Usuario.query.filter_by(correo_electronico=correo_electronico).first() is not None
 
-    def obtener_rol (self, rol:int):
+    def obtener_rol(self, rol:int):
           return  db.session.get(Rol, rol)
     
-    # baja lógica de usuario
-    async def eliminar_usuario(id_usuario):
-        # TODO : mover validacion
-        usuario = await db.session.get(Usuario,id_usuario)
-        if(Usuario is None):
-            raise ValueError
-        usuario.activo = False
-        await db.session.commit()
-
-
     # def modificar_usuario(id_usuario):
     async def actualizar_usuario(self, usuario_id:int, datos:dict)->Usuario:
-        # controlador que llame validador para chequear id existente e email unico, y que jefe de sector tenga sector
+        # controlador que llame validador para chequear id existente e email unico, y que jefe de sector tenga sector (al final no)
         # agregar control de seguridad que verifique que solo se modifican los campos repetidos
         consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos).returning(Usuario)
         usuario_nuevo = await db.session.execute(consulta)
@@ -63,37 +50,69 @@ class servicio_usuarios:
     async def crear_usuario(datos:dict)->Usuario:
         # TODO: filtrar campos sensibles
         # el doble asterisco desempaqueta los datos del dict y los convierte en atributos del modelo
+        # cambio: al momento de crear un usuario no hace falta poner un sector
+        # solo los jefes de servicio tienene sector
         usuario = Usuario(**datos)
         await db.session.add(usuario)
         await db.session.commit()
         # retornarlo hace que sqlalchemy le asigne una id en la bd
         return usuario
 
-    
+    # baja lógica de usuario
+    async def eliminar_usuario(id_usuario):
+        usuario = await db.session.get(Usuario,id_usuario)
+        # Habría que cambiar el mail para que pueda usarse en un nuevo usuario?
+        usuario.eliminado = True
+        await db.session.commit()
+
+
+    # bloquear: si un usuario no puede ser eliminado es bloqueado (no puede iniciar sesion)
     async def bloquear_usuario(self, usuario_id:int):
     # validar: que exista y no sea admin
         usuario=self.obtener_usuario_id(usuario_id)
-        # cambiar a atributo a eliminado
-        usuario.activo=False
+        usuario.bloqueado=True
         await db.session.commit()
 
-    async def obtener_usuarios_paginados(self, page: int, sort_by: str, order: str):
-        query = Usuario.query
-        # Lógica de ordenamiento
-        if sort_by == 'fecha_creacion':
-            if order == 'desc':
-                query = query.order_by(Usuario.created_at.desc())
-            else:
-                query = query.order_by(Usuario.created_at.asc())
-        else:
-            if order == 'desc':
-                query = query.order_by(Usuario.name.desc())
-            else:
-                query = query.order_by(Usuario.name.asc())
-        try:        
-        # Paginación estricta de 25 registros
-            return query.paginate(page=page, per_page=25, error_out=False)
-        except Exception as e:
-            raise Exception(f"Error al obtener los usuarios: {str(e)}")
+    # --------------------------------------------------------------
+    async def tiene_pedidos(self,usuario_id:int)->bool:
+        consulta = select(exists().where(pedido.id_jefe_de_servicio == usuario_id))
+        return await db.session.execute(consulta).scalar() is not None
+
+    async def tiene_solicitudes(self,usuario_id:int):
+        consulta = select(exists().where(solicitudes.id_personal == usuario_id ))
+        return await db.session.execute(consulta).scalar() is not None
+    
+    async def tiene_entregas(self,usuario_id:int):
+        consulta = select(exists().where(entregas.id_personal_que_entrega == usuario_id or entregas.id_personal_que_recibe == usuario_id))
+        return await db.session.execute(consulta).scalar() is not None
+    
+    async def dar_permiso(self,usuario_id:int, rol_id:int):
+        usuario = db.session.get(Usuario,usuario_id)
+        usuario.rol_id=rol_id
+        await db.session.commit()
+
+    def obtener_usuarios_paginados(self, page: int, sort_by: str, order: str):
+            query = db.session.query(Usuario)
+            try:
+             #paginacion de 25 como pedia el enunciado, un quilombo
+             per_page = 25
+             total = query.count()
+             items = query.offset((page - 1) * per_page).limit(per_page).all()
+             class Paginador:
+                 def __init__(self, items, page, total, per_page):
+                    self.items = items
+                    self.page = page
+                    self.total = total
+                    self.pages = (total + per_page - 1) // per_page
+                    self.has_prev = page > 1
+                    self.has_next = page < self.pages
+                    self.prev_num = page - 1
+                    self.next_num = page + 1
+                    
+             def iter_pages(self):
+                 return range(1, self.pages + 1)
+             return Paginador(items, page, total, per_page)
+            except Exception as e:
+                raise Exception(f"Error al obtener los usuarios: {str(e)}")
 
   
