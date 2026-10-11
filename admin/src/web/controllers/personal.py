@@ -27,7 +27,7 @@ def pagina_principal():
     pagina = max(request.args.get("pagina", 1, type=int), 1)
 
     personal, total = servicio.buscar_personal(
-        **leer_criterios(), orden=orden, sentido=sentido, pagina=pagina, por_pagina=POR_PAGINA
+        leer_criterios(), orden=orden, sentido=sentido, pagina=pagina, por_pagina=POR_PAGINA
     )
     paginas = max(math.ceil(total / POR_PAGINA), 1)
     return render_template("personal/index.html", personal=personal, total=total, pagina=pagina, paginas=paginas,
