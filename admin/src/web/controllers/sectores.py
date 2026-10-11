@@ -1,6 +1,6 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida as servicio_tipo_comida
-from src.core.validaciones.validador_servicio import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos
+from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
 
@@ -43,6 +43,7 @@ def boton_modificar(id_sector):
     except NotFound as e:
         flash(e.description, "error")
         return redirect(url_for("sectores.pagina_principal"))
+    
     cupos = {c.id_tipo_comida: c.cantidad_de_comensales for c in sector_modificar.cupos}
     return render_template("sectores/form.html", datos=sector_modificar, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida(), cupos=cupos, accion=url_for("sectores.modificar", id_sector=id_sector))
 
