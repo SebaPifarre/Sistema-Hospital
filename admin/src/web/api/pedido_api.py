@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from src.core.servicios import servicio_pedidos
 from src.web.schemas import pedido_schema
 from src.core.validaciones.validador_pedido import validar_crear_pedido
@@ -10,8 +10,9 @@ servicio = servicio_pedidos.ServicioPedido
 @api_pedido_bp.route("", methods=["GET"])
 def listar_pedidos():
     try:
-        usuario_id # estos valores los agarro del token de autenticación
-        sector_id  #  estos valores los agarro del token de autenticación
+        usuario_id = session['user_id'] 
+        # Obtener el sector asociado al usuario autenticado a partir de su usuario_id.
+        sector_id  =  servicio.obtener_sector_por_usuario(usuario_id)
 
         if not servicio.puede_operar(usuario_id, sector_id):
             return jsonify({
@@ -62,8 +63,9 @@ def listar_pedidos():
 @api_pedido_bp.route("", methods=["POST"])
 def crear_pedido_api():
     try:
-        usuario_id # estos valores los agarro del token de autenticación
-        sector_id  #  estos valores los agarro del token de autenticación
+        usuario_id = session['user_id'] 
+        # Obtener el sector asociado al usuario autenticado a partir de su usuario_id.
+        sector_id  =  servicio.obtener_sector_por_usuario(usuario_id)
 
         if not servicio.puede_operar(usuario_id, sector_id):
             return jsonify({
@@ -102,8 +104,10 @@ def crear_pedido_api():
 def obtener_pedido(pedido_id):
     try:
        # Chequeo que el usuario pueda operar antes que nada:
-        usuario_id  # estos valores los agarro del token de autenticación
-        sector_id  #  estos valores los agarro del token de autenticación
+        usuario_id = session['user_id'] 
+        # Obtener el sector asociado al usuario autenticado a partir de su usuario_id.
+        sector_id  =  servicio.obtener_sector_por_usuario(usuario_id)
+
 
         if not servicio.puede_operar(usuario_id, sector_id):
             return jsonify({

@@ -303,3 +303,22 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             return False
         
         return True
+    
+
+    def obtener_sector_por_usuario(usuario_id: int) -> int: # Retorno el id del sector.
+        try:
+            id_sector = db.session.scalar(
+                select(Usuario.sector_id).where(Usuario.id == usuario_id)
+            )
+
+            if id_sector is None:
+                raise ValueError(f"Usuario con id {usuario_id} no encontrado o no tiene sector asignado.")
+            else:
+                return id_sector
+            
+        except ValueError as ve:
+            raise ve
+
+        except Exception as e:
+            raise Exception(f"Error al obtener el sector del usuario: {str(e)}")
+    
