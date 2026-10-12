@@ -3,15 +3,14 @@ from core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
 from src.core.validaciones.utils import * 
+from sqlalchemy.exc import SQLAlchemyError
 
 # TODO: generar docstrings
 # TODO: estandarizar nombre de excepciones (también se pueden hacer manejadores globales)
+# TODO: actualizar la funcion de paginacion
 
 bp = Blueprint("api_users", __name__, url_prefix="/api/users")
 
-# @bp.get("/")
-# def get_usuarios():
-#    return jsonify(servicio_usuarios.obtener_usuarios)
 
 # TODO: revisar si se puede achicar la funcion
 @bp.get("/")
@@ -46,13 +45,10 @@ def get_usuario(id_usuario):
     return jsonify(data=servicio_usuarios.obtener_usuario_id(id_usuario).to_dict()), 200
     
 
-# habria que validar que no sea admin ?
 @bp.put("/<int:id_usuario>/")
 def modificar_usuario(id_usuario):
     datos = request.get_json()
     validar_JSON(datos)
-    if datos is None:
-        return jsonify(error="No se recibieron datos para actualizar."), 400
     incluir_contrasenia = 'contrasenia' in datos
     validador_usuario.validar_campos(datos,incluir_contrasenia)
     servicio_usuarios.actualizar_usuario(id_usuario, datos)
@@ -69,8 +65,8 @@ def eliminar_usuario(id_usuario):
             
 @bp.patch("/<int:id_usuario>/")
 def bloquear_usuario(id_usuario):
-    validador_usuario.validar_id
-    validador_usuario.validar_no_admin
+    validador_usuario.validar_id(id_usuario)
+    validador_usuario.validar_no_admin(id_usuario)
     servicio_usuarios.bloquear_usuario(id_usuario)
     return jsonify(mensaje="Usuario bloqueado exitosamente."), 200
 
@@ -86,6 +82,10 @@ def permiso_denegado(error):
 @bp.errorhandler(ValueError)
 def valor_incorrecto(error):
     return jsonify(error=str(error)), 400
+
+@bp.errorhandler(SQLAlchemyError)
+def error_bbdd(error):
+    return jsonify(error=f"Error al conectarse con la base de datos: {str(error)}"), 500
 
 @bp.errorhandler(Exception) 
 def error_inesperado(error): 
