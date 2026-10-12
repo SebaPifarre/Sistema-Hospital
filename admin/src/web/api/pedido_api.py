@@ -56,39 +56,36 @@ def listar_pedidos():
         return jsonify({"error": f"Ocurrió un error interno al listar los pedidos: {str(e)}"}), 500
     
 
-'''
+
 @api_pedido_bp.route("", methods=["POST"])
 @requiere_jefe_servicio()
 def crear_pedido_api():
     try:
-        
+        json_data = request.get_json(silent=True)
 
+        # Valido y normalizo el JSON.
+        datos = validar_crear_pedido(json_data)
 
-        json_data = request.get_json()
-        if not json_data:
-            return jsonify({"error": "El cuerpo de la solicitud debe ser un JSON válido."}), 400
-        
-        datos = {
-            # No recibo el sector ni el usuario, lo saco del usuario autenticado en el servicio.
-            'periodicidad': json_data.get('periodicidad'),
-            'fecha_inicio': json_data.get('fecha_inicio'),
-            'fecha_fin': json_data.get('fecha_fin'),
-            # Se recibe por tipo de comida la lista de personas incluidas.
-            'personas_desayuno': json_data.get('personas_desayuno', []),
-            'personas_almuerzo': json_data.get('personas_almuerzo', []),
-            'personas_merienda': json_data.get('personas_merienda', []),
-            'personas_cena': json_data.get('personas_cena', [])
-        }
+        pedido = servicio.crear_pedido(
+            usuario_id = g.usuario_id,
+            sector_id = g.sector_id,
+            datos = datos
+        )
 
-        validar_crear_pedido(datos)
-        servicio.crear_pedido(datos)
-        return jsonify({"message": "Pedido creado exitosamente."}), 201
+        return jsonify({
+            "message": "Pedido creado exitosamente.",
+            "id": pedido.id
+        }), 201
+    
+    except Conflict as e:
+        return jsonify({"error": e.description}), 409
     
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
+    
     except Exception as e:
         return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
-'''
+
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])
