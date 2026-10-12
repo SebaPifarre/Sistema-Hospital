@@ -57,6 +57,11 @@ class ServicioPersonal:
         return db.session.scalars(select(TipoPersonalHospital)).all()
 
     def buscar_personal(criterios, orden="apellido", sentido="asc", pagina=1, por_pagina=25):
+        # solo se aplican los filtros cargados;
+        condiciones = [FILTROS[campo](valor) for campo, valor in criterios.items()
+                       if valor is not None and campo in FILTROS]
+        
+        
         # criterios: dni, texto, sector_id, tipo_id, activo (None = no filtrar por ese campo)
         dni = criterios.get("dni")
         if dni is not None:
@@ -67,9 +72,6 @@ class ServicioPersonal:
             condiciones.append(cast(Personal.dni, String).like(f"{dni}%"))
 
 
-        # solo se aplican los filtros cargados; "is not None" porque activo=False es un filtro valido
-        condiciones = [FILTROS[campo](valor) for campo, valor in criterios.items()
-                       if valor is not None and campo in FILTROS]
         
 
         columnas = list(ORDENES.get(orden, ORDENES["apellido"]))
