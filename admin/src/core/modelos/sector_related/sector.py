@@ -10,6 +10,8 @@ class Sector(BaseModel):
     __tablename__ = "sectores"
     nombre: Mapped[str] = mapped_column(String(100))  
     descripcion: Mapped[str] = mapped_column(String(200))
+    activo: Mapped[bool] = mapped_column(default=True)
+    
     cupos: Mapped[list["Cupo"]] = relationship( back_populates="sector")
    
     def to_dict(self):

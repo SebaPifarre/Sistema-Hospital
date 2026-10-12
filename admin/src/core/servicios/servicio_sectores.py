@@ -7,7 +7,7 @@ from src.core.database import db, commit
 class ServicioSector: # aca el modelo se comunica con la bd
 
     def get_all_sectores():
-        return db.session.scalars(select(Sector).where(Sector.activo)).all()
+        return db.session.scalars(select(Sector).where(Sector.borrado)).all()
 
     def get_sector_by_id(id):
         aux = db.session.get(Sector, id)
