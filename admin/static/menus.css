@@ -1,0 +1,71 @@
+/* Estilos propios de tipos de menu; el resto sale de sectores.css */
+
+/* Angosto y centrado como los formularios: las descripciones se leen mejor en renglones cortos */
+.menus {
+    max-width: 52rem;
+    margin: 0 auto;
+}
+
+.menus h1 {
+    margin: 0 0 0.5rem;
+}
+
+.menus__intro {
+    margin: 0 0 1.5rem;
+    line-height: 1.5;
+    color: #4a6572;
+}
+
+/* Cada menu es una fila: el nombre a la izquierda y la descripcion a la derecha */
+.menus__lista {
+    display: grid;
+    grid-template-columns: minmax(9rem, 13rem) 1fr;
+    margin: 0;
+    padding: 0.5rem 2rem;
+    border-top: 5px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
+}
+
+/* La linea de arriba de cada celda se junta con la de al lado y separa un menu del siguiente */
+.menus__lista dt,
+.menus__lista dd {
+    margin: 0;
+    padding: 1.5rem 0;
+    border-top: 1px solid #dbecec;
+}
+
+.menus__lista dt:first-of-type,
+.menus__lista dd:first-of-type {
+    border-top: 0;
+}
+
+.menus__lista dt {
+    padding-right: 2rem;
+    font-size: 1.3rem;
+    font-weight: bold;
+    line-height: 1.25;
+    color: #1e3a5f;
+}
+
+.menus__lista dd {
+    line-height: 1.6;
+}
+
+/* En celular el nombre va arriba de su descripcion */
+@media (max-width: 40rem) {
+    .menus__lista {
+        grid-template-columns: 1fr;
+        padding: 0.25rem 1.25rem;
+    }
+
+    .menus__lista dt {
+        padding: 1.25rem 0 0.35rem;
+    }
+
+    .menus__lista dd {
+        padding: 0 0 1.25rem;
+        border-top: 0;
+    }
+}

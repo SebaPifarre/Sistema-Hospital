@@ -56,7 +56,7 @@
               Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
 
             <li>
-                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint != 'sectores' %}checked{% endif %}>
+                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint not in ('sectores', 'menus') %}checked{% endif %}>
                 <label for="op-usuarios">Gestión de usuarios</label>
             </li>
             <li>
@@ -67,8 +67,7 @@
                 <label for="op-personal">Gestión de personal</label>
             </li>
             <li>
-                <input type="radio" name="menu-opcion" id="op-tipos">
-                <label for="op-tipos">Gestión de tipos de menú</label>
+                <a href="{{ url_for('menus.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Gestión de tipos de menú</a>
             </li>
         </ul>
     </aside>
