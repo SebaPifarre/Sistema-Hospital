@@ -1,4 +1,5 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
+from src.core.servicios.servicio_personal import ServicioPersonal as servicio_personal
 from werkzeug.exceptions import Conflict, BadRequest, NotFound
 
 def validar_sector(nom, desc):
@@ -19,5 +20,10 @@ def validar_nombre_repetido(nombre, id_actual=None):
 
 def validar_cupos(cupos):
     for c in cupos.values():
-        if (c is None or c <= 0):
-            raise BadRequest("El cupo debe estar completo y ser mayor a cero")
+        if (c is None or c <= 0 or c >= 10000):
+            raise BadRequest("El cupo debe estar completo, ser mayor a cero y menor a 10000")
+
+def validar_personal_asociado(id_sector):
+    personal_asociado = servicio_personal.listar_personal_por_sector(id_sector)
+    if (personal_asociado):
+        raise Conflict("El sector tiene personal asociado")

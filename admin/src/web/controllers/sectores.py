@@ -1,6 +1,6 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida as servicio_tipo_comida
-from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos
+from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos, validar_personal_asociado
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
 import math
@@ -75,7 +75,7 @@ def modificar(id_sector):
 def eliminar(id_sector):
     try:
         validar_sector_existente(id_sector)
-        # faltan las cosas de los chicos para ver si tiene cosas asociadas
+        validar_personal_asociado(id_sector)
     except HTTPException as e:
         flash(e.description, "error")
         return redirect(url_for("sectores.pagina_principal"))
