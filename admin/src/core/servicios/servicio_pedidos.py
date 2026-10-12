@@ -3,7 +3,7 @@ from venv import logger
 from sqlalchemy import select
 from src.core.database import db
 
-from werkzeug.exceptions import NotFound
+from werkzeug.exceptions import NotFound, Conflict
 
 
 from src.core.modelos.servicios_related.pedido import Pedido
@@ -347,21 +347,20 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             raise ValueError(f"No se encontró el estado con id {estado_id}")
         return estado
 
-    def eliminar_log_pedido(self, pedido_id: int):
+    def eliminar_log_pedido(self, pedido: Pedido):
         try: 
-            pedido = self.obtener_pedido_por_id(pedido_id)
-            if not pedido:
-                raise ValueError("No existe el pedido que se desea eliminar")
-            estado= self._obtener_estado(pedido.id_estado)
+            # Obtengo el estado actual del pedido.
+            estado = self._obtener_estado(pedido.id_estado)
 
-            if estado and estado.nombre.lower() != 'confirmado':
-                raise ValueError("Solo se pueden eliminar pedidos en estado 'confirmado'")
+            if estado is None:
+                raise ValueError("El pedido tiene un estado inválido")
             
-            pedido.borrado_logico = False
+            if estado.nombre.lower() != 'confirmado':
+                raise Conflict("Solo se pueden eliminar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
+            
+            pedido.borrado_logico = True
             db.session.commit()
-        except ValueError as e:
-            db.session.rollback()
-            raise ValueError(str(e))
+                 
         except Exception as e:
             db.session.rollback()
-            raise Exception(f"Error interno en el servidor: {str(e)}")
+            raise # raise solo vuelve a lanzar la excepción original, sin cambiar el tipo.
