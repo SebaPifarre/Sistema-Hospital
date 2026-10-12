@@ -9,5 +9,8 @@ def validar_mensaje(mensaje :str):
         raise ValueError("el mensaje es demasiado largo")
 
 def validar_cantidad_pag(paginacion:int):
-    if paginacion <= 0:
+    if paginacion <= 0 :
         raise ValueError("la paginacion debe ser mayor a 0")
+    if paginacion > 100 :
+            raise ValueError("la paginacion dpuede ser como maximo 100")
+    

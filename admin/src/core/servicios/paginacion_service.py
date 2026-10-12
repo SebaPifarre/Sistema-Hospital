@@ -1,4 +1,4 @@
-from src.core.modelos.configuracion.paginacon import Paginacion
+from src.core.modelos.configuracion.paginacion import Paginacion
 from sqlalchemy import select, update
 from src.core.database import db
 

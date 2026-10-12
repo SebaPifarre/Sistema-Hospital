@@ -1,5 +1,5 @@
 from src.core.modelos.configuracion.mantenimiento import Mantenimiento
-from src.core.modelos.configuracion.paginacon import Paginacion
+from src.core.modelos.configuracion.paginacion import Paginacion
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 from flask import Blueprint, render_template, request, redirect, url_for, flash

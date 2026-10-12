@@ -1,4 +1,4 @@
-from flask import Flask, flash, session
+from flask import Flask, flash, session, request
 from flask import render_template
 from src.web.handlers import error
 from src.core import database
@@ -7,6 +7,8 @@ from src.config import config
 from src.web.api.init import bp as api_bp
 from src.web.controllers.sectores import bp as sectores_bp
 from src.web.controllers.personal import bp as personal_bp
+from src.web.controllers.configuraciones import bp as config_bp
+from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
@@ -32,10 +34,30 @@ def create_app(env='development', static_folder="../../static"):
     app.register_blueprint(api_bp)
     app.register_blueprint(sectores_bp)
     app.register_blueprint(personal_bp)
+    app.register_blueprint(config_bp)
     
     @app.cli.command('reset-db')
     def reset_db():
         database.reset_db()
         print("Database reset completed.")
+
+
+
+    @app.before_request
+    def verificar_mantenimiento():
+         #Dejar pasar los archivos estáticos (CSS, JS, imágenes) 
+        if request.endpoint and 'static' in request.endpoint:
+            return None
+        servicio_m = Mantenimiento_Service()
+        config = servicio_m.obtener_config()
+        
+        if config.mantenimiento_activo:
+         """ if request.endpoint in [endpoint de login]:
+                 return None    
+            # 4. EXCEPCIÓN: Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
+            # (Ajusta 'rol' o la variable que uses en tu sesión para identificar al admin)
+         if session.get('rol').rol == 'Admin':
+                return None """
+         return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
     return app
