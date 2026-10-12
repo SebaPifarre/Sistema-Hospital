@@ -2,21 +2,97 @@
 
 {% block title %}Sectores{% endblock %}
 
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+{% endblock %}
+
 {% block content %}
-<h1>Sectores</h1>
-{% if sectores %}
-    <table>
-        <thead>
-            <tr><th>Nombre</th><th>Descripcion</th></tr>
-        </thead>
-        <tbody>
-                {% for sec in sectores %}
-                <tr><td>{{ sec.nombre }}</td><td>{{ sec.descripcion }}</td></tr>
-                {% endfor %}
-            
-        </tbody>
-    </table>
-{% else %}
-    <tr><td>No hay sectores cargados</td></tr>
-{% endif %}
+<section class="listado" aria-labelledby="titulo-listado">
+  <header class="listado__encabezado">
+    <h1 id="titulo-listado">Sectores</h1>
+    <a href="{{ url_for('sectores.formulario_alta') }}" class="btn btn--primario">Nuevo sector</a>
+  </header>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  {% set busqueda = request.args.get('nombre', '').strip() %}
+  <form method="get" action="{{ url_for('sectores.pagina_principal') }}" class="buscador" role="search">
+    <p class="campo">
+      <label for="buscar-nombre">Buscar por nombre</label>
+      <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
+    </p>
+    <p class="buscador__acciones">
+      <button type="submit" class="btn btn--primario">Buscar</button>
+      <a href="{{ url_for('sectores.pagina_principal') }}" class="btn">Limpiar</a>
+    </p>
+  </form>
+
+  {% if sectores %}
+  {% if total is defined %}
+  <p class="listado__contador">{{ total }} resultado{{ '' if total == 1 else 's' }}</p>
+  {% endif %}
+
+  <ul class="tarjetas">
+    {% for sector in sectores %}
+    <li>
+      <article class="tarjeta" aria-labelledby="sector-{{ sector.id }}">
+        <h2 id="sector-{{ sector.id }}">{{ sector.nombre }}</h2>
+        <p class="tarjeta__descripcion">{{ sector.descripcion or 'Sin descripción.' }}</p>
+
+        <footer class="tarjeta__pie">
+          {% if tipos_de_comida %}
+          <section class="tarjeta__cupos">
+            <h3>Cupos</h3>
+            <ul>
+              {% for comida in tipos_de_comida %}
+              {% set cupo = sector.cupos | selectattr('id_tipo_comida', 'equalto', comida.id) | first %}
+              <li>
+                <strong>{% if cupo %}{{ cupo.cantidad_de_comensales }}{% else %}–<span class="visually-hidden"> (sin cupo)</span>{% endif %}</strong>
+                {{ comida.tipo }}
+              </li>
+              {% endfor %}
+            </ul>
+          </section>
+          {% endif %}
+
+          <ul class="tarjeta__acciones">
+            <li>
+              <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
+                Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
+              </a>
+            </li>
+            <li>
+              <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
+                    onsubmit="return confirm('¿Eliminar este sector?')">
+                <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+              </form>
+            </li>
+          </ul>
+        </footer>
+      </article>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {# los enlaces conservan la busqueda actual y cambian solo la pagina #}
+  {% if paginas is defined and paginas > 1 %}
+  <nav class="paginacion" aria-label="Paginación">
+    {% if pagina > 1 %}
+    <a href="{{ url_for('sectores.pagina_principal', **dict(request.args.to_dict(), pagina=pagina - 1)) }}" class="btn" rel="prev">Anterior</a>
+    {% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}
+    <a href="{{ url_for('sectores.pagina_principal', **dict(request.args.to_dict(), pagina=pagina + 1)) }}" class="btn" rel="next">Siguiente</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {% elif busqueda %}
+  <p>No se encontró ningún sector con ese nombre.</p>
+  {% else %}
+  <p>No hay sectores cargados.</p>
+  {% endif %}
+</section>
 {% endblock %}

@@ -1,15 +1,69 @@
 {% extends "layout.html" %}
 
-{% block content%}
-<h1>Crear un sector</h1>
-<form method="post">
-    <label for="nombre">Nombre</label>
-    <input id="nombre" name="nombre" value="{{ datos.nombre }}">
+{% set editando = request.endpoint.endswith("modificar") %}
+{% set titulo = "Modificar sector" if editando else "Nuevo sector" %}
 
-    <label for="descripcion">Descripcion</label>
-    <input id="descripcion" name="descripcion" value="{{ datos.descripcion }}">
+{% block title %}{{ titulo }}{% endblock %}
 
-    <button type="submit">Guardar</button>
-    <a href="{{ url_for('sectores.pagina_principal') }}">Volver</a>
-</form>
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="form-sector" aria-labelledby="titulo-form">
+  <h1 id="titulo-form">{{ titulo }}</h1>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  <form method="post" action="{{ accion }}">
+    <p class="campo">
+      <label for="nombre">Nombre <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="nombre" name="nombre"
+             value="{{ datos.nombre or '' }}"
+             required maxlength="100" autocomplete="off"
+             aria-describedby="nombre-ayuda">
+      <span id="nombre-ayuda" class="campo__ayuda">Hasta 100 caracteres. No puede repetirse con otro sector.</span>
+    </p>
+
+    <p class="campo">
+      <label for="descripcion">Descripción <span class="campo__req">(opcional)</span></label>
+      <textarea id="descripcion" name="descripcion" rows="3" maxlength="200"
+                aria-describedby="descripcion-ayuda">{{ datos.descripcion or '' }}</textarea>
+      <span id="descripcion-ayuda" class="campo__ayuda campo__ayuda--contador">Hasta 200 caracteres.</span>
+    </p>
+
+    {% if tipos_de_comida %}
+    <fieldset class="cupos" aria-describedby="cupos-ayuda">
+      <legend>Cupos por comida <span class="campo__req">(obligatorios)</span></legend>
+      <p id="cupos-ayuda" class="campo__ayuda">Cantidad máxima de personas que pueden cargarse como solicitud regular en cada comida. Tiene que ser un número entero mayor a cero.</p>
+      {% for comida in tipos_de_comida %}
+      {% set cantidad = (cupos or {}).get(comida.id) %}
+      <p class="campo">
+        <label for="cupo-{{ comida.id }}">{{ comida.tipo }}</label>
+        <input type="number" id="cupo-{{ comida.id }}" name="cupo_{{ comida.id }}"
+               value="{{ cantidad if cantidad is not none else '' }}"
+               required min="1" step="1" inputmode="numeric">
+      </p>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+
+    <p class="form-sector__acciones">
+      <button type="submit" class="btn btn--primario">Guardar</button>
+      <a href="{{ url_for('sectores.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
+    </p>
+  </form>
+</section>
+
+<script>
+  // Reemplaza la ayuda de la descripcion por un contador que se actualiza al escribir
+  const descripcion = document.getElementById("descripcion");
+  const contador = document.getElementById("descripcion-ayuda");
+  const contar = () => { contador.textContent = `${descripcion.value.length} de ${descripcion.maxLength} caracteres`; };
+  descripcion.addEventListener("input", contar);
+  contar();
+</script>
 {% endblock %}

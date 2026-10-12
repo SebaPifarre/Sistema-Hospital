@@ -1,7 +1,8 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from flask import Blueprint, request, jsonify
-from src.core.validaciones.validador_servicio import *
+from src.core.validaciones.validador_sector import *
 from src.core.validaciones.utils import *
+from werkzeug.exceptions import HTTPException
 # endpoints de la API, devuelven JSON
 
 bp = Blueprint("sectores", __name__, url_prefix="/sectores")
@@ -9,7 +10,7 @@ bp = Blueprint("sectores", __name__, url_prefix="/sectores")
 @bp.get("/")
 def get_sectores():
     aux = servicio.get_all_sectores()
-    return jsonify(data=[s.to_dict() for s in aux])
+    return jsonify(data=[s.to_dict() for s in aux]), 200
 
 
 @bp.get("/<int:id_sector>")
@@ -27,8 +28,8 @@ def post_sector():
         validar_JSON(datos)
         nom, desc = datos.get("nombre"), datos.get("descripcion")
         validar_sector(nom, desc)
-    except ValueError as e:
-        return jsonify(error="Datos invalidos", detalles=e.args[0]), 400
+    except HTTPException as e:
+        return jsonify(error=e.name, detalle=e.detail), e.code
     return jsonify(data=servicio.create_sector(nom, desc).to_dict()), 201
 
     
@@ -40,10 +41,8 @@ def put_sector(id_sector):
         validar_sector_existente(id_sector)
         nom, desc = datos.get("nombre"), datos.get("descripcion")
         validar_sector(nom, desc)
-    except LookupError as e:
-        return jsonify(error=e.args[0]), 404
-    except ValueError as e:
-        return jsonify(error="Datos invalidos", detalles=e.args[0]), 400
+    except HTTPException as e:
+        return jsonify(error=e.name, detalle=e.detail), e.code
     
     return jsonify(data=servicio.modify_sector(id_sector, nom, desc).to_dict()), 200
 

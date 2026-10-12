@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+
+{% block title %}Tipos de menú{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='menus.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="menus" aria-labelledby="titulo-menus">
+  <h1 id="titulo-menus">Tipos de menú</h1>
+  <p class="menus__intro">Son los menús que se le pueden asignar a cada persona.</p>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  {% if menus %}
+  <dl class="menus__lista">
+    {% for menu in menus %}
+    <dt>{{ menu.name }}</dt>
+    <dd>{{ menu.descripcion }}</dd>
+    {% endfor %}
+  </dl>
+  {% else %}
+  <p>No hay menús cargados.</p>
+  {% endif %}
+</section>
+{% endblock %}

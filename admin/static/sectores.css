@@ -1,0 +1,420 @@
+/*Botones -------------------------------------------*/
+
+.btn {
+    display: inline-block;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+    color: #1e3a5f;
+    font: inherit;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn:hover {
+    background-color: #2f5d94;
+    border-color: #2f5d94;
+    color: white;
+}
+
+.btn--primario {
+    background-color: #1e3a5f;
+    color: white;
+}
+
+.btn--peligro {
+    border-color: #b3261e;
+    color: #b3261e;
+}
+
+.btn--peligro:hover {
+    background-color: #b3261e;
+    border-color: #b3261e;
+}
+
+/*Mensajes flash -------------------------------------------*/
+
+.mensaje {
+    margin: 0 0 1rem;
+    padding: 0.8rem 1rem;
+    border-left: 5px solid;
+    border-radius: 6px;
+}
+
+.mensaje--success {
+    border-color: #2e7d32;
+    background-color: #dff3e3;
+}
+
+.mensaje--error {
+    border-color: #b3261e;
+    background-color: #fbe3e1;
+}
+
+/*Listado -------------------------------------------*/
+
+/* De padding para abajo se anula la regla global de header de estilos.css */
+.listado__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 0;
+    font: inherit;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+.listado h1,
+.form-sector h1 {
+    margin: 0 0 1rem;
+}
+
+.listado__encabezado h1 {
+    margin: 0;
+}
+
+/* Buscador: el campo y los botones van en una fila; en celular los botones bajan */
+.buscador {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
+}
+
+.buscador .campo {
+    flex: 1 1 14rem;
+    max-width: 28rem;
+    margin: 0;
+}
+
+.buscador__acciones {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.listado__contador {
+    margin: 0 0 0.75rem;
+    font-size: 0.9rem;
+    color: #4a6572;
+}
+
+/* Igual a la de personal.css: el listado de sectores no carga esa hoja.
+   De padding para abajo se anula la regla global de nav de estilos.css, que le pone el fondo y la letra de la barra superior */
+.paginacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    padding: 0;
+    background-color: transparent;
+    color: inherit;
+}
+
+.paginacion .btn {
+    margin: 0;
+}
+
+.paginacion .btn:hover {
+    text-decoration: none;
+}
+
+/* En celular no entran en una fila: "Pagina X de Y" va arriba y los dos botones abajo */
+@media (max-width: 30rem) {
+    .paginacion span {
+        order: -1;
+        flex-basis: 100%;
+        text-align: center;
+    }
+}
+
+/* Entran tantas tarjetas por fila como quepan. El minimo es el ancho en el que cupos y botones comparten fila */
+.tarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(25.5rem, 100%), 1fr));
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tarjeta {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 1.25rem;
+    border-top: 5px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
+    overflow-wrap: anywhere;
+}
+
+.tarjeta h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.3rem;
+    color: #1e3a5f;
+}
+
+.tarjeta__descripcion {
+    margin: 0 0 1.25rem;
+    line-height: 1.5;
+    color: #4a6572;
+}
+
+/* Pie: cupos a la izquierda y acciones a la derecha. El margen automatico lo manda al fondo de la tarjeta.
+   De padding para abajo se anula la regla global de footer de estilos.css */
+.tarjeta__pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-top: auto;
+    padding: 1rem 0 0;
+    border-top: 1px solid #dbecec;
+    font: inherit;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+/* Crece mucho mas que las acciones: se queda con el espacio libre. Su base es lo que ocupan cuatro comidas en fila */
+.tarjeta__cupos {
+    flex: 999 1 15.75rem;
+}
+
+.tarjeta__cupos h3 {
+    margin: 0 0 0.3rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #4a6572;
+}
+
+.tarjeta__cupos ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
+    gap: 0.5rem 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* En celulares muy angostos no entran las cuatro comidas en una fila: van de a dos */
+@media (max-width: 22rem) {
+    .tarjeta__cupos ul {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Numero arriba y comida abajo. La letra de la comida es chica para que entre en su columna */
+.tarjeta__cupos li {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.7rem;
+    color: #4a6572;
+    overflow-wrap: normal;
+}
+
+.tarjeta__cupos strong {
+    font-size: 1.6rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: #1e3a5f;
+}
+
+/* Al lado de los cupos solo entra un boton por renglon y quedan apilados; cuando bajan a su propia fila se reparten el ancho */
+.tarjeta__acciones {
+    display: flex;
+    flex: 1 1 5.5rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tarjeta__acciones li {
+    flex: 1 1 5rem;
+}
+
+.tarjeta__acciones form {
+    margin: 0;
+}
+
+.tarjeta__acciones .btn {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+/* Tabla: la usa el listado de personal. En pantallas chicas se desplaza hacia el costado sin romper la pagina */
+.listado__tabla {
+    overflow-x: auto;
+    border-radius: 6px;
+    background-color: white;
+}
+
+.listado table {
+    width: 100%;
+    border-spacing: 0;
+}
+
+.listado th,
+.listado td {
+    padding: 0.8rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid #dbecec;
+}
+
+.listado thead th {
+    background-color: #1e3a5f;
+    color: white;
+}
+
+.listado td form {
+    display: inline-block;
+    margin: 0;
+}
+
+.listado td .btn {
+    margin: 0.15rem 0;
+}
+
+/*Formulario -------------------------------------------*/
+
+/* El margen automatico a los costados lo deja centrado en la pagina */
+.form-sector {
+    max-width: 40rem;
+    margin: 0 auto;
+}
+
+.form-sector form {
+    padding: 2rem;
+    border-top: 5px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+}
+
+.campo {
+    margin: 0 0 1.25rem;
+}
+
+.campo label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: bold;
+}
+
+.campo input,
+.campo textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem;
+    border: 1px solid #2f5d94;
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+}
+
+.campo input:focus-visible,
+.campo select:focus-visible,
+.campo textarea:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
+}
+
+.campo textarea {
+    display: block;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.campo__req,
+.campo__ayuda {
+    font-size: 0.85rem;
+    font-weight: normal;
+}
+
+.campo__ayuda {
+    display: block;
+    margin-top: 0.3rem;
+}
+
+.campo__ayuda--contador {
+    text-align: right;
+}
+
+/* Los cupos se acomodan en una grilla: entran en una fila en escritorio y se apilan en celular */
+.cupos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 1rem;
+    min-width: 0;
+    margin: 0 0 1.25rem;
+    padding: 1rem;
+    border: 1px solid #2f5d94;
+    border-radius: 6px;
+}
+
+.cupos legend {
+    padding: 0 0.4rem;
+    font-weight: bold;
+}
+
+.cupos .campo,
+.cupos .campo__ayuda {
+    margin: 0;
+}
+
+.cupos .campo__ayuda {
+    grid-column: 1 / -1;
+}
+
+.form-sector__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid #dbecec;
+}
+
+/*Menú: opción marcada al estar en sectores, igual que el :checked de estilos.css -------------------------------------------*/
+
+.sidebar a[aria-current="page"] {
+    background-color: #2f5d94;
+    color: white;
+    font-weight: bold;
+    border-left: 5px solid #4da3ff;
+    padding-left: 20px;
+}
+
+/*Texto solo para lectores de pantalla -------------------------------------------*/
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
