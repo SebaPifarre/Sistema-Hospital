@@ -1,13 +1,13 @@
-from core.modelos.usuario_related.roles import Rol
+from src.core.modelos.usuario_related.roles import Rol
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, ForeignKey, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Usuario(BaseModel):
     __tablename__ = "usuarios"
-    rol_id: Mapped[int]  # FK a la tabla de roles.
+    rol_id: Mapped[int] = mapped_column(ForeignKey("roles.id"))  # FK a la tabla de roles.
     correo_electronico: Mapped[str] = mapped_column(String(100))  
     nombre:  Mapped[str] = mapped_column(String(100))
     apellido:  Mapped[str] = mapped_column(String(100))

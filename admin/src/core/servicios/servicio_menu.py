@@ -4,4 +4,4 @@ from sqlalchemy import select
 
 class ServicioMenu:
     def get_all_menus():
-        return db.session.scalars(select(Menu).where(Menu.activo)).all()
+        return db.session.scalars(select(Menu).where(Menu.borrado_logico == False)).all()
