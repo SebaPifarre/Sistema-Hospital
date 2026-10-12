@@ -3,14 +3,18 @@ from src.core.servicios.servicio_tipo_comida import ServicioTipoComida as servic
 from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
+import math
 
 # endpoints de la pagina, devuelven HTML
 
 bp = Blueprint("sectores", __name__, url_prefix="/sectores")
 
+POR_PAGINA = 25
+
 @bp.get("/")
 def pagina_principal():
-    return render_template("sectores/index.html", sectores=servicio.get_all_sectores(), tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida())
+    pagina, sectores, total, paginas = recibir_configuraciones()
+    return render_template("sectores/index.html", sectores=sectores, total=total, pagina=pagina, paginas=paginas, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida())
 
 
 @bp.get("/nuevo/")
@@ -95,3 +99,10 @@ def leer_cupos(tipos_de_comida):
         cantidad = request.form.get(nombre_campo, type=int)
         cupos[t.id] = cantidad
     return cupos
+
+def recibir_configuraciones():
+    nombre = request.args.get("nombre", "").strip()
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+    sectores, total = servicio.buscar_sector(nombre=nombre, pagina=pagina, por_pagina=POR_PAGINA)
+    paginas = max(math.ceil(total / POR_PAGINA), 1)
+    return pagina, sectores, total, paginas

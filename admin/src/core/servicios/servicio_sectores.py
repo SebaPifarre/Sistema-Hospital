@@ -51,3 +51,20 @@ class ServicioSector: # aca el modelo se comunica con la bd
                 sector_modificar.cupos.append(Cupo(id_tipo_comida = id_tipo_comida, cantidad_de_comensales = cantidad))
         commit()
         return sector_modificar
+
+    def buscar_sector(nombre="", sentido="asc", pagina=1, por_pagina=25):
+        # autoscape hace que se tome % y asi como texto
+        query = select(Sector).where(Sector.activo, 
+                                     Sector.nombre.icontains(nombre, autoescape=True))
+        query = query.order_by(Sector.nombre, Sector.id)
+
+        total = db.session.scalar(
+            select(func.count())
+            .select_from(query.order_by(None)
+                         .subquery()))
+
+        
+        # Aplicar paginacion
+        offset = (pagina - 1) * por_pagina
+        sectores = db.session.scalars(query.offset(offset).limit(por_pagina)).all()
+        return sectores, total

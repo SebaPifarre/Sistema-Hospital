@@ -18,7 +18,23 @@
   <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
   {% endfor %}
 
+  {% set busqueda = request.args.get('nombre', '').strip() %}
+  <form method="get" action="{{ url_for('sectores.pagina_principal') }}" class="buscador" role="search">
+    <p class="campo">
+      <label for="buscar-nombre">Buscar por nombre</label>
+      <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
+    </p>
+    <p class="buscador__acciones">
+      <button type="submit" class="btn btn--primario">Buscar</button>
+      <a href="{{ url_for('sectores.pagina_principal') }}" class="btn">Limpiar</a>
+    </p>
+  </form>
+
   {% if sectores %}
+  {% if total is defined %}
+  <p class="listado__contador">{{ total }} resultado{{ '' if total == 1 else 's' }}</p>
+  {% endif %}
+
   <ul class="tarjetas">
     {% for sector in sectores %}
     <li>
@@ -60,6 +76,21 @@
     </li>
     {% endfor %}
   </ul>
+
+  {# los enlaces conservan la busqueda actual y cambian solo la pagina #}
+  {% if paginas is defined and paginas > 1 %}
+  <nav class="paginacion" aria-label="Paginación">
+    {% if pagina > 1 %}
+    <a href="{{ url_for('sectores.pagina_principal', **dict(request.args.to_dict(), pagina=pagina - 1)) }}" class="btn" rel="prev">Anterior</a>
+    {% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}
+    <a href="{{ url_for('sectores.pagina_principal', **dict(request.args.to_dict(), pagina=pagina + 1)) }}" class="btn" rel="next">Siguiente</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {% elif busqueda %}
+  <p>No se encontró ningún sector con ese nombre.</p>
   {% else %}
   <p>No hay sectores cargados.</p>
   {% endif %}
