@@ -54,7 +54,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
 
     def buscar_sector(nombre="", sentido="asc", pagina=1, por_pagina=25):
         # autoscape hace que se tome % y asi como texto
-        query = select(Sector).where(Sector.activo, 
+        query = select(Sector).where(Sector.borrado_logico == False, 
                                      Sector.nombre.icontains(nombre, autoescape=True))
         query = query.order_by(Sector.nombre, Sector.id)
 
