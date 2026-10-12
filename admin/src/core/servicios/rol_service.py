@@ -2,10 +2,15 @@ from ..modelos import Rol
 from ..database import db
 
 def existe_rol(rol_id:int)->bool:
-    rol = db.session.get(Rol,rol_id)
-    if rol is None:
-        return False
-    return True
+    # devuelve True si existe un rol la id recibida, False si no existe
+    with db.session.begin():
+        return db.session.get(Rol,rol_id) is not None
+
+async def obtener_rol(rol_id:int)->Rol:
+    # devuelve Rol con la id recibida, None si no existe
+        with db.session.begin():
+            return await db.session.get(Rol, rol_id)
+    
 
 from ..modelos import Rol, Permission, RolePermission
 from ..database import db
