@@ -56,19 +56,12 @@ def listar_pedidos():
         return jsonify({"error": f"Ocurrió un error interno al listar los pedidos: {str(e)}"}), 500
     
 
-
+'''
 @api_pedido_bp.route("", methods=["POST"])
 @requiere_jefe_servicio()
 def crear_pedido_api():
     try:
-        usuario_id = session['user_id'] 
-        # Obtener el sector asociado al usuario autenticado a partir de su usuario_id.
-        sector_id  =  servicio.obtener_sector_por_usuario(usuario_id)
-
-        if not servicio.puede_operar(usuario_id, sector_id):
-            return jsonify({
-                "error": "No tenés permisos para realizar esta operación"
-            }), 403
+        
 
 
         json_data = request.get_json()
@@ -95,7 +88,7 @@ def crear_pedido_api():
         return jsonify({"error": str(ve)}), 400
     except Exception as e:
         return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
-
+'''
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])

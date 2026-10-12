@@ -132,7 +132,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             yield desde + timedelta(days=n) 
 
 
-
+    '''
     def crear_pedido(session, usuario, datos: dict) -> Pedido:
 
         # Crea un pedido con todas sus solic. asociadas.
@@ -176,9 +176,9 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
         # Tema cupos.
         # Hay que ver si una solicitud es regular o excepción.
-        '''
+        
         Está cupo, y usados. restantes = cupo - usados.
-        '''
+        
         
         cupos = ServicioPedido._cupos_bloqueados(session, sector.id, ids_comida)
         usados = ServicioPedido._regulares_usados(
@@ -236,7 +236,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         logger.info("Pedido %s creado por usuario %s (sector %s, %d solicitudes)",
                     pedido_id, usuario.id, sector.id, len(pedido.solicitudes))
         return pedido
-
+    '''
 
     def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
         try:
