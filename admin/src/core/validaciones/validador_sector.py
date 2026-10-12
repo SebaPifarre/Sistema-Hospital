@@ -16,3 +16,8 @@ def validar_nombre_repetido(nombre, id_actual=None):
     repetido = servicio.get_sector_by_nombre(nombre)
     if (repetido is not None and repetido.id != id_actual):
         raise Conflict("El nombre del sector ya se encuentra registrado")
+
+def validar_cupos(cupos):
+    for c in cupos.values():
+        if (c is None or c <= 0):
+            raise BadRequest("El cupo debe estar completo y ser mayor a cero")

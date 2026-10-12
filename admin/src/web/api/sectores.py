@@ -1,6 +1,6 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from flask import Blueprint, request, jsonify
-from src.core.validaciones.validador_servicio import *
+from src.core.validaciones.validador_sector import *
 from src.core.validaciones.utils import *
 # endpoints de la API, devuelven JSON
 

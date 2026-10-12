@@ -1,5 +1,6 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
-from src.core.validaciones.validador_servicio import validar_sector, validar_sector_existente, validar_nombre_repetido
+from src.core.servicios.servicio_tipo_comida import ServicioTipoComida as servicio_tipo_comida
+from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
 
@@ -9,25 +10,28 @@ bp = Blueprint("sectores", __name__, url_prefix="/sectores")
 
 @bp.get("/")
 def pagina_principal():
-    return render_template("sectores/index.html", sectores=servicio.get_all_sectores())
+    return render_template("sectores/index.html", sectores=servicio.get_all_sectores(), tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida())
 
 
 @bp.get("/nuevo/")
 def formulario_alta():
-    return render_template("sectores/form.html", datos=request.form,accion=url_for("sectores.dar_de_alta"))
+    return render_template("sectores/form.html", datos=request.form, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida(), accion=url_for("sectores.dar_de_alta"))
 
 
 @bp.post("/nuevo/")
 def dar_de_alta():
     nom, desc = leer_form()
+    tipos_de_comida = servicio_tipo_comida.get_all_tipos_de_comida()
+    cupos = leer_cupos(tipos_de_comida)
     try:
         validar_sector(nom, desc)
+        validar_cupos(cupos)
         validar_nombre_repetido(nom)
     except HTTPException as e:
         flash(e.description, "error")    # Conflict, bad request y notfound heredan de HTTPException, lo simplifico con un solo except
-        return render_template("sectores/form.html", datos=request.form, accion=url_for("sectores.dar_de_alta")), e.code
+        return render_template("sectores/form.html", datos=request.form, tipos_de_comida=tipos_de_comida, cupos=cupos, accion=url_for("sectores.dar_de_alta")), e.code
     
-    servicio.create_sector(nom, desc)
+    servicio.create_sector(nom, desc, cupos)
     flash("Sector creado", "success")
     return redirect(url_for("sectores.pagina_principal"))
 
@@ -40,21 +44,25 @@ def boton_modificar(id_sector):
         flash(e.description, "error")
         return redirect(url_for("sectores.pagina_principal"))
     
-    return render_template("sectores/form.html", datos=sector_modificar, accion=url_for("sectores.modificar", id_sector=id_sector))
+    cupos = {c.id_tipo_comida: c.cantidad_de_comensales for c in sector_modificar.cupos}
+    return render_template("sectores/form.html", datos=sector_modificar, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida(), cupos=cupos, accion=url_for("sectores.modificar", id_sector=id_sector))
 
 
 @bp.post("<int:id_sector>/modificar/")
 def modificar(id_sector):
     nom, desc = leer_form()
+    tipos_de_comida = servicio_tipo_comida.get_all_tipos_de_comida()
+    cupos = leer_cupos(tipos_de_comida)
     try:
         validar_sector_existente(id_sector)
         validar_sector(nom, desc)
+        validar_cupos(cupos)
         validar_nombre_repetido(nom, id_sector)
     except HTTPException as e:
         flash(e.description, "error")    # Conflict, bad request y notfound heredan de HTTPException, lo simplifico con un solo except
-        return render_template("sectores/form.html", datos=request.form, accion=url_for("sectores.modificar", id_sector=id_sector)), e.code
+        return render_template("sectores/form.html", datos=request.form, tipos_de_comida=tipos_de_comida, cupos=cupos, accion=url_for("sectores.modificar", id_sector=id_sector)), e.code
     
-    servicio.modify_sector(id_sector, nom, desc)
+    servicio.modify_sector(id_sector, nom, desc, cupos)
     flash("Sector modificado correctamente", "success")
     return redirect(url_for("sectores.pagina_principal"))
 
@@ -67,7 +75,7 @@ def eliminar(id_sector):
     except HTTPException as e:
         flash(e.description, "error")
         return redirect(url_for("sectores.pagina_principal"))
-
+    
     servicio.delete_sector(id_sector)
     flash("Sector eliminado correctamente", "success")
     return redirect(url_for("sectores.pagina_principal"))
@@ -77,5 +85,13 @@ def eliminar(id_sector):
 # metodos
 def leer_form():
     nom = request.form.get("nombre", "").strip()
-    desc = request.form.get("descripcion", "").strip()
+    desc = request.form.get("descripcion", "").strip().replace("\r\n", "\n")   # el navegador manda cada salto de linea como dos caracteres
     return nom, desc
+
+def leer_cupos(tipos_de_comida):
+    cupos = {}
+    for t in tipos_de_comida:
+        nombre_campo = f"cupo_{t.id}"
+        cantidad = request.form.get(nombre_campo, type=int)
+        cupos[t.id] = cantidad
+    return cupos
