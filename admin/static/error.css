@@ -1,0 +1,44 @@
+.pagina-error {
+    max-width: 36rem;
+    margin: 2rem auto 0;
+    padding: 2rem;
+    border-top: 5px solid #b3261e;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
+}
+
+.pagina-error h1 {
+    margin: 0 0 0.75rem;
+    font-size: 1.75rem;
+    line-height: 1.25;
+    color: #1e3a5f;
+}
+
+.pagina-error__detalle {
+    margin: 0 0 1.5rem;
+    line-height: 1.6;
+}
+
+.pagina-error__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid #dbecec;
+}
+
+.pagina-error__codigo {
+    font-size: 0.85rem;
+    color: #4a6572;
+}
+
+@media (max-width: 30rem) {
+    .pagina-error {
+        margin-top: 0;
+        padding: 1.25rem;
+    }
+}

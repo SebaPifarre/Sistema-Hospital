@@ -19,11 +19,22 @@
   {% endfor %}
 
   {% set busqueda = request.args.get('nombre', '').strip() %}
+  {# un estado que no sea activo o inactivo se toma como "Todos" #}
+  {% set estado = request.args.get('estado') if request.args.get('estado') in ('activo', 'inactivo') else '' %}
   <form method="get" action="{{ url_for('sectores.pagina_principal') }}" class="buscador" role="search">
     <p class="campo">
       <label for="buscar-nombre">Buscar por nombre</label>
       <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
     </p>
+    <fieldset class="buscador__estado">
+      <legend>Estado</legend>
+      <input type="radio" id="estado-todos" name="estado" value="" class="visually-hidden" {% if estado == '' %}checked{% endif %}>
+      <label for="estado-todos">Todos</label>
+      <input type="radio" id="estado-activo" name="estado" value="activo" class="visually-hidden" {% if estado == 'activo' %}checked{% endif %}>
+      <label for="estado-activo">Activos</label>
+      <input type="radio" id="estado-inactivo" name="estado" value="inactivo" class="visually-hidden" {% if estado == 'inactivo' %}checked{% endif %}>
+      <label for="estado-inactivo">Inactivos</label>
+    </fieldset>
     <p class="buscador__acciones">
       <button type="submit" class="btn btn--primario">Buscar</button>
       <a href="{{ url_for('sectores.pagina_principal') }}" class="btn">Limpiar</a>
@@ -38,8 +49,11 @@
   <ul class="tarjetas">
     {% for sector in sectores %}
     <li>
-      <article class="tarjeta" aria-labelledby="sector-{{ sector.id }}">
-        <h2 id="sector-{{ sector.id }}">{{ sector.nombre }}</h2>
+      <article class="tarjeta{% if not sector.activo %} tarjeta--inactiva{% endif %}" aria-labelledby="sector-{{ sector.id }}">
+        <h2 id="sector-{{ sector.id }}">
+          {{ sector.nombre }}
+          <span class="tarjeta__estado{% if not sector.activo %} tarjeta__estado--inactivo{% endif %}">{{ 'Activo' if sector.activo else 'Inactivo' }}</span>
+        </h2>
         <p class="tarjeta__descripcion">{{ sector.descripcion or 'Sin descripción.' }}</p>
 
         <footer class="tarjeta__pie">
@@ -63,6 +77,17 @@
               <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
                 Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
               </a>
+            </li>
+            <li>
+              {% if sector.activo %}
+              <form method="post" action="{{ url_for('sectores.desactivar', id_sector=sector.id) }}">
+                <button type="submit" class="btn">Desactivar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+              </form>
+              {% else %}
+              <form method="post" action="{{ url_for('sectores.activar', id_sector=sector.id) }}">
+                <button type="submit" class="btn">Activar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+              </form>
+              {% endif %}
             </li>
             <li>
               <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
@@ -89,8 +114,8 @@
     {% endif %}
   </nav>
   {% endif %}
-  {% elif busqueda %}
-  <p>No se encontró ningún sector con ese nombre.</p>
+  {% elif busqueda or estado %}
+  <p>No se encontró ningún sector con esos filtros.</p>
   {% else %}
   <p>No hay sectores cargados.</p>
   {% endif %}
