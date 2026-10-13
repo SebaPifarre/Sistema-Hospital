@@ -1,10 +1,14 @@
-from typing import Optional
+from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
+from typing import Optional, TYPE_CHECKING
 
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, ForeignKey, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
+
+if TYPE_CHECKING: # Solo para que visual no ponga Sector en amarillo
+    from src.core.modelos.sector_related.sector import Sector
 
 class Personal(BaseModel):
     __tablename__ = "personales"
@@ -22,4 +26,4 @@ class Personal(BaseModel):
 
    # activo: Mapped[bool] = mapped_column()
     
-
+    tipo_personal: Mapped["TipoPersonalHospital"] = relationship()

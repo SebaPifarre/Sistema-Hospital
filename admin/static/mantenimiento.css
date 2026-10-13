@@ -1,0 +1,43 @@
+CSS
+/* --- Pantalla de Mantenimiento --- */
+.body-mantenimiento {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f8f9fa;
+    margin: 0;
+    padding: 1rem; /* Evita que el contenido toque los bordes si la pantalla es muy pequeña */
+}
+
+/* El emoji de la tuerca */
+.maintenance-icon {
+    display: inline-block; /* ESTO ES CLAVE: Permite que gire sobre su propio eje */
+    font-size: 6rem; /* Tamaño gigante por defecto */
+    line-height: 1; /* Ajusta la "caja" del emoji para que el giro sea perfecto */
+    color: #ffc107; /* Para navegadores que no lo renderizan a color */
+    margin:6rem;
+    animation: spin-emoji 4s linear infinite;
+    transform-origin: center center; /* El giro será exacto en el medio */
+}
+
+/* La animación de rotación */
+@keyframes spin-emoji { 
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); } 
+}
+
+/* --- Responsividad (Para celulares) --- */
+@media (max-width: 576px) {
+    .maintenance-icon {
+        font-size: 4.5rem; /* Achicamos un poco la tuerca en celulares */
+    }
+    
+    .titulo-mantenimiento {
+        font-size: 2.2rem; /* Achicamos el título */
+    }
+
+    .text-mantenimiento {
+        font-size: 1.1rem; /* Achicamos el mensaje */
+    }
+}

@@ -107,6 +107,36 @@ nav a:hover {
     padding: 0;
 }
 
+.navbar,
+.navbar .nav-links {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+    .navbar {
+        gap: 0.5rem;
+    }
+
+    .navbar .nav-logo {
+        flex-basis: 100%;
+        justify-content: center;
+    }
+
+    .navbar .nav-logo img {
+        height: 50px;
+    }
+
+    .navbar .nav-links {
+        flex-basis: 100%;
+        justify-content: center;
+    }
+
+    .navbar .nav-btn {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
+    }
+}
+
 /*Fin navbar -------------------------------------------*/
 
 /*main-------------------------------------------*/

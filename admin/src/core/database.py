@@ -26,46 +26,31 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), onupdate=func.now()
     )
-    activo: Mapped[bool] = mapped_column(default=True)  # Para borrado lógico
+    borrado_logico: Mapped[bool] = mapped_column(default=False)  # Campo para borrado lógico
     __abstract__ = True
 
-TIPOS_PERSONAL = ("Residente", "Personal Fijo")
 
-def seed_tipos_personal():
-    # Carga los tipos de personal predefinidos. Si ya existen no los toca, asi que se puede llamar en cada arranque.
-    
-    from src.core.modelos import TipoPersonalHospital
-    for nombre in TIPOS_PERSONAL:
-        existente = db.session.scalar(select(TipoPersonalHospital).where(TipoPersonalHospital.nombre == nombre))
-        if existente is None:
-            db.session.add(TipoPersonalHospital(nombre=nombre))
-    db.session.commit()
-
-MENUS = ("General", "Vegetariano", "Celíaco")
-
-def seed_menus():
-    # Igual que los tipos de personal: carga los tipos de menu que falten y deja los que ya estan.
-    from src.core.modelos import Menu
-    for nombre in MENUS:
-        existente = db.session.scalar(select(Menu).where(Menu.name == nombre))
-        if existente is None:
-            db.session.add(Menu(name=nombre))
-    db.session.commit()
-
-TIPOS_DE_COMIDA = ("Desayuno", "Almuerzo", "Merienda", "Cena")
-
-def seed_tipos_de_comida():
-    # Igual que los menus: carga los tipos de comida que falten y deja los que ya estan.
-    from src.core.modelos import TipoDeComida
-    for tipo in TIPOS_DE_COMIDA:
-        existente = db.session.scalar(select(TipoDeComida).where(TipoDeComida.tipo == tipo))
-        if existente is None:
-            db.session.add(TipoDeComida(tipo=tipo))
+def seed_Configuracion():
+    from src.core.modelos.configuracion.mantenimiento import Mantenimiento
+    from src.core.modelos.configuracion.paginacion import Paginacion
+    existe= db.session.scalar(select(Mantenimiento).where(Mantenimiento.id==1))
+    if not existe:
+        nuevo_mantenimiento = Mantenimiento(
+            mantenimiento_activo=False, 
+            mensaje_mantenimiento="El sitio está en mantenimiento."
+        )
+        db.session.add(nuevo_mantenimiento)
+    else:
+        existe.mantenimiento_activo = False
+    existe= db.session.scalar(select(Paginacion).where(Paginacion.id==1))
+    if not existe: 
+        nueva_paginacion = Paginacion(elementos_por_pagina=25)
+        db.session.add(nueva_paginacion)
     db.session.commit()
 
 def reset_db():
     import src.core.modelos
-
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
@@ -74,7 +59,9 @@ def reset_db():
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
     seed_tipos_de_comida()
+    seed_Configuracion()

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 
-<head> <!-- Lo tenemos que tocar o lo dejamos así?? -->
+<head> <!-- Lo tenemos que tocar o lo dejamos así??  ver!-->
     <meta charset="UTF-8">
     <title>{% block title %}Grupo 27{% endblock %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,6 +13,7 @@
 
 
 <body>
+    <!-- por ahora en el layout está bien, ver para futuras páginas.-->
     <!--<header>
         {% block header %}
         <h1>Grupo 27</h1>
@@ -56,7 +57,7 @@
               Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
 
             <li>
-                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint != 'sectores' %}checked{% endif %}>
+                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint not in ('sectores', 'menus') %}checked{% endif %}>
                 <label for="op-usuarios">Gestión de usuarios</label>
             </li>
             <li>
@@ -67,8 +68,10 @@
                 <label for="op-personal">Gestión de personal</label>
             </li>
             <li>
-                <input type="radio" name="menu-opcion" id="op-tipos">
-                <label for="op-tipos">Gestión de tipos de menú</label>
+                <a href="{{ url_for('menus.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Gestión de tipos de menú</a>
+            </li>
+            <li>
+                <a href="{{ url_for('configuracion.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Configuraciones</a>
             </li>
         </ul>
     </aside>

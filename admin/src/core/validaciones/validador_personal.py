@@ -8,7 +8,7 @@ def cargar_catalogos():
     return {
         "tipos": {t.id: t for t in servicio.get_tipos_personal()},
         "menus": {m.id: m for m in servicio.get_menus()},
-        "sectores": {s.id: s for s in ServicioSector.get_all_sectores()},
+        "sectores": {s.id: s for s in ServicioSector.get_all_sectores()},  # Cambia aca solo por activos
     }
 
 
