@@ -54,8 +54,7 @@ def create_app(env='development', static_folder="../../static"):
         if config.mantenimiento_activo:
            if request.endpoint in ['auth.login']:
              return None    
-        # 4. EXCEPCIÓN: Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
-         # (Ajusta 'rol' o la variable que uses en tu sesión para identificar al admin)
+       #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
            if session.get('rol').rol == 'Admin':
              return None 
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
