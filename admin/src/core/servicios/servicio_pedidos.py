@@ -1,10 +1,12 @@
 from collections import defaultdict
+from datetime import date, timedelta
 from venv import logger
-from sqlalchemy import select
+from sqlalchemy import func, select
 from src.core.database import db
 
-from werkzeug.exceptions import NotFound, Conflict
+from werkzeug.exceptions import NotFound, Conflict, Forbidden
 
+from sqlalchemy.exc import IntegrityError
 
 from src.core.modelos.servicios_related.pedido import Pedido
 from src.core.modelos.servicios_related.estados import Estado
@@ -18,32 +20,19 @@ from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
 
 
-'''class ErrorNegocio(Exception):
-    codigo = 400
-
-    def __init__(self, errores): 
-        if isinstance(errores, str): # Si es un string, lo convierto a lista para poder unirlo con join.
-            errores = [errores]
-
-        super().__init__("; ".join(errores)) 
-        self.errores = errores 
-
-
-class Prohibido(ErrorNegocio):
-    codigo = 403
-
-class Conflicto(ErrorNegocio):
-    codigo = 409
-'''
-
 class ServicioPedido: # aca el modelo se comunica con la bd
 
-    def _es_residente(persona) -> bool:
+    # En cuanto a la session:
+    # Los métodos públicos del servicio obtienen la sesión mediante db.session, 
+    # mientras que los métodos auxiliares reciben esa sesión como parámetro.
+
+    def _es_residente(self, persona: Personal) -> bool:
         if persona.tipo_personal == "Residente":
             return True
+        return False
         
         
-    def _chequear_personal(session, solicitudes: list[dict], sector) -> dict[int, Personal]:
+    def _chequear_personal(self, session, solicitudes: list[dict], sector) -> dict[int, Personal]:
 
         '''
         Solicitudes tiene la forma: 
@@ -67,10 +56,13 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         errores = []
         for id_personal in ids: 
             p = personal.get(id_personal)
+
             if p is None:
                 errores.append(f"El personal con id {id_personal} no existe.")
+
             elif not p.activo:
                 errores.append(f"El personal con id {id_personal} está inactivo.")
+
             elif ((not ServicioPedido._es_residente(p)) and (p.sector_id != sector.id)):
                 errores.append(f"El personal con id {id_personal} no pertenece al sector {sector.nombre}.")
 
@@ -79,7 +71,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         return personal
     
 
-    def _mapear_tipos_comida(session, nombres_tipos: set[str]) -> dict[str, int]:
+    def _mapear_tipos_comida(self, session, nombres_tipos: set[str]) -> dict[str, int]:
         # Traducir nombres de comida a  ids de la tabla.
         tipos = {}
         for t in session.scalars(select(TipoDeComida)):
@@ -89,29 +81,50 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         return tipos
     
 
-    def _id_por_nombre(session, modelo_dnd_buscar, columna_q_contiene_nom, valor: str) -> int:
+    def _id_por_nombre(self, session, modelo_dnd_buscar, columna_q_contiene_nom, valor: str) -> int:
         # Ret el id de un reg buscándolo por nombre.
-        id_ = session.scalar(
-            select(modelo_dnd_buscar.id).where(func.lower(columna_q_contiene_nom) == valor.lower())
+        identificador = session.scalar(
+            select(modelo_dnd_buscar.id).where(
+                func.lower(columna_q_contiene_nom) == valor.lower())
         )
-        if id_ is None:
+        if identificador is None:
             # Falta un dato precargado (es problema del sistema)
-            raise RuntimeError(f"Falta en la base: {modelo.__name__}={valor!r}")
-        return id_
+            raise RuntimeError(f"Falta en la base: {modelo_dnd_buscar.__name__}={valor!r}")
+        return identificador
+
+
+    def _bloquear_sector(self, session, sector_id: int) -> None:
+        # Esta funcion es para evitar problemas de concurrencia cuando dos usuarios crean pedidos para el mismo sector al mismo tiempo.
+        
+        session.execute(
+            select(Sector.id)
+            .where(Sector.id == sector_id)
+            .with_for_update()
+        ).all()
     
 
-    def _cupos_bloqueados(session, id_sector: int, ids_comida: list[int]) -> dict[int, int]:
+    def _cupos_bloqueados(self, session, id_sector: int, ids_comida: list[int]) -> dict[int, int]:
         cupos = session.scalars(
-            select(Cupo) # traigo las filas de cupos del sector y de los tipos de comida que me interesan.
+            select(Cupo) # Traigo las filas de cupos del sector y de los tipos de comida que me interesan.
             .where(Cupo.id_sector == id_sector, Cupo.id_tipo_comida.in_(ids_comida))
             .order_by(Cupo.id)         
             .with_for_update()         # Bloquea las filas de cupos para que nadie más pueda leerlas ni escribirlas hasta que se haga commit o rollback. 
-        )
-        return {c.id_tipo_comida: c.cantidad for c in cupos} # {id_tipo_comida: }
+        ).all()
+
+        # La clave es el id del tipo de comida, el valor es el cupo asignado.
+        resultado = {c.id_tipo_comida: c.cantidad_de_comensales for c in cupos}
+        if set(ids_comida) - resultado.keys(): # 
+            raise ValueError("No hay cupo configurado para una o más comidas del sector.")
 
 
-    def _regulares_usados(session, id_sector, desde, hasta, ids_comida, id_regular, id_rechazado):
-        #Cuenta solicitudes regulares ya existentes por fecha, tipo de comida
+        if any(cantidad < 0 for cantidad in resultado.values()):
+            raise RuntimeError("Hay cupos negativos configurados en la base de datos.")
+        
+        return resultado 
+    
+
+    def _regulares_usados(self, session, id_sector, desde, hasta, ids_comida, id_regular, id_rechazado):
+        # Cuenta solicitudes regulares ya existentes por fecha, tipo de comida
         filas = session.execute(
             select(Solicitud.fecha_para_retiro, Solicitud.id_tipo_comida, func.count()) # func.count() es el COUNT(*) de sql.
             .where(
@@ -120,130 +133,174 @@ class ServicioPedido: # aca el modelo se comunica con la bd
                 Solicitud.id_tipo_comida.in_(ids_comida), # solo las comidas del pedido.
                 Solicitud.id_tipo_solicitud == id_regular, 
                 Solicitud.id_estado != id_rechazado,     # lo rechazado no ocupa cupo
+                Pedido.borrado_logico.is_(False),
             )
             .group_by(Solicitud.fecha_para_retiro, Solicitud.id_tipo_comida) # junta las filas iguales y cuenta cuántas hay en cada grupo.
         )
         # dict final usa tupla como clave.
         return {(fecha, comida): n for fecha, comida, n in filas}
-
-    def _rango(desde: date, hasta: date):
-        # genera cada día entre desde y hasta, ambos inclusive, para poder iterar.
-        for n in range((hasta - desde).days + 1):
-            yield desde + timedelta(days=n) 
-
-
     
-    def crear_pedido(session, usuario, datos: dict) -> Pedido:
+
+
+    def _rango(self, desde: date, hasta: date):
+        # Genera cada día entre desde y hasta, ambos inclusive, para poder iterar.
+        for n in range((hasta - desde).days + 1):
+            yield desde + timedelta(days=n) # yield -> como un return que guarda contexto. 
+                                            # timedelta -> representa una duración o un intervalo de tiempo.
+
+
+    def _existe_pedido_en_rango(self, session, sector_id, inicio, fin) -> bool:
+
+        pedido_id = session.scalar(
+            select(Pedido.id).where(
+                Pedido.id_sector == sector_id,
+
+                # Los rangos de fechas se superponen.
+                Pedido.fecha_inicio <= fin,
+                Pedido.fecha_fin >= inicio,
+
+                # Solo considero los pedidos no eliminados.
+                Pedido.borrado_logico.is_(False)
+            ).limit(1)
+        )
+
+        return pedido_id is not None
+        
+        
+    def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict) -> Pedido:
 
         # Crea un pedido con todas sus solic. asociadas.
         # datos es lo que viene del json, ya validado por validador_pedido.py
         # El sector siempre sale del user autenticadooo
 
-        # Check sector.
-        if usuario.sector_id is None:
-            raise ValueError("El usuario no tiene un sector asociado.")
-        sector = session.get(Sector, usuario.sector_id)
-
-        if not sector.activo:
-            raise ValueError(f"El sector {sector.nombre} está inactivo.")
-        
-        # Chequear que el usuario sea jefe de servicio de ese sector.
-        if not ServicioPedido.puede_operar(usuario.id, sector.id):
-            raise ValueError(f"El usuario {usuario.id} no tiene permisos para crear pedidos en el sector {sector.nombre}.")
-        
-        solicitudes = datos["solicitudes"]
-        personal = ServicioPedido._chequear_personal(session, solicitudes, sector)
-
-
-        # Quiero para cada comida del pedido, su id y sus soli.
-        nombres_comidas = {s["tipo_comida"] for s in solicitudes}
-        por_comida = {}
-        for nombre in nombres_comidas:
-            id_comida = ServicioPedido._id_por_nombre(session, TipoDeComida, TipoDeComida.tipo, nombre)
-            for s in solicitudes:
-                if s["tipo_comida"] == nombre:
-                    por_comida.append(s)
-
-        ids_comida = list(por_comida)
-
-
-        id_perioricidad = ServicioPedido._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
-        id_confirmado = ServicioPedido._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
-        id_rechazado = ServicioPedido._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
-        id_regular = ServicioPedido._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
-        id_excepcion = ServicioPedido._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "excepcion")
-
-
-        # Tema cupos.
-        # Hay que ver si una solicitud es regular o excepción.
-        
-        # Está cupo, y usados. restantes = cupo - usados.
-        
-        
-        cupos = ServicioPedido._cupos_bloqueados(session, sector.id, ids_comida)
-        usados = ServicioPedido._regulares_usados(
-            session, sector.id, datos["fecha_inicio"], datos["fecha_fin"],
-            ids_comida, id_regular, id_rechazado,
-        )
-
-        # Armo pedido
-        pedido = Pedido(
-            id_perioricidad=id_perioricidad,
-            id_sector=sector.id,
-            id_estado=id_confirmado,
-            id_usuario=usuario.id,
-            fecha_inicio=datos["fecha_inicio"],
-            fecha_fin=datos["fecha_fin"],
-        )
-
-        # Crear solicitudes por cada combinación de fecha, comida y persona.
-        for fecha in ServicioPedido._rango(datos["fecha_inicio"], datos["fecha_fin"]):
-            for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
-
-                # Calculas cuánto del cupo queda.
-                restantes = max(cupos.get(id_comida, 0) - usados.get((fecha, id_comida), 0), 0)
-                es_regular = restantes > 0
-
-                for item in items:
-                    if es_regular:
-                        restantes -= 1
-
-                    pedido.solicitudes.append(Solicitud(
-                        id_sector = sector.id,
-                        id_personal = item["id_personal"],
-                        id_tipo_comida = id_comida,
-                        id_menu = personal[item["id_personal"]].id_menu, 
-                        id_estado = id_confirmado,
-                        id_tipo_solicitud = id_regular if es_regular else id_excepcion,
-                        fecha_para_retiro = fecha,
-                    ))
-        session.add(pedido)
-
-        # Fuardado final.
-        
+        session = db.session # Para tenerlo más a mano.
         try:
-            session.flush()                     # ejecuta los INSERT;
-        except IntegrityError as exc:
-            session.rollback()                  # dsp de un flush fallido
-            raise ValueError(
-                "Ya existe un pedido para ese sector y fecha, o una solicitud "
-                "repetida para esa persona, fecha y comida."
+            usuario = session.get(Usuario, usuario_id)
+            if usuario is None:
+                raise ValueError("El usuario no existe.")
+            
+            sector = session.get(Sector, sector_id)
+            if sector is None: 
+                raise ValueError("El sector no existe")
+            
+            # Chequeo extra, además del decorator.
+            if not self.puede_operar(usuario_id, sector_id):
+                raise Forbidden(
+                    "No tenés permisos para crear pedidos en ese sector."
+                )
+            
+            inicio = datos["fecha_inicio"]
+            fin = datos["fecha_fin"]
+            solicitudes = datos["solicitudes"]
+
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio:
+                raise ValueError("Fechas inválidas")
+
+            if not solicitudes:
+                raise ValueError("Se requere al menos una solicitud")
+            
+            self._bloquear_sector(session, sector_id)
+            if self._existe_pedido_en_rango(session, sector_id, inicio, fin):
+                raise Conflict("Ya existe un pedido activo para ese sector en esas fechas.")
+            
+            personas = self._chequear_personal(session, solicitudes, sector)
+            
+            # Quiero para cada comida del pedido, su id y sus soli.
+            nombres_comidas = {soli["tipo_comida"] for soli in solicitudes}
+            mapa_comidas = self._mapear_tipos_comida(session, nombres_comidas)
+
+            # Hay que agrupar las solicitudes según su tipo de comida.
+            por_comida = defaultdict(list) # Al acceder a una clave que no existe, crea automáticamente una lista vacía para esa clave.
+
+            for soli in solicitudes:
+                # Obtener nombre de la comida.
+                nom_comida = soli["tipo_comida"].lower()
+
+                # Buscar su id en el mapa.
+                id_comida = mapa_comidas[nom_comida]
+
+                # Agrego la soli a la lista correspondiente.
+                por_comida[id_comida].append(soli)
+
+            ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
+
+            id_perioricidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
+            id_confirmado = self._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
+            id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
+            id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
+            id_excepcion = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "excepcion")
+
+            cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
+            usados = self._regulares_usados(
+                session, sector.id, inicio, fin,
+                ids_comidas, id_regular, id_rechazado,
             )
 
+            # Armo pedido
+            pedido = Pedido(
+                id_perioricidad = id_perioricidad,
+                id_sector = sector.id,
+                id_estado = id_confirmado,
+                id_usuario = usuario.id,
+                fecha_inicio = inicio,
+                fecha_fin = fin,
+                borrado_logico = False
+            )
 
-        pedido_id = pedido.id
-        session.commit()                        # libera también los bloqueos de los cupos
-        logger.info("Pedido %s creado por usuario %s (sector %s, %d solicitudes)",
-                    pedido_id, usuario.id, sector.id, len(pedido.solicitudes))
-        return pedido
-    
+            combinaciones = set()
+
+            # Crear solicitudes por cada combinación de fecha, comida y persona.
+            for fecha in self._rango(inicio, fin):
+                for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
+
+                    # Calcular cuánto del cupo queda.
+                    restantes = max(cupos.get(id_comida, 0) - usados.get((fecha, id_comida), 0), 0)
+
+                    for item in items:
+                        persona_id = item["id_personal"]
+                        clave = (persona_id, sector.id, fecha, id_comida)
+                        if clave in combinaciones:
+                            raise ValueError(f"Solicitud repetida: {clave}")
+                        
+                        combinaciones.add(clave)
+
+                        es_regular = restantes > 0 # Lo recalculo por persona.
+                        if es_regular:
+                            restantes -= 1
+
+                        pedido.solicitudes.append(
+                            Solicitud(
+                                id_sector = sector.id,
+                                id_personal = persona_id,
+                                id_tipo_comida = id_comida,
+                                id_menu = personas[persona_id].id_menu, 
+                                id_estado = id_confirmado,
+                                id_tipo_solicitud = id_regular if es_regular else id_excepcion,
+                                fecha_para_retiro = fecha,
+                            )
+                        )
+
+            session.add(pedido)
+            session.flush() # Ejecuta los INSERT;
+
+            session.commit() # Confirma los cambios.
+            return pedido
+        
+        except IntegrityError:
+            session.rollback()
+            raise 
+
+        except Exception:
+            session.rollback()
+            raise
+
 
     def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
         try:
             per_page = 25
 
             # Validar que el número de página sea válido.
-            if page < 1:
+            if type(page) is not int or page < 1:
                 raise ValueError("El número de página debe ser mayor o igual a 1.")
 
 
@@ -304,18 +361,18 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
     def obtener_pedido_por_id(self, pedido_id: int) -> Pedido:
         pedido = db.session.get(Pedido, pedido_id)
-        if not pedido:
+        if pedido is None or pedido.borrado_logico:
             raise NotFound(f"No se encontró el pedido con id {pedido_id}")
         return pedido
 
 
-    def puede_operar(id_user: int, id_sector: int) -> bool:
+    def puede_operar(self, id_user: int, id_sector: int) -> bool:
         # Chequear que el usuario sea jefe de servicio de ese sector.
         user = db.session.get(Usuario, id_user)
-        if not user:
+        if user is None:
             raise ValueError(f"Usuario con id {id_user} no encontrado.")
         
-        if user.tipo_usuario.nombre.lower() != "jefe de servicio":
+        if user.tipo_usuario.nombre.casefold() != "jefe de servicio":
             return False
         
         if user.sector_id != id_sector:
@@ -324,7 +381,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         return True
     
 
-    def obtener_sector_por_usuario(usuario_id: int) -> int: # Retorno el id del sector.
+    def obtener_sector_por_usuario(self, usuario_id: int) -> int: # Retorno el id del sector.
         try:
             id_sector = db.session.scalar(
                 select(Usuario.sector_id).where(Usuario.id == usuario_id)
@@ -343,12 +400,15 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     
     def _obtener_estado(self, estado_id: int) -> Estado:
         estado = db.session.get(Estado, estado_id)
-        if not estado:
+        if estado is None:
             raise ValueError(f"No se encontró el estado con id {estado_id}")
         return estado
 
     def eliminar_log_pedido(self, pedido: Pedido):
         try: 
+            if pedido.borrado_logico:
+                raise NotFound("El pedido ya no existe como recurso activo.")
+            
             # Obtengo el estado actual del pedido.
             estado = self._obtener_estado(pedido.id_estado)
 
