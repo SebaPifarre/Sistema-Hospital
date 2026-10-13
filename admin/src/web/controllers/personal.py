@@ -6,13 +6,13 @@ from werkzeug.exceptions import HTTPException, BadRequest, Conflict
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_importacion_personal import ServicioImportacionPersonal as ImportacionPersonal
 from src.core.servicios.servicio_sectores import ServicioSector
+from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones import validador_personal as validador
 from src.core.validaciones import validador_csv
 
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
 
-POR_PAGINA = 2
 ORDENES = ("apellido", "dni", "fecha")
 SENTIDOS = ("asc", "desc")
 COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
@@ -27,18 +27,19 @@ def pagina_principal():
     if sentido not in SENTIDOS:
         sentido = "asc"
     pagina = max(request.args.get("pagina", 1, type=int), 1)
+    por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
 
     personal, total = servicio.buscar_personal(
-        leer_criterios(), orden=orden, sentido=sentido, pagina=pagina, por_pagina=POR_PAGINA
+        leer_criterios(), orden=orden, sentido=sentido, pagina=pagina, por_pagina=por_pagina
     )
-    paginas = max(math.ceil(total / POR_PAGINA), 1)
+    paginas = max(math.ceil(total / por_pagina), 1)
     return render_template("personal/index.html", personal=personal, total=total, pagina=pagina, paginas=paginas,
                            orden=orden, sentido=sentido, filtros=request.args, **catalogos())
 
 
 @bp.get("/nuevo/")
 def formulario_alta():
-    return render_template("personal/form.html", datos={}, accion=url_for("personal.dar_de_alta"), **catalogos())
+    return render_template("personal/form.html", datos={}, accion=url_for("personal.dar_de_alta"), **catalogos_formulario())
 
 
 @bp.post("/nuevo/")
@@ -48,7 +49,7 @@ def dar_de_alta():
     except HTTPException as e:
         flash(e.description, "error")
         return render_template("personal/form.html", datos=request.form, accion=url_for("personal.dar_de_alta"),
-                               **catalogos()), e.code
+                               **catalogos_formulario()), e.code
 
     servicio.create_personal(**datos)
     flash("Personal creado", "success")
@@ -63,7 +64,8 @@ def boton_modificar(id_personal):
         return redirect(url_for("personal.pagina_principal"))
 
     return render_template("personal/form.html", datos=persona,
-                           accion=url_for("personal.modificar", id_personal=id_personal), **catalogos())
+                           accion=url_for("personal.modificar", id_personal=id_personal),
+                           **catalogos_formulario(id_personal))
 
 
 @bp.post("<int:id_personal>/modificar/")
@@ -77,7 +79,8 @@ def modificar(id_personal):
     except HTTPException as e:
         flash(e.description, "error")
         return render_template("personal/form.html", datos=request.form,
-                               accion=url_for("personal.modificar", id_personal=id_personal), **catalogos()), e.code
+                               accion=url_for("personal.modificar", id_personal=id_personal),
+                               **catalogos_formulario(id_personal)), e.code
 
     servicio.modify_personal(id_personal, **datos)
     flash("Personal modificado correctamente", "success")
@@ -144,6 +147,17 @@ def leer_criterios():
 
 
 def catalogos():
-    return {"sectores": ServicioSector.get_all_sectores(),   # Cambia aca por sector activo
+    return {"sectores": ServicioSector.get_all_sectores(),
             "tipos": servicio.get_tipos_personal(),
             "menus": servicio.get_menus()}
+
+
+def catalogos_formulario(id_personal=None):
+    # el formulario solo ofrece sectores activos; al modificar se conserva el sector actual de la persona aunque se haya desactivado
+    sectores = list(ServicioSector.get_all_sectores_activos())
+    persona = servicio.get_personal_by_id(id_personal) if id_personal else None
+    if persona is not None and persona.sector_id is not None and all(s.id != persona.sector_id for s in sectores):
+        sector_actual = ServicioSector.get_sector_by_id(persona.sector_id)
+        if sector_actual is not None:
+            sectores.append(sector_actual)
+    return {**catalogos(), "sectores": sectores}

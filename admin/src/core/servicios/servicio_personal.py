@@ -19,8 +19,6 @@ ORDENES = {
     "fecha": (Personal.created_at,),
 }
 
-POR_PAGINA = 2  # cantidad de filas por pagina en el listado de personal
-
 class ServicioPersonal:
 
     def create_personal(**datos):

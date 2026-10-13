@@ -8,7 +8,7 @@ def cargar_catalogos():
     return {
         "tipos": {t.id: t for t in servicio.get_tipos_personal()},
         "menus": {m.id: m for m in servicio.get_menus()},
-        "sectores": {s.id: s for s in ServicioSector.get_all_sectores()},  # Cambia aca solo por activos
+        "sectores": {s.id: s for s in ServicioSector.get_all_sectores_activos()},
     }
 
 
@@ -27,7 +27,8 @@ def validar_persona(form, id_actual=None, catalogos=None):
 
     tipo = validar_tipo_personal(a_int(form.get("id_tipo_personal")), catalogos["tipos"])
     menu_id = validar_menu(a_int(form.get("menu_id")), catalogos["menus"])
-    sector_id = validar_sector_asignado(a_int(form.get("sector_id")), tipo, catalogos["sectores"])
+    sector_id = validar_sector_asignado(a_int(form.get("sector_id")), tipo, catalogos["sectores"],
+                                      obtener_sector_actual(id_actual))
 
     # me falta corroborar que el usuario que está agregando puede agregar en el sector selccionado
 
@@ -63,13 +64,19 @@ def validar_menu(menu_id, menus):
     return menu_id
 
 
-def validar_sector_asignado(sector_id, tipo, sectores):
+def obtener_sector_actual(id_actual):
+    persona = servicio.get_personal_by_id(id_actual) if id_actual else None
+    return persona.sector_id if persona is not None else None
+
+
+def validar_sector_asignado(sector_id, tipo, sectores, sector_actual_id=None):
     # el personal fijo necesita sector, los residentes pueden no tenerlo (rotan)
     if sector_id is None:
         if tipo.nombre.strip().lower() != "residente":
             raise BadRequest("El personal fijo debe tener un sector asignado")
-    elif sector_id not in sectores:
-        raise BadRequest("El sector seleccionado no existe")
+    elif sector_id not in sectores and not (sector_id == sector_actual_id and ServicioSector.get_sector_by_id(sector_id)):
+        # un sector inactivo solo se acepta si la persona ya lo tenia asignado
+        raise BadRequest("El sector seleccionado no existe o esta inactivo")
     return sector_id
 
 
