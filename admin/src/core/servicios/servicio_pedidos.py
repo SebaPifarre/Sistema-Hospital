@@ -27,12 +27,15 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     # mientras que los métodos auxiliares reciben esa sesión como parámetro.
 
     def _es_residente(self, persona: Personal) -> bool:
+        """Verifica si una persona pertenece al tipo de personal Residente."""
+
         if persona.tipo_personal == "Residente":
             return True
         return False
         
         
     def _chequear_personal(self, session, solicitudes: list[dict], sector) -> dict[int, Personal]:
+        """Valida que el personal solicitado exista, esté activo y pueda incorporarse al pedido del sector."""
 
         '''
         Solicitudes tiene la forma: 
@@ -72,7 +75,8 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     
 
     def _mapear_tipos_comida(self, session, nombres_tipos: set[str]) -> dict[str, int]:
-        # Traducir nombres de comida a  ids de la tabla.
+        """Obtiene un diccionario que relaciona los nombres de los tipos de comida con sus IDs."""
+
         tipos = {}
         for t in session.scalars(select(TipoDeComida)):
             tipos[t.tipo.lower()] = t.id 
@@ -82,7 +86,8 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     
 
     def _id_por_nombre(self, session, modelo_dnd_buscar, columna_q_contiene_nom, valor: str) -> int:
-        # Ret el id de un reg buscándolo por nombre.
+        """Busca y devuelve el ID de un registro a partir de su nombre."""
+
         identificador = session.scalar(
             select(modelo_dnd_buscar.id).where(
                 func.lower(columna_q_contiene_nom) == valor.lower())
@@ -94,8 +99,8 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
 
     def _bloquear_sector(self, session, sector_id: int) -> None:
-        # Esta funcion es para evitar problemas de concurrencia cuando dos usuarios crean pedidos para el mismo sector al mismo tiempo.
-        
+        """Bloquea el registro del sector durante la transacción para evitar operaciones concurrentes."""
+
         session.execute(
             select(Sector.id)
             .where(Sector.id == sector_id)
@@ -104,12 +109,18 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     
 
     def _cupos_bloqueados(self, session, id_sector: int, ids_comida: list[int]) -> dict[int, int]:
+        """Busca los cupos de un sector para determinados tipos de comida, los bloquea temporalmente y devuelve sus cantidades. """
+
+        # Busca en la BD los cupos del sector indicado y de los tipos de comida que aparecen en ids_comida.
+
         cupos = session.scalars(
             select(Cupo) # Traigo las filas de cupos del sector y de los tipos de comida que me interesan.
             .where(Cupo.id_sector == id_sector, Cupo.id_tipo_comida.in_(ids_comida))
             .order_by(Cupo.id)         
             .with_for_update()         # Bloquea las filas de cupos para que nadie más pueda leerlas ni escribirlas hasta que se haga commit o rollback. 
         ).all()
+
+        # Se construye un diccionario con el id de cada tipo de comida y su cupo.
 
         # La clave es el id del tipo de comida, el valor es el cupo asignado.
         resultado = {c.id_tipo_comida: c.cantidad_de_comensales for c in cupos}
@@ -124,12 +135,15 @@ class ServicioPedido: # aca el modelo se comunica con la bd
     
 
     def _regulares_usados(self, session, id_sector, desde, hasta, ids_comida, id_regular, id_rechazado):
+        """ Cuenta cuántas solicitudes regulares ya existen en un sector, para cada fecha y tipo de comida."""
+
+
         # Cuenta solicitudes regulares ya existentes por fecha, tipo de comida
         filas = session.execute(
             select(Solicitud.fecha_para_retiro, Solicitud.id_tipo_comida, func.count()) # func.count() es el COUNT(*) de sql.
             .where(
-                Solicitud.id_sector == id_sector, # solo las del id de ese sector.
-                Solicitud.fecha_para_retiro.between(desde, hasta),
+                Solicitud.id_sector == id_sector, # Busca en la BD las solicitudes que pertenecen al sector indicado.
+                Solicitud.fecha_para_retiro.between(desde, hasta), # Filtra por fechas: solo considera las solicitudes entre desde y hasta.
                 Solicitud.id_tipo_comida.in_(ids_comida), # solo las comidas del pedido.
                 Solicitud.id_tipo_solicitud == id_regular, 
                 Solicitud.id_estado != id_rechazado,     # lo rechazado no ocupa cupo
@@ -137,19 +151,22 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             )
             .group_by(Solicitud.fecha_para_retiro, Solicitud.id_tipo_comida) # junta las filas iguales y cuenta cuántas hay en cada grupo.
         )
-        # dict final usa tupla como clave.
+
+        # dict final usa tupla como clave. Y su valor es la cantidad de solicitudes regulares existentes.
         return {(fecha, comida): n for fecha, comida, n in filas}
     
 
 
     def _rango(self, desde: date, hasta: date):
-        # Genera cada día entre desde y hasta, ambos inclusive, para poder iterar.
+        """Genera las fechas comprendidas entre dos fechas, incluyendo ambos extremos."""
+
         for n in range((hasta - desde).days + 1):
             yield desde + timedelta(days=n) # yield -> como un return que guarda contexto. 
                                             # timedelta -> representa una duración o un intervalo de tiempo.
 
 
     def _existe_pedido_en_rango(self, session, sector_id, inicio, fin) -> bool:
+        """Verifica si existe un pedido activo del sector cuyo período se superponga con el indicado."""
 
         pedido_id = session.scalar(
             select(Pedido.id).where(
@@ -165,11 +182,34 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         )
 
         return pedido_id is not None
-        
+    
+
         
     def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict) -> Pedido:
+        """
+            Crea un pedido de comidas para el sector indicado.
 
-        # Crea un pedido con todas sus solic. asociadas.
+            Valida las fechas, el personal y los cupos disponibles.
+            Genera las solicitudes nominadas para cada fecha y tipo de comida,
+            clasificándolas como Regulares o Excepciones según el cupo.
+
+            Args:
+                usuario_id (int): ID del usuario que realiza el pedido.
+                sector_id (int): ID del sector al que pertenece el pedido.
+                datos (dict): Información validada del pedido, incluyendo fechas,
+                    periodicidad y solicitudes de comidas.
+
+            Returns:
+                Pedido: Pedido creado con sus solicitudes asociadas.
+
+            Raises:
+                ValueError: Si los datos del pedido o del personal son inválidos.
+                Forbidden: Si el usuario no tiene permisos para operar en el sector.
+                Conflict: Si existe un pedido activo para el mismo período.
+                IntegrityError: Si se produce un error de integridad en la base de datos.
+        """
+
+
         # datos es lo que viene del json, ya validado por validador_pedido.py
         # El sector siempre sale del user autenticadooo
 
@@ -206,7 +246,9 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             personas = self._chequear_personal(session, solicitudes, sector)
             
             # Quiero para cada comida del pedido, su id y sus soli.
-            nombres_comidas = {soli["tipo_comida"] for soli in solicitudes}
+            nombres_comidas = {soli["tipo_comida"].casefold()
+                                for soli in solicitudes}
+            
             mapa_comidas = self._mapear_tipos_comida(session, nombres_comidas)
 
             # Hay que agrupar las solicitudes según su tipo de comida.
@@ -295,7 +337,29 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             raise
 
 
+
     def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
+        """
+            Obtiene un listado paginado de los pedidos de un sector.
+
+            Permite ordenar los resultados por un campo determinado,
+            en sentido ascendente o descendente.
+
+            Args:
+                page (int): Número de página solicitada.
+                sort_by (str): Campo por el cual ordenar los pedidos.
+                order (str): Sentido del ordenamiento ('asc' o 'desc').
+                sector_id (int): ID del sector cuyos pedidos se consultan.
+
+            Returns:
+                Paginador: Objeto con los pedidos de la página y los datos
+                    necesarios para la paginación.
+
+            Raises:
+                ValueError: Si los parámetros de paginación u ordenamiento son inválidos.
+                Exception: Si ocurre un error inesperado al consultar los pedidos.
+        """
+
         try:
             per_page = 25
 
@@ -360,6 +424,19 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             ) from e
 
     def obtener_pedido_por_id(self, pedido_id: int) -> Pedido:
+        """
+            Obtiene un pedido a partir de su ID.
+
+            Args:
+                pedido_id (int): ID del pedido que se desea consultar.
+
+            Returns:
+                Pedido: Pedido encontrado.
+
+            Raises:
+                NotFound: Si el pedido no existe o fue eliminado lógicamente.
+        """
+
         pedido = db.session.get(Pedido, pedido_id)
         if pedido is None or pedido.borrado_logico:
             raise NotFound(f"No se encontró el pedido con id {pedido_id}")
@@ -367,7 +444,24 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
 
     def puede_operar(self, id_user: int, id_sector: int) -> bool:
-        # Chequear que el usuario sea jefe de servicio de ese sector.
+        """
+            Verifica si un usuario tiene permisos para operar en un sector.
+
+            El usuario debe tener el rol Jefe de Servicio y estar
+            asociado al sector indicado.
+
+            Args:
+                id_user (int): ID del usuario que se desea verificar.
+                id_sector (int): ID del sector sobre el que desea operar.
+
+            Returns:
+                bool: True si el usuario puede operar en el sector,
+                    False en caso contrario.
+
+            Raises:
+                ValueError: Si el usuario no existe.
+        """
+
         user = db.session.get(Usuario, id_user)
         if user is None:
             raise ValueError(f"Usuario con id {id_user} no encontrado.")
@@ -381,30 +475,29 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         return True
     
 
-    def obtener_sector_por_usuario(self, usuario_id: int) -> int: # Retorno el id del sector.
-        try:
-            id_sector = db.session.scalar(
-                select(Usuario.sector_id).where(Usuario.id == usuario_id)
-            )
-
-            if id_sector is None:
-                raise ValueError(f"Usuario con id {usuario_id} no encontrado o no tiene sector asignado.")
-            else:
-                return id_sector
-            
-        except ValueError as ve:
-            raise ve
-
-        except Exception as e:
-            raise Exception(f"Error al obtener el sector del usuario: {str(e)}")
-    
     def _obtener_estado(self, estado_id: int) -> Estado:
+        """Busca y devuelve un estado a partir de su ID."""
         estado = db.session.get(Estado, estado_id)
         if estado is None:
             raise ValueError(f"No se encontró el estado con id {estado_id}")
         return estado
 
+
     def eliminar_log_pedido(self, pedido: Pedido):
+        """
+            Elimina lógicamente un pedido que se encuentra en estado confirmado.
+
+            Marca el pedido como eliminado sin borrar su registro de la base
+            de datos, conservando la información histórica.
+
+            Args:
+                pedido (Pedido): Pedido que se desea eliminar.
+
+            Raises:
+                NotFound: Si el pedido ya fue eliminado lógicamente.
+                Conflict: Si el pedido no se encuentra en estado confirmado.
+                ValueError: Si no se encuentra el estado asociado al pedido.
+        """
         try: 
             if pedido.borrado_logico:
                 raise NotFound("El pedido ya no existe como recurso activo.")
