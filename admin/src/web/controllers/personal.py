@@ -1,16 +1,17 @@
 import math
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, Response, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, BadRequest, Conflict
 
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.validaciones import validador_personal as validador
+from src.core.validaciones import validador_csv
 
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
 
-POR_PAGINA = 25
+POR_PAGINA = 2
 ORDENES = ("apellido", "dni", "fecha")
 SENTIDOS = ("asc", "desc")
 COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
@@ -92,6 +93,16 @@ def modificar(id_personal):
 
 # @bp.post("/importar/")
 # def importar():
+
+
+@bp.get("/importar/plantilla/")
+def descargar_plantilla():
+    # el formato sale de las mismas constantes que usa el validador, asi que la plantilla siempre se puede importar
+    return Response(
+        validador_csv.plantilla_csv(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=plantilla_personal.csv"},
+    )
 
 
 def buscar_por_nombre(opciones, valor, descripcion, obligatorio=True):
