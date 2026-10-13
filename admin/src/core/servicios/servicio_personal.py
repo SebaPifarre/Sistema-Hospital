@@ -2,6 +2,7 @@ from src.core.modelos.personal_hospital_related.personales import Personal
 from sqlalchemy import select, func, or_, update, cast, String
 from sqlalchemy.orm import joinedload
 from src.core.database import db
+from src.core.servicios.servicio_menu import ServicioMenu
 
 # como se aplica cada filtro de buscar_personal: criterio -> funcion que recibe el valor y devuelve la condicion
 FILTROS = {
@@ -18,7 +19,7 @@ ORDENES = {
     "fecha": (Personal.created_at,),
 }
 
-POR_PAGINA = 25  # cantidad de filas por pagina en el listado de personal
+POR_PAGINA = 2  # cantidad de filas por pagina en el listado de personal
 
 class ServicioPersonal:
 
@@ -93,5 +94,4 @@ class ServicioPersonal:
         return personal_paginated, total_resultados
 
     def get_menus():
-        from src.core.modelos.comida_menu_related.menus import Menu
-        return db.session.scalars(select(Menu)).all()
+        return ServicioMenu.get_all_menus()
