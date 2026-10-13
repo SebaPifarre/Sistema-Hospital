@@ -1,52 +1,65 @@
 import csv
 import io
+import re
 import unicodedata
 from werkzeug.exceptions import BadRequest
 
-# columnas del formato de importacion de personal; el sector puede venir vacio (los residentes no tienen)
-COLUMNAS = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
-OBLIGATORIAS = ("dni", "nombre", "apellido", "tipo", "menu")
-
-# nombres con los que se acepta cada columna (ya normalizados: sin tildes ni mayusculas)
-ALIAS = {
-    "dni": {"dni", "documento", "nro documento", "numero de documento"},
-    "nombre": {"nombre", "nombres"},
-    "apellido": {"apellido", "apellidos"},
-    "tipo": {"tipo", "tipo de personal", "tipo personal"},
-    "sector": {"sector", "servicio"},
-    "menu": {"menu", "tipo de menu", "tipo menu"},
-}
+# formato del CSV de importacion de personal: es el mismo que tiene la plantilla que se descarga
+SEPARADOR = ";"    # el de la plantilla; al leer tambien se acepta la coma
+COLUMNAS = ("dni", "nombre", "apellido", "tipo", "sector", "menu")    
 
 MAX_BYTES = 2 * 1024 * 1024    # 2 MB
 MAX_FILAS = 1000
-CODIFICACIONES = ("utf-8-sig", "cp1252")    # utf-8 (con o sin BOM) y el que usa Excel en Windows
 
 
-def leer_csv(archivo):
-    """Valida y lee el CSV subido. Devuelve [(numero_de_linea, fila)], con la fila como dict {columna: valor}.
-    Levanta BadRequest con el motivo si el archivo en si no se puede usar; los errores de cada fila los informa quien importa."""
-    contenido = leer_bytes(archivo)
-    texto = decodificar(contenido)
-    separador, texto, descartadas = detectar_separador(texto)
+def plantilla_csv():
+    # "sep=;" le dice a Excel que separe las columnas con ; sin importar su configuracion regional,
+    # y el BOM (el caracter "﻿", invisible) hace que abra bien las tildes
+    return "﻿" + f"sep={SEPARADOR}\n" + SEPARADOR.join(COLUMNAS) + "\n"
 
-    lector = csv.DictReader(io.StringIO(texto), delimiter=separador)
-    columnas = mapear_columnas(lector.fieldnames)
+
+def validar_csv(archivo):
+    """Comprueba que el archivo tenga el formato de la plantilla y devuelve [(numero_de_linea, fila)],
+    con la fila como dict {columna: valor}. Si el formato no es correcto levanta BadRequest con el motivo."""
+    lector, salteadas = preparar_lectura(decodificar(leer_bytes(archivo)))
+
+    encabezado = next(lector, None)
+    if [normalizar(c) for c in encabezado or []] != list(COLUMNAS):
+        raise BadRequest("El archivo no tiene el formato de la plantilla. El encabezado tiene que ser: "
+                         + SEPARADOR.join(COLUMNAS) + " (separado por ; o por ,)")
 
     filas = []
     for fila in lector:
-        # DictReader pone en None las celdas que faltan, y en la clave None las que sobran
-        valores = {col: ((fila.get(original) or "").strip() if original is not None else "")
-                   for col, original in columnas.items()}
-        if not any(valores.values()):
+        if not any(celda.strip() for celda in fila):
             continue    # fila vacia
+        linea = lector.line_num + salteadas    # el numero de linea es el del archivo original
+        if len(fila) != len(COLUMNAS):
+            raise BadRequest(f"Linea {linea}: tiene {len(fila)} columnas y el formato tiene {len(COLUMNAS)}")
         if len(filas) >= MAX_FILAS:
             raise BadRequest(f"El archivo supera el maximo de {MAX_FILAS} filas")
-        # el numero de linea es el del archivo original, aunque se haya sacado la linea "sep=;"
-        filas.append((lector.line_num + descartadas, valores))
+        filas.append((linea, {col: celda.strip() for col, celda in zip(COLUMNAS, fila)}))
 
     if not filas:
         raise BadRequest("El archivo no tiene filas para importar")
     return filas
+
+
+def preparar_lectura(texto):
+    """Devuelve (lector, lineas_salteadas). Saltea la linea 'sep=;' que Excel pone antes del encabezado
+    y elige el separador (; o ,) segun el encabezado, porque Excel guarda con el de su configuracion regional."""
+    archivo = io.StringIO(texto)
+    salteadas = 0
+    posicion = archivo.tell()
+    linea = archivo.readline()
+
+    # Esto lo agregue porque Excel guarda los CSV con un encabezado "sep=;"
+    if re.fullmatch(r"sep=.?[;,\s]*", linea.strip(), re.IGNORECASE):
+        salteadas = 1
+        posicion = archivo.tell()
+        linea = archivo.readline()
+    archivo.seek(posicion)    # el lector arranca en el encabezado
+    separador = ";" if linea.count(";") >= linea.count(",") else ","
+    return csv.reader(archivo, delimiter=separador), salteadas
 
 
 def leer_bytes(archivo):
@@ -57,56 +70,19 @@ def leer_bytes(archivo):
     contenido = archivo.read(MAX_BYTES + 1)
     if len(contenido) > MAX_BYTES:
         raise BadRequest(f"El archivo supera el tamaño maximo de {MAX_BYTES // (1024 * 1024)} MB")
-    if not contenido.strip():
-        raise BadRequest("El archivo esta vacio")
     if b"\x00" in contenido:
         raise BadRequest("El archivo no parece un CSV de texto (¿es un Excel .xlsx?). Guardelo como CSV")
     return contenido
 
 
 def decodificar(contenido):
-    for codificacion in CODIFICACIONES:
+    # utf-8 (con o sin BOM) y, si no, el que usa Excel en Windows
+    for codificacion in ("utf-8-sig", "cp1252"):
         try:
             return contenido.decode(codificacion)
         except UnicodeDecodeError:
             continue
     raise BadRequest("No se pudo leer el texto del archivo: guardelo como CSV con codificacion UTF-8")
-
-
-def detectar_separador(texto):
-    """Elige el separador mas usado en el encabezado.
-    Devuelve (separador, texto, cuantas lineas se sacaron): Excel puede empezar el archivo con una linea 'sep=;' que no es un dato."""
-    lineas = texto.splitlines()
-    if lineas and lineas[0].strip().lower().startswith("sep=") and len(lineas[0].strip()) == 5:
-        return lineas[0].strip()[4], "\n".join(lineas[1:]), 1
-    encabezado = next((linea for linea in lineas if linea.strip()), "")
-    separador = max(";,\t", key=encabezado.count)
-    return (separador if encabezado.count(separador) else ","), texto, 0
-
-
-def mapear_columnas(encabezados):
-    """Relaciona cada columna del formato con el nombre que tiene en el archivo: {"dni": "Documento", ...}."""
-    if not encabezados:
-        raise BadRequest("El archivo no tiene encabezado")
-
-    columnas = {}
-    for original in encabezados:
-        if original is None:
-            continue
-        nombre = normalizar(original)
-        for columna, alias in ALIAS.items():
-            if nombre in alias:
-                if columna in columnas:
-                    raise BadRequest(f"La columna '{columna}' aparece mas de una vez en el archivo")
-                columnas[columna] = original
-                break    # las columnas que no son del formato se ignoran
-
-    faltantes = [c for c in OBLIGATORIAS if c not in columnas]
-    if faltantes:
-        raise BadRequest("Faltan columnas en el archivo: " + ", ".join(faltantes))
-    # el sector es opcional: si no esta la columna, todas las filas lo tienen vacio
-    columnas.setdefault("sector", None)
-    return columnas
 
 
 def normalizar(texto):
