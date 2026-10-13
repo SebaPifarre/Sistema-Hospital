@@ -117,6 +117,6 @@ def leer_criterios():
 
 
 def catalogos():
-    return {"sectores": ServicioSector.get_all_sectores(),
+    return {"sectores": ServicioSector.get_all_sectores(),   # Cambia aca por sector activo
             "tipos": servicio.get_tipos_personal(),
             "menus": servicio.get_menus()}
