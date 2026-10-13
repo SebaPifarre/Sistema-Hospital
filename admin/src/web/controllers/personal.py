@@ -4,6 +4,7 @@ from flask import Blueprint, Response, render_template, request, redirect, url_f
 from werkzeug.exceptions import HTTPException, BadRequest, Conflict
 
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
+from src.core.servicios.servicio_importacion_personal import ServicioImportacionPersonal as ImportacionPersonal
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.validaciones import validador_personal as validador
 from src.core.validaciones import validador_csv
@@ -87,12 +88,38 @@ def modificar(id_personal):
 # def eliminar(id_personal):
 
 
-# @bp.get("/importar/")
-# def formulario_importar():
+@bp.get("/importar/")
+def formulario_importar():
+    return render_template("personal/importar.html")
 
 
-# @bp.post("/importar/")
-# def importar():
+@bp.post("/importar/")
+def importar():
+    try:
+        filas = validador_csv.validar_csv(request.files.get("archivo"))
+    except HTTPException as e:    # el archivo no tiene el formato de la plantilla: no se importa nada
+        flash(e.description, "error")
+        return render_template("personal/importar.html"), e.code
+
+    resultado = ImportacionPersonal.importar_personal(filas)
+    return render_template("personal/importar.html", resultado=resultado, columnas=validador_csv.COLUMNAS)
+
+
+@bp.post("/importar/rechazadas/")
+def descargar_rechazadas():
+    # las filas rechazadas viajan en el formulario de la pagina de resultados: un campo por columna y por fila,
+    # asi que cada columna llega como una lista y las filas se rearman por posicion
+    listas = [request.form.getlist(columna) for columna in validador_csv.COLUMNAS]
+    filas = [dict(zip(validador_csv.COLUMNAS, valores)) for valores in zip(*listas)]
+    if not filas:
+        flash("No hay filas rechazadas para descargar", "error")
+        return redirect(url_for("personal.formulario_importar"))
+
+    return Response(
+        validador_csv.csv_con_filas(filas),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=personal_rechazado.csv"},
+    )
 
 
 @bp.get("/importar/plantilla/")
@@ -103,17 +130,6 @@ def descargar_plantilla():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=plantilla_personal.csv"},
     )
-
-
-def buscar_por_nombre(opciones, valor, descripcion, obligatorio=True):
-    valor = (valor or "").strip().lower()
-    if not valor:
-        if obligatorio:
-            raise BadRequest(f"Falta el {descripcion}")
-        return ""
-    if valor not in opciones:
-        raise BadRequest(f"El {descripcion} '{valor}' no existe")
-    return str(opciones[valor])
 
 
 

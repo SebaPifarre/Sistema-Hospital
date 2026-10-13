@@ -13,14 +13,26 @@ MAX_FILAS = 1000
 
 
 def plantilla_csv():
+    # la plantilla es el mismo formato, sin filas
+    return csv_con_filas([])
+
+
+def csv_con_filas(filas):
+    """Arma un CSV con el formato de la plantilla y las filas indicadas (dicts {columna: valor}).
+    Sirve para la plantilla y para devolver las filas que no se pudieron importar."""
+    salida = io.StringIO()
+    escritor = csv.writer(salida, delimiter=SEPARADOR, lineterminator="\n")    # pone comillas cuando un valor tiene el separador
+    escritor.writerow(COLUMNAS)
+    for fila in filas:
+        escritor.writerow([fila.get(columna, "") for columna in COLUMNAS])
     # "sep=;" le dice a Excel que separe las columnas con ; sin importar su configuracion regional,
-    # y el BOM (el caracter "﻿", invisible) hace que abra bien las tildes
-    return "﻿" + f"sep={SEPARADOR}\n" + SEPARADOR.join(COLUMNAS) + "\n"
+    # y el BOM (el caracter "\ufeff", invisible) hace que abra bien las tildes
+    return "\ufeff" + f"sep={SEPARADOR}\n" + salida.getvalue()
 
 
 def validar_csv(archivo):
-    """Comprueba que el archivo tenga el formato de la plantilla y devuelve [(numero_de_linea, fila)],
-    con la fila como dict {columna: valor}. Si el formato no es correcto levanta BadRequest con el motivo."""
+    """Comprueba que el archivo tenga el formato de la plantilla y devuelve la lista de filas,
+    cada una como dict {columna: valor}. Si el formato no es correcto levanta BadRequest con el motivo."""
     lector, salteadas = preparar_lectura(decodificar(leer_bytes(archivo)))
 
     encabezado = next(lector, None)
@@ -32,12 +44,13 @@ def validar_csv(archivo):
     for fila in lector:
         if not any(celda.strip() for celda in fila):
             continue    # fila vacia
-        linea = lector.line_num + salteadas    # el numero de linea es el del archivo original
         if len(fila) != len(COLUMNAS):
-            raise BadRequest(f"Linea {linea}: tiene {len(fila)} columnas y el formato tiene {len(COLUMNAS)}")
+            # no hay fila que mostrar (se rechaza el archivo), asi que se indica donde esta con la linea del archivo y como empieza
+            inicio = SEPARADOR.join(fila)[:50]
+            raise BadRequest(f'Linea {lector.line_num + salteadas} ("{inicio}"): tiene {len(fila)} columnas y el formato tiene {len(COLUMNAS)}')
         if len(filas) >= MAX_FILAS:
             raise BadRequest(f"El archivo supera el maximo de {MAX_FILAS} filas")
-        filas.append((linea, {col: celda.strip() for col, celda in zip(COLUMNAS, fila)}))
+        filas.append({col: celda.strip() for col, celda in zip(COLUMNAS, fila)})
 
     if not filas:
         raise BadRequest("El archivo no tiene filas para importar")

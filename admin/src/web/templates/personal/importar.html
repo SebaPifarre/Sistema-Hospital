@@ -1,0 +1,91 @@
+{% extends "layout.html" %}
+
+{% block title %}Importar personal{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='personal.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="form-sector" aria-labelledby="titulo-importar">
+  <h1 id="titulo-importar">Importar personal</h1>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  <p>
+    Cargue el personal en el archivo de la plantilla (columnas: dni, nombre, apellido, tipo, sector, menu) y súbalo acá.
+    El sector puede quedar vacío para los residentes. Cada fila se valida por separado: las que tengan errores
+    se informan y no se importan.
+  </p>
+  <p><a href="{{ url_for('personal.descargar_plantilla') }}" class="btn">Descargar plantilla</a></p>
+
+  <form method="post" action="{{ url_for('personal.importar') }}" enctype="multipart/form-data">
+    <p class="campo">
+      <label for="archivo">Archivo CSV <span class="campo__req">(obligatorio)</span></label>
+      <input type="file" id="archivo" name="archivo" accept=".csv,text/csv" required>
+    </p>
+    <p class="form-sector__acciones">
+      <button type="submit" class="btn btn--primario">Importar</button>
+      <a href="{{ url_for('personal.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
+    </p>
+  </form>
+</section>
+
+{% if resultado %}
+<section class="listado" aria-labelledby="titulo-resultado">
+  <h2 id="titulo-resultado">Resultado de la importación</h2>
+  <ul>
+    <li>Filas procesadas: <strong>{{ resultado.procesados }}</strong></li>
+    <li>Importadas: <strong>{{ resultado.importados }}</strong></li>
+    <li>Rechazadas: <strong>{{ resultado.rechazados|length }}</strong></li>
+  </ul>
+
+  {% if resultado.rechazados %}
+  {# las filas rechazadas se mandan de vuelta en campos ocultos para armar un CSV con el mismo formato de la plantilla #}
+  <form method="post" action="{{ url_for('personal.descargar_rechazadas') }}">
+    {% for r in resultado.rechazados %}
+    {% for columna in columnas %}<input type="hidden" name="{{ columna }}" value="{{ r.fila[columna] }}">{% endfor %}
+    {% endfor %}
+    <p>
+      <button type="submit" class="btn">Descargar filas rechazadas</button>
+      <span class="campo__ayuda">Corrija los datos en el archivo y vuelva a importarlo.</span>
+    </p>
+  </form>
+
+  <div class="listado__tabla" role="region" aria-labelledby="titulo-rechazadas" tabindex="0">
+    <table>
+      <caption id="titulo-rechazadas" class="visually-hidden">Filas rechazadas y su motivo</caption>
+      <thead>
+        <tr>
+          <th scope="col">DNI</th>
+          <th scope="col">Nombre</th>
+          <th scope="col">Apellido</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Sector</th>
+          <th scope="col">Menú</th>
+          <th scope="col">Motivo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in resultado.rechazados %}
+        <tr>
+          <th scope="row">{{ r.fila.dni }}</th>
+          <td>{{ r.fila.nombre }}</td>
+          <td>{{ r.fila.apellido }}</td>
+          <td>{{ r.fila.tipo }}</td>
+          <td>{{ r.fila.sector }}</td>
+          <td>{{ r.fila.menu }}</td>
+          <td>{{ r.motivo }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

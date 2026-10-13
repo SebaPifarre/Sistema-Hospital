@@ -7,8 +7,8 @@ def cargar_catalogos():
     # los datos contra los que se valida: se cargan una vez y se pueden reutilizar (importacion masiva)
     return {
         "tipos": {t.id: t for t in servicio.get_tipos_personal()},
-        "menus": {m.id for m in servicio.get_menus()},
-        "sectores": {s.id for s in ServicioSector.get_all_sectores()},
+        "menus": {m.id: m for m in servicio.get_menus()},
+        "sectores": {s.id: s for s in ServicioSector.get_all_sectores()},
     }
 
 
@@ -21,6 +21,7 @@ def validar_persona(form, id_actual=None, catalogos=None):
     validar_dni_unico(int(dni), id_actual)
 
     # si no vienen cargados se buscan recien ahora, para no consultar nada cuando ya fallo una validacion anterior
+    # van a venir cargados en el caso de que se haga un import masivo, porque se debe llamar a validar_persona por cada fila del csv
     if catalogos is None:
         catalogos = cargar_catalogos()
 
