@@ -1,7 +1,7 @@
 from flask import session, jsonify, g
 from src.core.servicios import servicio_pedidos
 from functools import wraps # Fn que se ua para crear decoradores que preserven los metadatos de la fn original.
-
+from werkzeug.exceptions import NotFound
 '''
 Para chequear que el usuario autenticado sea un jds. 
 Y que solo se puede operar sobre pedidos que pertenezcan a su sector.
