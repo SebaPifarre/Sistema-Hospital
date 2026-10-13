@@ -10,6 +10,7 @@ import math
 bp = Blueprint("sectores", __name__, url_prefix="/sectores")
 
 POR_PAGINA = 25
+# POR_PAGINA = Paginacion_Service().obtener_paginacion().elementos_por_pagina
 
 @bp.get("/")
 def pagina_principal():
@@ -42,12 +43,7 @@ def dar_de_alta():
 @bp.get("<int:id_sector>/modificar/")
 def boton_modificar(id_sector):
     sector_modificar = servicio.get_sector_by_id(id_sector)
-    try:
-        validar_sector_existente(id_sector)
-    except NotFound as e:
-        flash(e.description, "error")
-        return redirect(url_for("sectores.pagina_principal"))
-    
+    validar_sector_existente(id_sector)
     cupos = {c.id_tipo_comida: c.cantidad_de_comensales for c in sector_modificar.cupos}
     return render_template("sectores/form.html", datos=sector_modificar, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida(), cupos=cupos, accion=url_for("sectores.modificar", id_sector=id_sector))
 
@@ -57,7 +53,7 @@ def modificar(id_sector):
     nom, desc = leer_form()
     tipos_de_comida = servicio_tipo_comida.get_all_tipos_de_comida()
     cupos = leer_cupos(tipos_de_comida)
-    try:
+    try:   # Lo hago aca porque no va a la pagina principal
         validar_sector_existente(id_sector)
         validar_sector(nom, desc)
         validar_cupos(cupos)
@@ -73,17 +69,40 @@ def modificar(id_sector):
 
 @bp.post("<int:id_sector>/eliminar/")
 def eliminar(id_sector):
-    try:
-        validar_sector_existente(id_sector)
-        validar_personal_asociado(id_sector)
-    except HTTPException as e:
-        flash(e.description, "error")
-        return redirect(url_for("sectores.pagina_principal"))
-    
+    validar_sector_existente(id_sector)
+    validar_personal_asociado(id_sector)
+
+    #TODO: mirar usuarios y pedidos asociados
+
     servicio.delete_sector(id_sector)
     flash("Sector eliminado correctamente", "success")
     return redirect(url_for("sectores.pagina_principal"))
 
+@bp.post("<int:id_sector>/activar")
+def activar(id_sector):
+    validar_sector_existente(id_sector)
+    servicio.activate_sector(id_sector)
+    flash("Sector activado correctamente", "success")
+    return redirect(url_for("sectores.pagina_principal"))
+
+@bp.post("<int:id_sector>/desactivar")
+def desactivar(id_sector):
+    validar_sector_existente(id_sector)
+
+    #TODO: Mirar usuarios asociados activos
+
+    servicio.deactivate_sector(id_sector)
+    flash("Sector desactivado correctamente", "success")
+    return redirect(url_for("sectores.pagina_principal"))
+
+
+# manejadores de errores
+
+@bp.errorhandler(HTTPException)
+@bp.errorhandler(NotFound)
+def error_HTTP(e):
+    flash(e.description, "error")
+    return redirect(url_for("sectores.pagina_principal"))
 
 
 # metodos
@@ -101,8 +120,9 @@ def leer_cupos(tipos_de_comida):
     return cupos
 
 def recibir_configuraciones():
-    nombre = request.args.get("nombre", "").strip()
+    criterios = {
+        "nombre": request.args.get("nombre", "").strip() or None,
+        "activo": {"activo": True, "inactivo": False}.get(request.args.get("estado"))
+    }
     pagina = max(request.args.get("pagina", 1, type=int), 1)
-    sectores, total = servicio.buscar_sector(nombre=nombre, pagina=pagina, por_pagina=POR_PAGINA)
-    paginas = max(math.ceil(total / POR_PAGINA), 1)
-    return pagina, sectores, total, paginas
+    return servicio.buscar_sector(criterios, pagina=pagina, por_pagina=POR_PAGINA)
