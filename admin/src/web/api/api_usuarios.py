@@ -4,9 +4,10 @@ from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
 from src.core.validaciones.utils import * 
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import Conflict, BadRequest, NotFound, UnprocessableEntity
 
 # TODO: generar docstrings
-# TODO: estandarizar nombre de excepciones (también se pueden hacer manejadores globales)
+# TODO: preguntar por Forbidden y decorador de permisos
 # TODO: actualizar la funcion de paginacion
 
 bp = Blueprint("api_users", __name__, url_prefix="/api/users")
@@ -71,17 +72,21 @@ def bloquear_usuario(id_usuario):
     return jsonify(mensaje="Usuario bloqueado exitosamente."), 200
 
 # manejadores del blueprint -> atrapan las excepciones 
-@bp.errorhandler(KeyError)
+@bp.errorhandler(NotFound)
 def no_encontrado(error):
     return jsonify(error= str(error)), 404
 
-@bp.errorhandler(PermissionError)
-def permiso_denegado(error):
-    return jsonify(error=str(error)), 403
-
-@bp.errorhandler(ValueError)
-def valor_incorrecto(error):
+@bp.errorhandler(BadRequest)
+def formato_erroneo(error):
     return jsonify(error=str(error)), 400
+
+@bp.errorhandler(UnprocessableEntity)
+def valor_incorrecto(error):
+    return jsonify(error=str(error)), 422
+
+@bp.errorhandler(Conflict)
+def conflicto_bd(error):
+    return jsonify(error=str(error)), 409
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):

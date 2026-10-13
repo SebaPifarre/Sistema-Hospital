@@ -1,27 +1,27 @@
 from src.core.servicios.servicio_usuarios import servicio_usuarios
-
+from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity
 # TODO : chequear que excepciones usar
 # TODO: generar docstrings
 
 class validador_usuario:
     def validar_id(id_usuario:int):
-        if(not servicio_usuarios.existe_id(id_usuario)):
-            raise KeyError(f"No existe el usuario con id {id_usuario}")
+        if(not servicio_usuarios.existe_usuario_id(id_usuario)):
+            raise NotFound(f"No existe el usuario con id {id_usuario}")
 
     def validar_mail_unico(mail:str,id_usuario:int=None):
         usuario = servicio_usuarios.obtener_usuario_mail
         if(usuario is not None and usuario.id != id_usuario):
-            raise ValueError(f"Ya existe un usuario con el mail {mail}")
+            raise Conflict(f"Ya existe un usuario con el mail {mail}")
 
     def validar_no_admin(self, id_usuario:int):
         usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
         # TODO : chequear si esta seedeado de la misma manera
         if(servicio_usuarios.obtener_rol(usuario.rol_id)=="admin"):
-            raise PermissionError(f"El usuario {id_usuario} es administrador")
+            raise Conflict(f"El usuario {id_usuario} es administrador. No puede eliminarse")
 
     def validar_eliminar(self, id_usuario:int):
         if(servicio_usuarios.tiene_solicitudes(id_usuario) or servicio_usuarios.tiene_entregas(id_usuario) or servicio_usuarios.tiene_pedidos(id_usuario)):
-             raise ValueError(f"El usuario tiene pedidos, solicitudes o entregas pendientes")
+             raise Conflict(f"El usuario tiene pedidos, solicitudes o entregas pendientes")
         
     def validar_campos(datos:dict,incluir_contrasenia:bool):
         errores=[]
@@ -39,4 +39,4 @@ class validador_usuario:
         if  incluir_contrasenia and len(datos['contrasenia'])<8:
             errores.append("error: la contrasenia debe tener al menos 8 caracteres")
         if errores:
-            raise ValueError(errores)
+            raise UnprocessableEntity(errores)
