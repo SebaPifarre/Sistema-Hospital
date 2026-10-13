@@ -2,6 +2,8 @@ from flask import Flask, flash, session, request
 from flask import render_template
 from src.web.handlers import error
 from src.core import database
+from src.core.database import db
+from sqlalchemy.exc import ProgrammingError
 from src.config import config
 from src.config import config
 from src.web.api.init import api_bp
@@ -19,7 +21,13 @@ def create_app(env='development', static_folder="../../static"):
     database.init_app(app)
 
     with app.app_context():   # Esto es para probar el deploy
-        database.init_db()
+        try:
+            database.init_db()
+        except ProgrammingError:   # esquema de la bd desactualizado: se deja arrancar para poder correr 'flask reset-db'
+            db.session.rollback()
+            # Cuando pusheemos a producción vamos a tener problemas con que la db remota no respeta
+            # el modelo actual, vamos a tener que hacer reset-db acá para actualizar el esquema
+            print("AVISO: el esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
 
     @app.route('/')
     def home():
