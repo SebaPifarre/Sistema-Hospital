@@ -1,10 +1,12 @@
-from core.modelos.servicios_related.estados import Estado
-from core.modelos.servicios_related.solicitudes import Solicitud
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
+from typing import TYPE_CHECKING
+from src.core.modelos.servicios_related.estados import Estado
+if TYPE_CHECKING:
+    from src.core.modelos.servicios_related.solicitudes import Solicitud
 
 class Pedido(BaseModel):
     __tablename__ = "pedidos"
@@ -24,7 +26,7 @@ class Pedido(BaseModel):
         back_populates="pedido", cascade="all, delete-orphan"
     )
 
-    estado: Mapped["Estado"] = relationship("Estado", back_populates="pedidos")
+    estado: Mapped["Estado"] = relationship("Estado")
 
     def to_dict(self):
         return {
