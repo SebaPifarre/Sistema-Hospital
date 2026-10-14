@@ -4,8 +4,6 @@ from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_pedido import requiere_jefe_servicio
 from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
-from sqlalchemy.exc import IntegrityError
-
 
 
 
@@ -91,13 +89,6 @@ def crear_pedido_api():
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
     
-    
-    except IntegrityError:
-        return jsonify({
-            "error": "No se pudo crear el pedido debido a un conflicto de integridad."
-        }), 500
-    
-    
     except Exception as e:
         current_app.logger.exception(
             "Error inesperado al crear un pedido. Usuario: %s",
@@ -171,10 +162,6 @@ def modificar_pedido(pedido_id):
     except HTTPException as e:
         return jsonify({"error": e.description}), e.code
 
-    except IntegrityError:
-        return jsonify({
-            "error": "No se pudo modificar el pedido debido a un conflicto de integridad."
-        }), 500
     
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
