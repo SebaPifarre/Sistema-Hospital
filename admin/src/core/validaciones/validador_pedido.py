@@ -114,7 +114,7 @@ def _validar_solicitudes(payload: dict, errores: list[str]) -> list[dict]:
 
 # payload es un diccionario que contiene los datos del pedido a crear. Es el cuerpo de lapetición HTTP (lo que se manda en el POST).
 # Recibo el json ya convertido a diccionario.
-def validar_crear_pedido(payload: dict):
+def validar_datos_pedido(payload: dict):
 
     if not isinstance(payload, dict):   
         return {}, ["El cuerpo debe ser un objeto JSON"] # Ret none si elcuerpo del json no es válido.

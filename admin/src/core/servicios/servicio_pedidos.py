@@ -165,12 +165,11 @@ class ServicioPedido: # aca el modelo se comunica con la bd
                                             # timedelta -> representa una duración o un intervalo de tiempo.
 
 
-    def _existe_pedido_en_rango(self, session, sector_id, inicio, fin) -> bool:
+    def _existe_pedido_en_rango(self, session, sector_id, inicio, fin, pedido_id_excluir=None) -> bool:
         """Verifica si existe un pedido activo del sector cuyo período se superponga con el indicado."""
 
-        pedido_id = session.scalar(
-            select(Pedido.id).where(
-                Pedido.id_sector == sector_id,
+        consulta = select(Pedido.id).where(
+            Pedido.id_sector == sector_id,
 
                 # Los rangos de fechas se superponen.
                 Pedido.fecha_inicio <= fin,
@@ -178,8 +177,14 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
                 # Solo considero los pedidos no eliminados.
                 Pedido.borrado_logico.is_(False)
-            ).limit(1)
         )
+
+        # Si estoy modificando un pedido, quiero buscar pedidos superpuestos, pero sin contar el pedido que estoy modificando.
+        if pedido_id_excluir is not None:
+            consulta = consulta.where(Pedido.id != pedido_id_excluir)
+
+        
+        pedido_id = session.scalar(consulta.limit(1))
 
         return pedido_id is not None
     
@@ -337,6 +342,40 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             raise
 
 
+    def puede_operar(self, id_user: int, id_sector: int) -> bool:
+        """
+            Verifica si un usuario tiene permisos para operar en un sector.
+
+            El usuario debe tener el rol Jefe de Servicio y estar
+            asociado al sector indicado.
+
+            Args:
+                id_user (int): ID del usuario que se desea verificar.
+                id_sector (int): ID del sector sobre el que desea operar.
+
+            Returns:
+                bool: True si el usuario puede operar en el sector,
+                    False en caso contrario.
+
+            Raises:
+                ValueError: Si el usuario no existe.
+        """
+
+        user = db.session.get(Usuario, id_user)
+        if user is None:
+            raise ValueError(f"Usuario con id {id_user} no encontrado.")
+        
+        if user.tipo_usuario.nombre.casefold() != "jefe de servicio":
+            return False
+        
+        if user.sector_id != id_sector:
+            return False
+        
+        return True
+
+    #def modificar_pedido(self, pedido: Pedido ,usuario_id: int ,sector_id: int,datos: dict) -> Pedido:
+    
+
 
     def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
         """
@@ -442,37 +481,6 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             raise NotFound(f"No se encontró el pedido con id {pedido_id}")
         return pedido
 
-
-    def puede_operar(self, id_user: int, id_sector: int) -> bool:
-        """
-            Verifica si un usuario tiene permisos para operar en un sector.
-
-            El usuario debe tener el rol Jefe de Servicio y estar
-            asociado al sector indicado.
-
-            Args:
-                id_user (int): ID del usuario que se desea verificar.
-                id_sector (int): ID del sector sobre el que desea operar.
-
-            Returns:
-                bool: True si el usuario puede operar en el sector,
-                    False en caso contrario.
-
-            Raises:
-                ValueError: Si el usuario no existe.
-        """
-
-        user = db.session.get(Usuario, id_user)
-        if user is None:
-            raise ValueError(f"Usuario con id {id_user} no encontrado.")
-        
-        if user.tipo_usuario.nombre.casefold() != "jefe de servicio":
-            return False
-        
-        if user.sector_id != id_sector:
-            return False
-        
-        return True
     
 
     def _obtener_estado(self, estado_id: int) -> Estado:

@@ -1,7 +1,7 @@
 from flask import Blueprint, g, request, jsonify, session
 from src.core.servicios import servicio_pedidos
 from src.web.schemas import pedido_schema
-from src.core.validaciones.validador_pedido import validar_crear_pedido
+from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_pedido import requiere_jefe_servicio
 from werkzeug.exceptions import Conflict
 
@@ -64,7 +64,7 @@ def crear_pedido_api():
         json_data = request.get_json(silent=True)
 
         # Valido y normalizo el JSON.
-        datos = validar_crear_pedido(json_data)
+        datos = validar_datos_pedido(json_data)
 
         pedido = servicio.crear_pedido(
             usuario_id = g.usuario_id,
@@ -115,3 +115,33 @@ def eliminar_pedido(pedido_id):
     except Exception:
         return jsonify({"error":"Ocurrió un error interno al eliminar el pedido."}), 500
 
+
+@api_pedido_bp.route("/<int:pedido_id>", methods=["PUT"])
+@requiere_jefe_servicio(pedido_id_param = "pedido_id")
+def modificar_pedido(pedido_id):
+    try: 
+        json_data = request.get_json(silent=True)
+
+        # Valido y normalizo el JSON.
+        datos = validar_datos_pedido(json_data)
+
+        pedido = servicio.modificar_pedido(
+            pedido = g.pedido,
+            usuario_id = g.usuario_id,
+            sector_id = g.sector_id,
+            datos = datos
+        )
+
+        return jsonify({
+            "message": "Pedido modificado exitosamente.",
+            "pedido": serializar_pedido(pedido)
+        }), 200
+    
+    except Conflict as e:
+        return jsonify({"error": e.description}), 409
+    
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    
+    except Exception as e:
+        return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
