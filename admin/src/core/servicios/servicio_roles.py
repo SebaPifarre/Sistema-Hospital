@@ -1,7 +1,7 @@
 
 from src.core.modelos import Rol, Permission, RolePermission
-from sqlalchemy import select
-from src.core.database import db, select
+from sqlalchemy import select, func
+from src.core.database import db
 
 def existe_rol(rol_id:int)->bool:
     # devuelve True si existe un rol la id recibida, False si no existe
@@ -21,21 +21,18 @@ async def obtener_roles()->list:
 
 class  servicio_roles:
  @staticmethod
- def rol_tiene_permiso(rol_id: int, nombre_permiso: str) -> bool:
-   try: 
-     rol = db.session.get(Rol, rol_id)
-     if not rol:
-         return False
+ def rol_tiene_permisos(rol_id: int, nombres_permisos) -> bool:
+   # True solo si el rol tiene todos los permisos pedidos (una sola consulta)
+   nombres = set(nombres_permisos)
+   try:
      stmt = (
-        select(Permission)
+        select(func.count(func.distinct(Permission.id)))
         .join(RolePermission, Permission.id == RolePermission.permission_id)
         .where(
-            RolePermission.rol_id == rol_id,
-            Permission.rol == nombre_permiso  
+            RolePermission.role_id == rol_id,
+            Permission.rol.in_(nombres)
         )
     )
-     resultado = db.session.execute(stmt).first()
-     return resultado is not None
-                
+     return db.session.scalar(stmt) == len(nombres)
    except Exception as e:
      raise Exception(f"error interno : {(e)}")
