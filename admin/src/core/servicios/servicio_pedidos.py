@@ -294,7 +294,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
             usados = self._regulares_usados(
                 session, sector.id, inicio, fin,
-                ids_comidas, id_regular, id_rechazado,
+                ids_comidas, id_regular, id_rechazado
             )
 
             # Armo pedido
@@ -387,8 +387,242 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         
         return True
 
-    #def modificar_pedido(self, pedido: Pedido ,usuario_id: int ,sector_id: int,datos: dict) -> Pedido:
-    
+
+    def modificar_pedido(self, pedido: Pedido , usuario_id: int , sector_id: int, datos: dict) -> Pedido:
+        """
+            Modifica un pedido de comidas existente.
+
+            Verifica que el pedido pertenezca al sector correspondiente y que
+            se encuentre en estado confirmado, ya que los pedidos autorizados
+            o rechazados no pueden modificarse.
+
+            Actualiza la periodicidad y las fechas del pedido, compara las
+            solicitudes originales con las recibidas y determina cuáles deben
+            conservarse, eliminarse o agregarse.
+
+            Recalcula la condición Regular o Excepción de las solicitudes según
+            los cupos actuales del sector para cada fecha y tipo de comida.
+
+            Args:
+                pedido (Pedido): Pedido que se desea modificar.
+                usuario_id (int): ID del usuario que realiza la modificación.
+                sector_id (int): ID del sector al que pertenece el pedido.
+                datos (dict): Información validada del pedido, incluyendo
+                    periodicidad, fechas y solicitudes de comidas.
+
+            Returns:
+                Pedido: Pedido actualizado con sus solicitudes modificadas.
+
+            Raises:
+                ValueError: Si los datos ingresados o el personal son inválidos.
+                NotFound: Si el pedido no existe.
+                Forbidden: Si el pedido no pertenece al sector correspondiente.
+                Conflict: Si el pedido está autorizado o rechazado, o existe
+                    otro pedido activo para el mismo sector y período.
+                IntegrityError: Si se produce un error de integridad en la
+                    base de datos.
+        """
+
+        # datos es lo que viene del json, ya validado por validador_pedido.py
+
+        session = db.session # Para tenerlo más a mano.
+        try:
+            usuario = session.get(Usuario, usuario_id)
+            if usuario is None:
+                raise ValueError("El usuario no existe.")
+            
+            sector = session.get(Sector, sector_id)
+            if sector is None: 
+                raise ValueError("El sector no existe")
+            
+            # Chequeo extra, además del decorator.
+            if not self.puede_operar(usuario_id, sector_id):
+                raise Forbidden(
+                    "No tenés permisos para crear pedidos en ese sector."
+                )
+            
+            # Obtengo los datos recibidos.
+            inicio = datos["fecha_inicio"]
+            fin = datos["fecha_fin"]
+            solicitudes = datos["solicitudes"]
+
+            # Los chequeo.
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio:
+                raise ValueError("Fechas inválidas")
+
+            if not solicitudes:
+                raise ValueError("Se requiere al menos una solicitud")
+            
+            self._bloquear_sector(session, sector_id)
+
+            
+            # Obtengo el pedido y lo chequeo.
+            pedido = session.scalar(
+                select(Pedido)
+                .where(Pedido.id == pedido.id). with_for_update()
+            )
+            
+            if pedido is None or pedido.borrado_logico:
+                raise NotFound("El pedido no existe.")
+
+            if pedido.id_sector != sector_id:
+                raise Forbidden("El pedido no pertenece a tu sector.")
+            
+            # Chequeo que el estado del pedido siga siendo confirmado.
+            estado_pedido = self._obtener_estado(pedido.id_estado)
+            if estado_pedido is None:
+                raise ValueError("El pedido tiene un estado inválido")
+            
+            if estado_pedido.nombre.lower() != 'confirmado':
+                raise Conflict("Solo se pueden eliminar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
+            
+
+            # Valido personal + chequeo que no haya más pedidos en las fechas nuevas.
+            personas = self._chequear_personal(session, solicitudes, sector)
+            
+            if self._existe_pedido_en_rango(session, sector_id, inicio, fin, pedido_id_excluir = pedido.id):
+                raise Conflict("Ya existe un pedido activo para ese sector en esas fechas.")
+            
+
+            # Obtengo ids necesarios: 
+            id_perioricidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
+            id_confirmado = self._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
+            id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
+            id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
+            id_excepcion = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "excepcion")
+
+
+        
+            # Quiero para cada comida del pedido, su id y sus soli.
+            nombres_comidas = {soli["tipo_comida"].casefold()
+                                for soli in solicitudes}
+            
+            mapa_comidas = self._mapear_tipos_comida(session, nombres_comidas)
+
+            # Hay que agrupar las solicitudes según su tipo de comida.
+            por_comida = defaultdict(list) # Al acceder a una clave que no existe, crea automáticamente una lista vacía para esa clave.
+
+            for soli in solicitudes:
+                # Obtener nombre de la comida.
+                nom_comida = soli["tipo_comida"].lower()
+
+                if nom_comida not in mapa_comidas:
+                    raise ValueError(f"Tipo de comida inválido: {nom_comida}")
+
+                # Buscar su id en el mapa.
+                id_comida = mapa_comidas[nom_comida]
+
+                # Agrego la soli a la lista correspondiente.
+                por_comida[id_comida].append(soli)
+
+            ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
+
+            # Obtengo los cupos actuales.            
+            cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
+
+            # Obtego los cupos usados x OTROS pedidos
+            usados = self._regulares_usados(
+                session, sector.id, inicio, fin,
+                ids_comidas, id_regular, id_rechazado, pedido_id_excluir = pedido.id
+            )
+
+            # Obtengo las solis originales.
+            originales = {
+                (
+                    soli.fecha_para_retiro,
+                    soli.id_personal,
+                    soli.id_tipo_comida
+                ): soli
+                for soli in pedido.solicitudes
+            }
+
+            # Creo las nuevas:
+            nuevas = set()
+
+            for fecha in self._rango(inicio, fin):
+                for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
+                    for item in items:
+                        clave = (fecha, item["id_personal"], id_comida)
+                        if clave in combinaciones:
+                            raise ValueError(f"Solicitud repetida: {clave}")
+                        
+                        nuevas.add(clave)
+
+
+            claves_originales = set(originales.keys())
+
+            a_eliminar = claves_originales - nuevas
+            a_agregar = nuevas - claves_originales
+            a_conservar = claves_originales & nuevas
+
+            # Elimino las solicitudes que ya no van.
+            for clave in a_eliminar:
+                session.delete(originales[clave])
+
+            # Creo las solicitudes que se agregaron.
+            agregadas = {}
+
+            for fecha, id_personal, id_comida in sorted(a_agregar):
+                solicitud = Solicitud(
+                    id_sector=sector_id,
+                    id_personal=id_personal,
+                    id_tipo_comida=id_comida,
+                    id_menu=personas[id_personal].id_menu,
+                    id_estado=id_confirmado,
+                    id_tipo_solicitud=id_excepcion,
+                    fecha_para_retiro=fecha,
+                    pedido=pedido
+                )
+
+                session.add(solicitud)
+
+                agregadas[(fecha, id_personal, id_comida)] = solicitud
+
+
+
+            # Actualizo los datos grales del pedido.
+            pedido.id_periodicidad = id_perioricidad
+            pedido.fecha_inicio = inicio
+            pedido.fecha_fin = fin
+
+            # Solicitudes finales: 
+            finales = defaultdict(list)
+
+            # Primero acomodo las que no cambian (las súper originales)
+            for clave in sorted(a_conservar):
+                fecha, _, id_comida = clave
+                finales[(fecha, id_comida)].append(originales[clave])
+
+            # Dsp las nuevas: 
+            for clave in sorted(a_agregar):
+                fecha, _, id_comida = clave
+                finales[(fecha, id_comida)].append(agregadas[clave])
+
+            # Recalculo lo de solicitudes regulares/excepcionales.
+            for (fecha, id_comida), solicitudes_comida in finales.items():
+                restantes = max(cupos[id_comida] - usados.get((fecha, id_comida), 0), 0)
+
+                for soli_com in solicitudes_comida:
+                    if restantes > 0:
+                        soli_com.id_tipo_solicitud = id_regular
+                        restantes -= 1
+
+                    else: 
+                        solicitud.id_tipo_solicitud = id_excepcion
+
+
+            session.flush() # Ejecuta los INSERT;
+
+            session.commit() # Confirma los cambios.
+            return pedido
+        
+        except IntegrityError:
+            session.rollback()
+            raise 
+
+        except Exception:
+            session.rollback()
+            raise
 
 
     def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
