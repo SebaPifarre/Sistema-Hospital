@@ -1,7 +1,7 @@
 from flask import Blueprint, g, request, jsonify, session
 from src.core.servicios import servicio_autorizacion
 #from src.core.validaciones.validador_pedido import validar_datos_pedido
-#from src.web.handlers.decorador_pedido import requiere_jefe_servicio
+from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentacion
 from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
 
@@ -13,7 +13,7 @@ servicio = servicio_autorizacion.ServicioAutorizacion
 
 
 @api_autorizacion_bp.route("", methods=["GET"])
-@requiere_servicio_alimentacion() # A implementar!!!
+@requiere_servicio_alimentacion() 
 def listar_pedidos_pendientes_autorizados():
     pass
 

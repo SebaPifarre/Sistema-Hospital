@@ -22,4 +22,15 @@ from src.core.modelos.usuario_related.usuarios import Usuario
 
 
 class ServicioAutorizacion: 
-    pass
+    
+
+
+    def puede_operar(self, user_id: int) -> bool:
+        user = db.session.get(Usuario, user_id)
+
+        if user is None:
+            raise ValueError(f"Usuario con id {user_id} no encontrado.")
+
+        if user.tipo_usuario.nombre.casefold() != "servicio de alimentación":
+            return False
+        
