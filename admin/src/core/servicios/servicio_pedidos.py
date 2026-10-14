@@ -415,10 +415,6 @@ class ServicioPedido: # aca el modelo se comunica con la bd
 
             Raises:
                 ValueError: Si los datos ingresados o el personal son inválidos.
-                NotFound: Si el pedido no existe.
-                Forbidden: Si el pedido no pertenece al sector correspondiente.
-                Conflict: Si el pedido está autorizado o rechazado, o existe
-                    otro pedido activo para el mismo sector y período.
                 IntegrityError: Si se produce un error de integridad en la
                     base de datos.
         """

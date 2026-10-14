@@ -134,7 +134,7 @@ def modificar_pedido(pedido_id):
 
         return jsonify({
             "message": "Pedido modificado exitosamente.",
-            "pedido": serializar_pedido(pedido)
+            "pedido": pedido
         }), 200
     
     except Conflict as e:
