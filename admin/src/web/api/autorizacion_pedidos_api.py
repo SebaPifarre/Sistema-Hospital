@@ -5,17 +5,84 @@ from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentaci
 from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
 
+from src.core.servicios.paginacion_service import Paginacion_Service
 
 
 api_autorizacion_bp = Blueprint("api_autorizacion", __name__, url_prefix="/api/authorizations")
 
+paginacion = Paginacion_Service() # paginacion es la instancia de Paginacion_Service
+
 servicio = servicio_autorizacion.ServicioAutorizacion
+
+POR_PAGINA = paginacion.obtener_paginacion()
 
 
 @api_autorizacion_bp.route("", methods=["GET"])
 @requiere_servicio_alimentacion() 
 def listar_pedidos_pendientes_autorizados():
-    pass
+    #filtros por query — rango de fechas -> solo con datos.
+    # , sector,
+    #  tipo de comida, tipo de menú, 
+    # estado (confirmado/autorizado/rechazado); 
+    # paginación
+
+    inicio = request.args.get('fecha_inicio')
+    fin = request.args.get('fecha_fin')
+    estado = request.args.get('estado')
+    tipo_comida = request.args.get('tipo_comida')
+    tipo_menu =  request.args.get('tipo_menu')
+    sector = request.args.get('sector')
+    
+    pagina = max(request.args.get("pagina", 1, type=int), 1) # Para agarrar como base la página 1 al ppio.
+    
+    if not any([inicio, fin, estado, tipo_comida, tipo_menu, sector]):
+        raise ValueError({"error": "Debe proporcionar al menos un parámetro de búsqueda para evitar sobrecargar el sistema."})
+
+
+    try:
+        ''' 
+        resultados va a tener el formato: 
+        resultados = [
+            {   pedido_id,
+                fecha_inicio,
+                fecha_fin,
+                estado,
+                sector,
+                solicitudes (desplegable),
+                 
+                cant_pedido_desayuno: 
+                cant_autorizado_desayuno: (si hay)
+                 
+                cant_pedido_merienda: 
+                cant_autorizado_merienda: (si hay)
+                
+                cant_pedido_almuerzo: 
+                cant_autorizado_almuerzo: (si hay)
+                
+                cant_pedido_cena: 
+                cant_autorizado_cena: (si hay)
+            }
+            {
+                mismo pero para otro pedido
+            }
+        ]
+        '''
+
+        resultados = servicio.listar_pedidos(inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, POR_PAGINA)
+        #jsonificar resultados.
+        return jsonify(resultados), 200
+    
+    except ValueError:
+        return jsonify({"error": str(e)}), 400
+        
+    except Exception as e:
+        current_app.logger.exception(
+            "Error inesperado al listar pedidos.",
+        )
+        
+        return jsonify({"error": f"Ocurrió un error interno al listar los pedidos: {str(e)}"}), 500
+    
+
 
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["GET"])
 @requiere_servicio_alimentacion()
