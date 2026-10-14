@@ -2,7 +2,8 @@ from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.servicio_cupos import ServicioCupo as servicio
 from src.core.validaciones.validador_cupo import * 
 from src.core.validaciones.utils import validar_JSON
-from flask import Blueprint, request, jsonify
+from src.web.api.auth import requiere_permiso_api
+from flask import Blueprint, request, jsonify, g
 from werkzeug.exceptions import BadRequest
 
 NUMERO_MAXIMO_POSTGRE = 2147483647
@@ -10,18 +11,25 @@ NUMERO_MAXIMO_POSTGRE = 2147483647
 bp = Blueprint("cupos", __name__, url_prefix="/quotas")
 
 @bp.get("/")
+@requiere_permiso_api("cupo_index")
 def get_cupos():
     criterios, sentido, pagina, por_pagina = get_config()
+    validar_sector_del_jefe(g.usuario, criterios["sector"])
+    if (es_jefe_de_servicio(g.usuario)):
+        criterios["sector"] = g.usuario.sector_id
     pagina, cupos, total, paginas = servicio.buscar_cupos(criterios, sentido=sentido, pagina=pagina, por_pagina=por_pagina)
     return jsonify(data=[cupo.to_dict() for cupo in cupos], pagina=pagina, paginas=paginas, total=total), 200 
 
 @bp.get("/<int:id_cupo>")
+@requiere_permiso_api("cupo_show")
 def get_cupo(id_cupo):
     validar_cupo_existente(id_cupo)
     cupo = servicio.get_cupo_by_id(id_cupo)
+    validar_sector_del_jefe(g.usuario, cupo.id_sector)
     return jsonify(data=cupo.to_dict()), 200
 
 @bp.post("/")
+@requiere_permiso_api("cupo_new")
 def crear_cupo():
     datos = reqbody()
     validar_JSON(datos)
@@ -34,6 +42,7 @@ def crear_cupo():
     return jsonify(data=cupo_nuevo.to_dict()), 201
 
 @bp.put("/<int:id_cupo>")
+@requiere_permiso_api("cupo_update")
 def modificar_cupo(id_cupo):
     validar_cupo_existente(id_cupo)
     datos = reqbody()
@@ -48,6 +57,7 @@ def modificar_cupo(id_cupo):
     return jsonify(data=cupo_cambiado.to_dict()), 200
 
 @bp.delete("/<int:id_cupo>")
+@requiere_permiso_api("cupo_destroy")
 def borrar_cupo(id_cupo):
     validar_cupo_existente(id_cupo)
     servicio.delete_cupo(id_cupo)
