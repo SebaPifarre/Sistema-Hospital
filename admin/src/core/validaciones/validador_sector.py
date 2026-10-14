@@ -6,7 +6,7 @@ def validar_sector(nom, desc):
     if ((not isinstance(nom, str)) or (not (1 <= len(nom) <= 100)) or (not (nom.isprintable()))):
         raise BadRequest("El nombre es obligatorio y debe tener entre 1 y 100 caracteres")
     if (not isinstance(desc, str) or len(desc) > 200):
-        raise BadRequest("La descripcion es obligatoria y no puede superar los 200 caracteres")
+        raise BadRequest("La descripcion no puede superar los 200 caracteres")
 
 def validar_sector_existente(id):
     sector_modificar = servicio.get_sector_by_id(id)
