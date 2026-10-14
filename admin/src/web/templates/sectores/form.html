@@ -14,10 +14,6 @@
 <section class="form-sector" aria-labelledby="titulo-form">
   <h1 id="titulo-form">{{ titulo }}</h1>
 
-  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
-  {% endfor %}
-
   <form method="post" action="{{ accion }}">
     <p class="campo">
       <label for="nombre">Nombre <span class="campo__req">(obligatorio)</span></label>

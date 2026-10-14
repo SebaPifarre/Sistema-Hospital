@@ -35,25 +35,6 @@
     border-color: #b3261e;
 }
 
-/*Mensajes flash -------------------------------------------*/
-
-.mensaje {
-    margin: 0 0 1rem;
-    padding: 0.8rem 1rem;
-    border-left: 5px solid;
-    border-radius: 6px;
-}
-
-.mensaje--success {
-    border-color: #2e7d32;
-    background-color: #dff3e3;
-}
-
-.mensaje--error {
-    border-color: #b3261e;
-    background-color: #fbe3e1;
-}
-
 /*Listado -------------------------------------------*/
 
 /* De padding para abajo se anula la regla global de header de estilos.css */

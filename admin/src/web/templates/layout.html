@@ -78,6 +78,9 @@
 
     <main>
         <!-- Acá cada uno va a completar con la info de sus páginas -->
+        {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+        <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+        {% endfor %}
         {% block content %}
         {% endblock %}
     </main>

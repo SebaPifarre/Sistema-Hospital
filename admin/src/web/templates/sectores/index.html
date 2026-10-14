@@ -14,10 +14,6 @@
     <a href="{{ url_for('sectores.formulario_alta') }}" class="btn btn--primario">Nuevo sector</a>
   </header>
 
-  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
-  {% endfor %}
-
   {% set busqueda = request.args.get('nombre', '').strip() %}
   {# un estado que no sea activo o inactivo se toma como "Todos" #}
   {% set estado = request.args.get('estado') if request.args.get('estado') in ('activo', 'inactivo') else '' %}

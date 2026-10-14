@@ -13,10 +13,6 @@
   <h1 id="titulo-menus">Tipos de menú</h1>
   <p class="menus__intro">Son los menús que se le pueden asignar a cada persona.</p>
 
-  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
-  {% endfor %}
-
   {% if menus %}
   <dl class="menus__lista">
     {% for menu in menus %}
