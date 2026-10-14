@@ -72,7 +72,8 @@ def seed_admin():
     commit()
 
 # Permisos
-PERMISOS = ("user_index", "user_new", "user_update", "user_destroy", "user_show")
+PERMISOS = ("user_index", "user_new", "user_update", "user_destroy", "user_show",
+            "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy")
 
 def seed_permisos():
     from src.core.modelos import Permission
