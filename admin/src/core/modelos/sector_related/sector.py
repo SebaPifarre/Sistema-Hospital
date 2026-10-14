@@ -16,3 +16,6 @@ class Sector(BaseModel):
    
     def to_dict(self):
         return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "estado": "activo" if self.activo else "inactivo"}
+
+    def to_dict_completo(self):
+        return {**self.to_dict(), "fecha_creacion": self.created_at.isoformat(), "fecha_modificacion": self.updated_at.isoformat()}

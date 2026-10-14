@@ -56,6 +56,14 @@ class ServicioSector: # aca el modelo se comunica con la bd
                                   .where(Rol.rol == "Jefe de Servicio", Usuario.sector_id.is_not(None), Usuario.borrado_logico == False)
                                   .order_by(Usuario.apellido, Usuario.nombre)).all()
 
+    def get_jefes_por_sector(ids_sectores):
+        jefes = db.session.scalars(select(Usuario).where(Usuario.sector_id.in_(ids_sectores), Usuario.borrado_logico == False)
+                                   .order_by(Usuario.apellido, Usuario.nombre)).all()
+        por_sector = {}
+        for j in jefes:
+            por_sector.setdefault(j.sector_id, []).append(j)
+        return por_sector
+
     
     def create_sector(nombre, descripcion, jefes):
         sector_nuevo = Sector(nombre=nombre, descripcion = descripcion)

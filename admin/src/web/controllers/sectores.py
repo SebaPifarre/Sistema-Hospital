@@ -5,7 +5,6 @@ from src.core.validaciones.validador_sector import validar_sector, validar_secto
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
 
-
 # endpoints de la pagina, devuelven HTML
 
 bp = Blueprint("sectores", __name__, url_prefix="/sectores")
@@ -14,7 +13,8 @@ bp = Blueprint("sectores", __name__, url_prefix="/sectores")
 @requiere_permiso("sector_index")
 def pagina_principal():
     pagina, sectores, total, paginas = recibir_configuraciones()
-    return render_template("sectores/index.html", sectores=sectores, total=total, pagina=pagina, paginas=paginas, jefes_con_sector=servicio.get_jefes_con_sector())
+    return render_template("sectores/index.html", sectores=sectores, total=total, pagina=pagina, paginas=paginas, jefes_con_sector=servicio.get_jefes_con_sector(),
+                           jefes_por_sector=servicio.get_jefes_por_sector([s.id for s in sectores]))
 
 
 @bp.get("/nuevo/")
