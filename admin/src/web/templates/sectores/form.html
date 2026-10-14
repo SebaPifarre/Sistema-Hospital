@@ -33,38 +33,49 @@
 
     {# al modificar, datos es el sector; si vuelve con error es el form enviado y no trae activo, entonces el servidor es el que avisa #}
     {% set inactivo = datos.activo is defined and not datos.activo %}
-    <fieldset class="jefes" aria-describedby="jefes-ayuda">
-      <legend>Jefes de Servicio <span class="campo__req">(opcional)</span></legend>
-      <p id="jefes-ayuda" class="campo__ayuda">Se pueden agregar los que todavía no tienen sector. Para pasar a alguien a otro sector, editá su usuario.</p>
+    <section class="form-sector__seccion" aria-labelledby="titulo-jefes">
+      <h2 id="titulo-jefes">Jefes de Servicio</h2>
 
-      {% if jefes_actuales %}
-      <h2 class="jefes__titulo">Asignados a este sector</h2>
-      <ul class="jefes__lista">
-        {% for jefe in jefes_actuales %}
-        <li>{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></li>
-        {% endfor %}
-      </ul>
+      {# solo al modificar: el controlador manda jefes_actuales. Es informacion, por eso va fuera del fieldset de los checkboxes #}
+      {% if jefes_actuales is defined %}
+      <section class="jefes-asignados" aria-labelledby="titulo-asignados">
+        <h3 id="titulo-asignados">Asignados a este sector ({{ jefes_actuales | length }})</h3>
+        {% if jefes_actuales %}
+        <ul>
+          {% for jefe in jefes_actuales %}
+          <li>{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></li>
+          {% endfor %}
+        </ul>
+        <p class="jefes-asignados__nota">Para pasar a alguien a otro sector, editá su usuario.</p>
+        {% else %}
+        <p class="jefes-asignados__vacio">Este sector todavía no tiene Jefes de Servicio.</p>
+        {% endif %}
+      </section>
       {% endif %}
 
       {% if inactivo %}
       <p class="jefes__aviso">El sector está inactivo y no se le pueden agregar Jefes de Servicio. Para hacerlo, activalo desde el listado.</p>
       {% elif jefes_disponibles %}
-      {% if jefes_actuales %}<h2 class="jefes__titulo">Agregar</h2>{% endif %}
-      <ul class="jefes__lista jefes__opciones">
-        {% for jefe in jefes_disponibles %}
-        <li>
-          <input type="checkbox" id="jefe-{{ jefe.id }}" name="jefes" value="{{ jefe.id }}" {% if jefe.id in (jefes_elegidos or []) %}checked{% endif %}>
-          <label for="jefe-{{ jefe.id }}">{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></label>
-        </li>
-        {% endfor %}
-      </ul>
+      <fieldset class="jefes" aria-describedby="jefes-ayuda">
+        <legend>Agregar Jefes de Servicio <span class="campo__req">(opcional)</span></legend>
+        <p id="jefes-ayuda" class="campo__ayuda">Solo aparecen los que todavía no tienen sector.</p>
+        <ul class="jefes__opciones">
+          {% for jefe in jefes_disponibles %}
+          <li>
+            <input type="checkbox" id="jefe-{{ jefe.id }}" name="jefes" value="{{ jefe.id }}" {% if jefe.id in (jefes_elegidos or []) %}checked{% endif %}>
+            <label for="jefe-{{ jefe.id }}">{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></label>
+          </li>
+          {% endfor %}
+        </ul>
+      </fieldset>
       {% else %}
       <p class="jefes__aviso">No hay Jefes de Servicio sin sector para agregar. Se crean desde Gestión de usuarios.</p>
       {% endif %}
-    </fieldset>
+    </section>
 
+    {# el boton dice lo que hace, igual que el mensaje que aparece despues ("Sector creado", "Sector modificado") #}
     <p class="form-sector__acciones">
-      <button type="submit" class="btn btn--primario">Guardar</button>
+      <button type="submit" class="btn btn--primario">{{ 'Guardar cambios' if editando else 'Crear sector' }}</button>
       <a href="{{ url_for('sectores.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
     </p>
   </form>

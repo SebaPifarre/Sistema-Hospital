@@ -1,17 +1,28 @@
 /*Botones -------------------------------------------*/
 
+/* Misma altura que los campos (2.5rem): un boton al lado de un input queda alineado arriba y abajo.
+   inline-flex centra el texto en esa altura, sea un <a> o un <button> */
 .btn {
-    display: inline-block;
-    padding: 0.6rem 1.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.1rem;
     border: 1px solid #1e3a5f;
     border-radius: 6px;
     background-color: white;
     color: #1e3a5f;
     font: inherit;
-    line-height: 1;
+    line-height: 1.25;
     text-decoration: none;
     cursor: pointer;
     transition: background-color 0.2s;
+}
+
+.btn:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
 }
 
 .btn:hover {
@@ -107,9 +118,15 @@
 }
 
 .buscador__estado label {
+    display: flex;
     flex: 1 1 auto;
-    padding: 0.6rem 1rem;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
     border: 1px solid #1e3a5f;
+    line-height: 1.25;
     background-color: white;
     color: #1e3a5f;
     text-align: center;
@@ -153,7 +170,7 @@
     }
 
     .buscador__estado label {
-        padding: 0.6rem 0.35rem;
+        padding: 0.5rem 0.35rem;
         font-size: 0.9rem;
     }
 }
@@ -236,8 +253,10 @@
     margin: 0;
 }
 
+/* Tamano chico de boton (2rem) para que tres entren en la fila de la tabla */
 .acciones .btn {
-    padding: 0.4rem 0.65rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
     font-size: 0.8125rem;
     white-space: nowrap;
 }
@@ -378,13 +397,16 @@
     font-weight: bold;
 }
 
+/* min-height y line-height iguales a los de .btn: input, select y boton miden lo mismo (el textarea crece por sus renglones) */
 .campo input,
 .campo select,
 .campo textarea {
     width: 100%;
     box-sizing: border-box;
-    padding: 0.6rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.6rem;
     border: 1px solid #2f5d94;
+    line-height: 1.25;
     border-radius: 6px;
     background-color: white;   /* el select por defecto viene gris */
     font: inherit;
@@ -419,38 +441,18 @@
     text-align: right;
 }
 
-/* Jefes de Servicio: recuadro con su leyenda, como un grupo de campos */
-.jefes {
-    min-width: 0;
-    margin: 0 0 1.25rem;
-    padding: 1rem;
-    border: 1px solid #2f5d94;
-    border-radius: 6px;
+/* Jefes de Servicio: seccion aparte del form, separada de nombre y descripcion por una linea.
+   Adentro van dos bloques distintos: los asignados (informacion, no se editan aca) y los que se pueden agregar (checkboxes) */
+.form-sector__seccion {
+    margin: 1.75rem 0 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #dbecec;
 }
 
-.jefes legend {
-    padding: 0 0.4rem;
-    font-weight: bold;
-}
-
-.jefes .campo__ayuda {
-    margin: 0 0 0.75rem;
-}
-
-.jefes__titulo {
-    margin: 1rem 0 0.4rem;
-    font-size: 0.95rem;
+.form-sector__seccion h2 {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
     color: #1e3a5f;
-}
-
-.jefes__lista {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.jefes__lista li + li {
-    margin-top: 0.4rem;
 }
 
 /* El correo va debajo del nombre: distingue a dos jefes que se llamen igual */
@@ -462,34 +464,117 @@
     overflow-wrap: anywhere;
 }
 
-/* Toda la fila es clickeable: la etiqueta ocupa el ancho y el renglon tiene al menos 24px de alto (WCAG 2.5.8) */
+/* Asignados: panel de fondo claro y sin borde, para que no se confunda con un campo */
+.jefes-asignados {
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    border-radius: 6px;
+    background-color: #f2f8f8;
+}
+
+.jefes-asignados h3,
+.jefes legend {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: #1e3a5f;
+}
+
+.jefes-asignados ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.jefes-asignados li {
+    padding: 0.5rem 0;
+}
+
+.jefes-asignados li + li {
+    border-top: 1px solid #dbecec;
+}
+
+.jefes-asignados__nota,
+.jefes-asignados__vacio {
+    margin: 0.6rem 0 0;
+    font-size: 0.85rem;
+    color: #4a6572;
+}
+
+.jefes-asignados__vacio {
+    margin-top: 0;
+}
+
+/* Agregar: el fieldset no lleva recuadro; cada opcion es su propia fila con borde */
+.jefes {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.jefes .campo__ayuda {
+    margin: 0 0 0.75rem;
+}
+
+.jefes__opciones {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* La fila entera es la etiqueta: se hace click en cualquier parte. El checkbox queda a la vista, encima del margen izquierdo */
 .jefes__opciones li {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.6rem;
+    position: relative;
 }
 
 .jefes__opciones input {
-    flex: none;
+    position: absolute;
+    top: 0.8rem;
+    left: 0.85rem;
     width: 1.15rem;
     height: 1.15rem;
-    margin: 0.15rem 0 0;
+    margin: 0;
     accent-color: #1e3a5f;
 }
 
+.jefes__opciones label {
+    display: block;
+    padding: 0.65rem 0.85rem 0.65rem 2.6rem;
+    border: 1px solid #c3d5dc;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.jefes__opciones label:hover {
+    background-color: #f2f8f8;
+}
+
+/* Tildada: borde azul de 2px (el segundo con box-shadow, asi la fila no se mueve) y fondo azul claro */
+.jefes__opciones input:checked + label {
+    border-color: #1e3a5f;
+    background-color: #eaf1f8;
+    box-shadow: inset 0 0 0 1px #1e3a5f;
+}
+
+/* El foco del teclado esta en el checkbox: se dibuja alrededor de toda la fila */
 .jefes__opciones input:focus-visible {
+    outline: none;
+}
+
+.jefes__opciones input:focus-visible + label {
     outline: 2px solid #1e3a5f;
     outline-offset: 2px;
 }
 
-.jefes__opciones label {
-    flex: 1;
-    min-height: 1.5rem;
-    cursor: pointer;
-}
-
 .jefes__aviso {
-    margin: 0.75rem 0 0;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    background-color: #f2f8f8;
 }
 
 .form-sector__acciones {
