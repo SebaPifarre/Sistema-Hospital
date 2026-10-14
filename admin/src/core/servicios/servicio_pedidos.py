@@ -1,12 +1,13 @@
 from collections import defaultdict
 from datetime import date, timedelta
-from venv import logger
 from sqlalchemy import func, select
 from src.core.database import db
 
 from werkzeug.exceptions import NotFound, Conflict, Forbidden
 
 from sqlalchemy.exc import IntegrityError
+
+from flask import current_app # current_app permite acceder a la app flask que está ajecutándose.
 
 from src.core.modelos.servicios_related.pedido import Pedido
 from src.core.modelos.servicios_related.estados import Estado
@@ -252,7 +253,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             fin = datos["fecha_fin"]
             solicitudes = datos["solicitudes"]
 
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio:
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
                 raise ValueError("Fechas inválidas")
 
             if not solicitudes:
@@ -345,10 +346,25 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             session.flush() # Ejecuta los INSERT;
 
             session.commit() # Confirma los cambios.
+
+            current_app.logger.info(
+                "Pedido %s creado por el usuario %s para el sector %s",
+                pedido.id,
+                usuario_id,
+                sector_id
+            )
+
             return pedido
         
         except IntegrityError:
             session.rollback()
+
+            current_app.logger.exception(
+                "Error de integridad en la base de datos. Usuario: %s, sector: %s",
+                usuario_id,
+                sector_id
+            )
+
             raise 
 
         except Exception:
@@ -443,7 +459,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             solicitudes = datos["solicitudes"]
 
             # Los chequeo.
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio:
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
                 raise ValueError("Fechas inválidas")
 
             if not solicitudes:
@@ -539,7 +555,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
                     for item in items:
                         clave = (fecha, item["id_personal"], id_comida)
-                        if clave in combinaciones:
+                        if clave in nuevas:
                             raise ValueError(f"Solicitud repetida: {clave}")
                         
                         nuevas.add(clave)
@@ -610,11 +626,25 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             session.flush() # Ejecuta los INSERT;
 
             session.commit() # Confirma los cambios.
+
+            current_app.logger.info(
+                "Pedido %s modificado por el usuario %s",
+                pedido.id,
+                usuario_id
+            )
+            
             return pedido
         
         except IntegrityError:
             session.rollback()
-            raise 
+
+            current_app.logger.exception(
+                "Error de integridad en la base de datos. Usuario: %s, sector: %s",
+                usuario_id,
+                sector_id
+            )
+
+            raise
 
         except Exception:
             session.rollback()
@@ -765,6 +795,11 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             
             pedido.borrado_logico = True
             db.session.commit()
+
+            current_app.logger.info(
+                "Pedido %s eliminado lógicamente",
+                pedido.id
+            )
                  
         except Exception as e:
             db.session.rollback()

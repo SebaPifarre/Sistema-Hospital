@@ -45,6 +45,9 @@ def _validar_fechas(payload: dict, errores: list[str]) -> tuple[date | None, dat
             errores
         )
 
+    if inicio < date.today():
+        errores.append("La fecha de inicio debe ser posterior a la fecha actual.")
+
     if inicio is not None and fin is not None:
         if inicio > fin: # Si tengo las dos fechas, me fijo que estén bien.
             errores.append("La fecha de inicio no puede ser posterior a la fecha de fin.")
