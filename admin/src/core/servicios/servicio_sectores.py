@@ -5,6 +5,8 @@ from sqlalchemy import select, func, and_
 from src.core.database import db, commit
 import math
 
+NUMERO_MAXIMO_POSTGRE = 2147483647
+
 FILTROS = {
     "nombre": lambda v: (Sector.nombre.icontains(v, autoescape=True)),
     "activo": lambda v: (Sector.activo == v)
@@ -19,6 +21,8 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return db.session.scalars(select(Sector).where(and_(Sector.borrado_logico == False), Sector.activo == True)).all()
 
     def get_sector_by_id(id):
+        if (id > NUMERO_MAXIMO_POSTGRE):
+            return None
         aux = db.session.get(Sector, id)
         if (aux is None or aux.borrado_logico == True):
             return None
