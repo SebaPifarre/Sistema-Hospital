@@ -252,7 +252,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             fin = datos["fecha_fin"]
             solicitudes = datos["solicitudes"]
 
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio:
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
                 raise ValueError("Fechas inválidas")
 
             if not solicitudes:
@@ -443,7 +443,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
             solicitudes = datos["solicitudes"]
 
             # Los chequeo.
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio:
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
                 raise ValueError("Fechas inválidas")
 
             if not solicitudes:
@@ -539,7 +539,7 @@ class ServicioPedido: # aca el modelo se comunica con la bd
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
                     for item in items:
                         clave = (fecha, item["id_personal"], id_comida)
-                        if clave in combinaciones:
+                        if clave in nuevas:
                             raise ValueError(f"Solicitud repetida: {clave}")
                         
                         nuevas.add(clave)
