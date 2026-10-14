@@ -51,6 +51,15 @@ class ServicioPersonal:
         db.session.commit()
         return personal_modificar    # None si no existe ese id
 
+    def deactivate_personal(id):
+        # TODO: si la persona no tiene historial (pedidos, entregas) se podria borrar de verdad
+        persona = db.session.get(Personal, id)
+        if persona is None:
+            return None
+        persona.activo = False
+        db.session.commit()
+        return persona
+
     def get_tipos_personal():
         from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
         return db.session.scalars(select(TipoPersonalHospital)).all()
