@@ -11,22 +11,18 @@ from werkzeug.exceptions import Conflict, BadRequest, NotFound, UnprocessableEnt
 # TODO: actualizar la funcion de paginacion
 
 bp = Blueprint("api_users", __name__, url_prefix="/api/users")
+POR_PAGINA = 25
 
-
-# TODO: revisar si se puede achicar la funcion
 @bp.get("/")
 def get_usuarios():
     page = request.args.get('page', 1, type=int)  
     sort_by = request.args.get('sort_by', 'nombre')
     order = request.args.get('order', 'asc')  
-    usuarios = servicio_usuarios.obtener_usuarios_paginados(page, sort_by, order) 
-    # lista = usuario_schema.dump(usuarios.items, many=True)
-    usuarios_lista = [u.to_dict() for u in usuarios]
+    usuarios, total = servicio_usuarios.obtener_usuarios_paginados(sort_by,order,page,POR_PAGINA) 
+    
     return jsonify({
-        "total": usuarios.total,
-        "pages": usuarios.pages,
-        "current_page": usuarios.page,
-        "usuarios": usuarios_lista
+        "total": total,
+        "usuarios": usuarios
     }), 200
 
 @bp.post("/")

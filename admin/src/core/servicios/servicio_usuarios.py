@@ -1,7 +1,7 @@
 from utils.hashing import hash_password, verify_password
 from src.core.database import db
 from src.core.modelos import Usuario
-from flask_sqlalchemy_lite import exists, select, update
+from flask_sqlalchemy_lite import exists, select, update, func
 from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # todo: revisar imports
 
@@ -114,7 +114,8 @@ class servicio_usuarios:
             usuario = db.session.get(Usuario,usuario_id)
             usuario.rol_id=rol_id
 
-    # cambiar por la otra funcion de paginacion
+'''
+    TODO: borrar cuando este chequeado todo
     async def obtener_usuarios_paginados(self, page: int):
         with db.session.begin():
             query = await db.session.query(Usuario)
@@ -140,5 +141,38 @@ class servicio_usuarios:
             return Paginador(items, page, total, per_page)
         except Exception as e:
             raise Exception(f"Error al obtener los usuarios: {str(e)}")
+'''
 
+def obtener_usuarios_paginados(sort_by:str,orden:str,pagina=1, por_pagina=25):
+    
+    with db.session.begin():
+        CAMPOS_ORDEN = {
+            "id": Usuario.id,
+            "email": Usuario.email,
+            "nombre": Usuario.nombre,
+            "apellido": Usuario.apellido
+        }
 
+        # Elegir columna y tipo de ordenamiento
+        columna_orden = CAMPOS_ORDEN.get(sort_by, Usuario.id)
+        if orden.lower() == "desc":
+            columna_orden = columna_orden.desc()
+        
+        # Ordenar por el ID como desempatador para que la paginación sea estable
+        consulta = select(Usuario).order_by(columna_orden,Usuario.id)
+
+        # Calcular el total de resultados 
+        # order_by(None) quita el ordenamiento temporalmente para hacer el count() más rápido.
+        total_resultados = db.session.scalar(
+            # Se cuenta la cantidad a partir de la consulta ya hecha, para que si hubiese filtros, los siga respetando
+            select(func.count()).select_from(consulta.order_by(None).subquery())
+        )
+        
+        # 3. Aplicar paginación (offset y limit).
+        offset = (pagina - 1) * por_pagina
+        usuarios_paginados = db.session.scalars(
+            consulta.offset(offset).limit(por_pagina)
+        ).all()
+        
+    # 4. Retornar la lista de instancias y el número total.
+        return usuarios_paginados, total_resultados
