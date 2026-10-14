@@ -1,5 +1,5 @@
 import math
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 from werkzeug.exceptions import BadRequest, NotFound
 
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
@@ -18,18 +18,21 @@ bp = Blueprint("api_personal", __name__)
 @bp.get("/personal")
 @requiere_permiso_api("personal_index")
 def get_personal():
-    return listar(leer_criterios())
+    return listar(validador.validar_consulta(g.usuario, leer_criterios()))
 
 
 @bp.get("/personal/<int:id_personal>")
 @requiere_permiso_api("personal_show")
 def get_persona(id_personal):
-    return jsonify(data=obtener_persona(id_personal).to_dict()), 200
+    persona = obtener_persona(id_personal)
+    validador.validar_acceso_persona(g.usuario, persona)
+    return jsonify(data=persona.to_dict()), 200
 
 
 @bp.get("/sectores/<int:id_sector>/personal")
 @requiere_permiso_api("personal_index")
 def get_personal_de_sector(id_sector):
+    validador.validar_sector_del_usuario(g.usuario, id_sector)    # 403 si es un Jefe de Servicio de otro sector
     validar_sector_existente(id_sector)
     return listar({"sector_id": id_sector, "activo": True})
 
@@ -37,7 +40,7 @@ def get_personal_de_sector(id_sector):
 @bp.post("/personal")
 @requiere_permiso_api("personal_new")
 def crear_persona():
-    datos = validador.validar_persona(leer_cuerpo())
+    datos = validador.validar_persona(validador.validar_datos_del_usuario(g.usuario, leer_cuerpo()))
     persona = servicio.create_personal(**datos)
     return jsonify(data=persona.to_dict()), 201
 
@@ -45,8 +48,9 @@ def crear_persona():
 @bp.put("/personal/<int:id_personal>")
 @requiere_permiso_api("personal_update")
 def modificar_persona(id_personal):
-    obtener_persona(id_personal)
-    datos = validador.validar_persona(leer_cuerpo(), id_personal)   # se comporta igual que modificar en la app web
+    validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
+    cuerpo = validador.validar_datos_del_usuario(g.usuario, leer_cuerpo())
+    datos = validador.validar_persona(cuerpo, id_personal)   # se comporta igual que modificar en la app web
     servicio.modify_personal(id_personal, **datos)
     return jsonify(data=obtener_persona(id_personal).to_dict()), 200
 
@@ -55,7 +59,7 @@ def modificar_persona(id_personal):
 @requiere_permiso_api("personal_destroy")
 def desactivar_persona(id_personal):
     # por ahora siempre se desactiva; no se borra de verdad porque todavia no se mira el historial de pedidos
-    obtener_persona(id_personal)
+    validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
     persona = servicio.deactivate_personal(id_personal)
     return jsonify(data=persona.to_dict(), mensaje="Persona desactivada"), 200
 

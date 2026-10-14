@@ -1,6 +1,8 @@
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_sectores import ServicioSector
-from werkzeug.exceptions import Conflict, BadRequest
+from werkzeug.exceptions import Conflict, BadRequest, Forbidden
+
+ROL_JEFE_SERVICIO = "Jefe de Servicio"
 
 
 def cargar_catalogos():
@@ -10,6 +12,62 @@ def cargar_catalogos():
         "menus": {m.id: m for m in servicio.get_menus()},
         "sectores": {s.id: s for s in ServicioSector.get_all_sectores_activos()},
     }
+
+
+def es_jefe_de_servicio(usuario):
+    return usuario.tipo_usuario.rol == ROL_JEFE_SERVICIO
+
+
+def validar_consulta(usuario, criterios):
+    # devuelve los criterios con los que el usuario puede buscar personal; se llama antes de buscar_personal
+    # un Jefe de Servicio solo ve el personal de su sector y los residentes, sin importar el sector que pida
+    if not es_jefe_de_servicio(usuario):
+        return criterios
+    if usuario.sector_id is None:    # sin sector no hay con que acotar la busqueda, y no se puede mostrar todo
+        raise Forbidden("El Jefe de Servicio no tiene un sector asignado")
+    return {**criterios, "sector_id": None, "sector_o_residentes": usuario.sector_id}
+
+
+def validar_sector_del_usuario(usuario, sector_id):
+    # un Jefe de Servicio solo puede consultar su propio sector; el resto de los roles no tiene esa restriccion
+    if es_jefe_de_servicio(usuario) and usuario.sector_id != sector_id:
+        raise Forbidden("Solo puede consultar el personal de su propio sector")
+
+
+def es_residente(tipo):
+    return tipo.nombre.strip().lower() == "residente"
+
+
+def pertenece_al_sector_del_usuario(usuario, persona):
+    return persona.sector_id is not None and persona.sector_id == usuario.sector_id
+
+
+def validar_acceso_persona(usuario, persona):
+    # un Jefe de Servicio solo puede ver personal de su sector y residentes
+    if es_jefe_de_servicio(usuario) and not (es_residente(persona.tipo_personal) or pertenece_al_sector_del_usuario(usuario, persona)):
+        raise Forbidden("No tiene permisos sobre personal de otro sector")
+
+
+def validar_gestion_persona(usuario, persona):
+    # un Jefe de Servicio solo puede modificar o desactivar Personal Fijo de su sector, nunca Residentes
+    if es_jefe_de_servicio(usuario) and (es_residente(persona.tipo_personal) or not pertenece_al_sector_del_usuario(usuario, persona)):
+        raise Forbidden("Solo puede gestionar personal fijo de su propio sector")
+
+
+def validar_datos_del_usuario(usuario, form):
+    # al crear o modificar, un Jefe de Servicio no puede cargar Residentes ni personal de otro sector.
+    # el sector sale del usuario autenticado y no de lo que mande el cliente. Devuelve el form a validar
+    if not es_jefe_de_servicio(usuario):
+        return form
+    if usuario.sector_id is None:
+        raise Forbidden("El Jefe de Servicio no tiene un sector asignado")
+    tipo = next((t for t in servicio.get_tipos_personal() if t.id == a_int(form.get("id_tipo_personal"))), None)
+    if tipo is not None and es_residente(tipo):    # si el tipo no existe lo informa validar_persona
+        raise Forbidden("Solo el Servicio de Alimentación puede gestionar residentes")
+    sector_pedido = a_int(form.get("sector_id"))
+    if sector_pedido is not None and sector_pedido != usuario.sector_id:
+        raise Forbidden("Solo puede asignar personal a su propio sector")
+    return {**form, "sector_id": str(usuario.sector_id)}
 
 
 def validar_persona(form, id_actual=None, catalogos=None):

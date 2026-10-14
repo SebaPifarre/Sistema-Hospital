@@ -1,6 +1,6 @@
 import math
 
-from flask import Blueprint, Response, render_template, request, redirect, url_for, flash
+from flask import Blueprint, Response, render_template, request, redirect, url_for, flash, session, abort
 from werkzeug.exceptions import HTTPException, BadRequest, Conflict
 
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
@@ -9,7 +9,7 @@ from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones import validador_personal as validador
 from src.core.validaciones import validador_csv
-from src.web.controllers.auth import login_requerido
+from src.web.controllers.auth import requiere_permiso, obtener_usuario_id
 
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
@@ -20,7 +20,7 @@ COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
 
 
 @bp.get("/")
-@login_requerido
+@requiere_permiso("personal_index")
 def pagina_principal():
     orden = request.args.get("orden", "apellido")
     if orden not in ORDENES:
@@ -31,8 +31,9 @@ def pagina_principal():
     pagina = max(request.args.get("pagina", 1, type=int), 1)
     por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
 
+    criterios = validador.validar_consulta(usuario_actual(), leer_criterios())
     personal, total = servicio.buscar_personal(
-        leer_criterios(), orden=orden, sentido=sentido, pagina=pagina, por_pagina=por_pagina
+        criterios, orden=orden, sentido=sentido, pagina=pagina, por_pagina=por_pagina
     )
     paginas = max(math.ceil(total / por_pagina), 1)
     return render_template("personal/index.html", personal=personal, total=total, pagina=pagina, paginas=paginas,
@@ -40,11 +41,13 @@ def pagina_principal():
 
 
 @bp.get("/nuevo/")
+@requiere_permiso("personal_new")
 def formulario_alta():
     return render_template("personal/form.html", datos={}, accion=url_for("personal.dar_de_alta"), **catalogos_formulario())
 
 
 @bp.post("/nuevo/")
+@requiere_permiso("personal_new")
 def dar_de_alta():
     try:
         datos = validador.validar_persona(request.form)
@@ -59,6 +62,7 @@ def dar_de_alta():
 
 
 @bp.get("<int:id_personal>/modificar/")
+@requiere_permiso("personal_update")
 def boton_modificar(id_personal):
     persona = servicio.get_personal_by_id(id_personal)
     if persona is None:
@@ -71,6 +75,7 @@ def boton_modificar(id_personal):
 
 
 @bp.post("<int:id_personal>/modificar/")
+@requiere_permiso("personal_update")
 def modificar(id_personal):
     if servicio.get_personal_by_id(id_personal) is None:
         flash("Personal no encontrado", "error")
@@ -94,11 +99,13 @@ def modificar(id_personal):
 
 
 @bp.get("/importar/")
+@requiere_permiso("personal_new")
 def formulario_importar():
     return render_template("personal/importar.html")
 
 
 @bp.post("/importar/")
+@requiere_permiso("personal_new")
 def importar():
     try:
         filas = validador_csv.validar_csv(request.files.get("archivo"))
@@ -111,6 +118,7 @@ def importar():
 
 
 @bp.post("/importar/rechazadas/")
+@requiere_permiso("personal_new")
 def descargar_rechazadas():
     # las filas rechazadas viajan en el formulario de la pagina de resultados: un campo por columna y por fila,
     # asi que cada columna llega como una lista y las filas se rearman por posicion
@@ -128,6 +136,7 @@ def descargar_rechazadas():
 
 
 @bp.get("/importar/plantilla/")
+@requiere_permiso("personal_new")
 def descargar_plantilla():
     # el formato sale de las mismas constantes que usa el validador, asi que la plantilla siempre se puede importar
     return Response(
@@ -136,6 +145,14 @@ def descargar_plantilla():
         headers={"Content-Disposition": "attachment; filename=plantilla_personal.csv"},
     )
 
+
+
+def usuario_actual():
+    # el usuario de la sesion; si ya no existe o esta dado de baja no se sigue (nunca se consulta sin restriccion)
+    usuario = obtener_usuario_id(session.get("user_id"))
+    if usuario is None or usuario.borrado_logico:
+        abort(401)
+    return usuario
 
 
 def leer_criterios():
