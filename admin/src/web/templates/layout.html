@@ -56,9 +56,14 @@
              <!-- lo del radio lo que hace es que el navegador se va a acordar de qué radio está marcado, y el css le da estilo con :checked. 
               Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
 
-            <li>
+            <!-- Sacamos radio, lo dejo comentado por ahoraa
+              <li>
                 <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint not in ('sectores', 'personal', 'menus') %}checked{% endif %}>
                 <label for="op-usuarios">Gestión de usuarios</label>
+            </li>
+            -->
+            <li>
+                <a href="{{ url_for('usuarios.pagina_principal') }}" {% if request.blueprint == 'usuarios' %}aria-current="page"{% endif %}>Gestión de usuarios</a>
             </li>
             <li>
                 <a href="{{ url_for('sectores.pagina_principal') }}" {% if request.blueprint == 'sectores' %}aria-current="page"{% endif %}>Gestión de sectores</a>
