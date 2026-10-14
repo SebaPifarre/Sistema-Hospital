@@ -1,75 +1,155 @@
-from flask import Blueprint, render_template, redirect, request, flash, url_for
-from src.core.validaciones.validador_usuario import validador_usuario
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
+from werkzeug.exceptions import HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 from src.core.servicios.servicio_usuarios import servicio_usuarios
-from werkzeug.exceptions import HTTPException, NotFound
+from src.core.servicios.servicio_roles import servicio_roles
+from src.core.validaciones.validador_usuario import validador_usuario
+from src.core.validaciones.validador_rol import validador_rol
+import math
 
-bp=Blueprint("usuarios",__name__,url_prefix="/usuarios")
+# endpoints de la pagina, devuelven HTML
+
+bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
+
+POR_PAGINA = 25
+CAMPOS_ORDENABLES = ("apellido", "nombre", "correo_electronico")
+
+# endpoints que muestran el formulario: si fallan, se vuelve a mostrar el formulario con los datos cargados
+ENDPOINTS_FORMULARIO = ("usuarios.dar_de_alta", "usuarios.modificar")
+
 
 @bp.get("/")
-# @requiere_permiso('user_index')
-def listar_usuarios():
-    try:
-        page = request.args.get('page', 1, type=int)  
-        sort_by = request.args.get('sort_by', 'nombre')
-        order = request.args.get('order', 'asc')   #parametros de la url
-        paginacion = servicio.obtener_usuarios_paginados(page, sort_by, order)
-        return render_template("usuarios/listar_usuarios.html", paginacion= paginacion, sort_by= sort_by, order= order)
-    except Exception as e:
-        flash(f"Error al obtener la lista de usuarios")
-        return redirect(url_for('home'))
+def pagina_principal():
+    pagina, usuarios, total, paginas = recibir_configuraciones()
+    return render_template("usuarios/index.html", usuarios=usuarios, total=total, pagina=pagina, paginas=paginas)
 
-@bp.get("/<int:id_usuario>/")
-# @requiere_permiso('user_show')
-def get_usuario(id_usuario):
-    validador_usuario.validar_usuario(id_usuario)
-    usuario = servicio_usuarios.obtener_usuario_id(id_usuario).to_dict()
-    return render_template("usuarios/detalle_usuario.html", usuario=usuario)
-        
-@bp.post("/")
-def post_usuario():
-    # trae los datos de la peticion en forma de diccionario
-    datos = request.form()
-    validar_JSON(datos)
+
+@bp.get("/nuevo/")
+def formulario_alta():
+    return render_template("usuarios/form.html", datos={}, roles=servicio_roles.obtener_roles(), accion=url_for("usuarios.dar_de_alta"))
+
+
+@bp.post("/nuevo/")
+def dar_de_alta():
+    datos = leer_form()
     validador_usuario.validar_campos(datos)
-    validador_usuario.validar_mail_unico(datos['correo_electronico']) 
-    # Si no hay rol, envia None
-    validador_rol.validar_rol(datos.get('rol_id'))
+    validador_usuario.validar_mail_unico(datos["correo_electronico"])
+    validador_rol.validar_rol(datos.get("rol_id"))    # si no hay rol, es None
+
     servicio_usuarios.crear_usuario(datos)
-    flash("Usuario creado exitosamente.", "success")
-    return redirect(url_for('usuarios.listar_usuarios'))
+    flash("Usuario creado exitosamente", "success")
+    return redirect(url_for("usuarios.pagina_principal"))
 
-@bp.put("/<int:id_usuario>/")
-# @requiere_permiso('user_update')
-def modificar_usuario(id_usuario):
-    datos = request.get_json()
-    validar_JSON(datos)
-    incluir_contrasenia = 'contrasenia' in datos
-    validador_usuario.validar_campos(datos,incluir_contrasenia)
+
+@bp.get("/<int:id_usuario>/modificar/")
+def boton_modificar(id_usuario):
+    validador_usuario.validar_id(id_usuario)
+    usuario_modificar = servicio_usuarios.obtener_usuario_id(id_usuario)
+    return render_template("usuarios/form.html", datos=usuario_modificar, roles=servicio_roles.obtener_roles(), accion=url_for("usuarios.modificar", id_usuario=id_usuario))
+
+
+@bp.post("/<int:id_usuario>/modificar/")
+def modificar(id_usuario):
+    datos = leer_form()
+    validador_usuario.validar_usuario(id_usuario)
+    # la contraseña solo se valida si se completó el campo
+    validador_usuario.validar_campos(datos, "contrasenia" in datos)
+    validador_rol.validar_rol(datos.get("rol_id"))
+    # TODO: validar mail repetido ignorando al propio usuario (validar_mail_unico(correo, id_usuario))
+
     servicio_usuarios.actualizar_usuario(id_usuario, datos)
-    return redirect(url_for('usuarios.listar_usuarios'))
+    flash("Usuario modificado correctamente", "success")
+    return redirect(url_for("usuarios.pagina_principal"))
 
-@bp.delete("/<int:id_usuario>/")
-# @requiere_permiso('user_destroy')
-def eliminar_usuario(id_usuario):
-    if id_usuario is None:
-        flash("no se selecciono usuario a eliminar")
-        return redirect(url_for('usuarios.listar_usuarios'))        
+
+@bp.post("/<int:id_usuario>/eliminar/")
+def eliminar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     validador_usuario.validar_no_admin(id_usuario)
     validador_usuario.validar_eliminar(id_usuario)
-    servicio_usuarios.eliminar_usuario(id_usuario)
-    flash("usuario eliminado exitosamente")
-    return redirect(url_for('usuarios.listar_usuarios'))
 
-@bp.patch("/<int:id_usuario>/")
-def bloquear_usuario(id_usuario):
+    servicio_usuarios.eliminar_usuario(id_usuario)
+    flash("Usuario eliminado correctamente", "success")
+    return redirect(url_for("usuarios.pagina_principal"))
+
+
+@bp.post("/<int:id_usuario>/activar/")
+def activar(id_usuario):
+    validador_usuario.validar_id(id_usuario)
+    servicio_usuarios.desbloquear_usuario(id_usuario)
+    flash("Usuario activado correctamente", "success")
+    return redirect(url_for("usuarios.pagina_principal"))
+
+
+@bp.post("/<int:id_usuario>/desactivar/")
+def desactivar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     validador_usuario.validar_no_admin(id_usuario)
     servicio_usuarios.bloquear_usuario(id_usuario)
-    flash("usuario bloqueado exitosamente")
-    return redirect(url_for('usuarios.listar_usuarios'))
+    flash("Usuario desactivado correctamente", "success")
+    return redirect(url_for("usuarios.pagina_principal"))
 
-@bp.errorhandler(HTTPException)
-def error_http(error):
-    flash(error.description, "error")
-    return redirect(url_for("usuarios.listar_usuarios"))
+
+# manejadores de errores: reemplazan a los try/except de cada vista
+
+@bp.errorhandler(HTTPException)    # cubre BadRequest, NotFound, Conflict, UnprocessableEntity, etc.
+def error_http(e):
+    return responder_error(e.description, e.code)
+
+
+@bp.errorhandler(SQLAlchemyError)
+def error_bbdd(e):
+    current_app.logger.exception(e)    # el detalle va al log, no al usuario
+    return responder_error("Error al conectarse con la base de datos.", 500)
+
+
+@bp.errorhandler(Exception)
+def error_inesperado(e):
+    current_app.logger.exception(e)
+    return responder_error("Error inesperado en el sistema.", 500)
+
+
+def responder_error(mensaje, codigo):
+    flash(mensaje, "error")
+
+    # formulario: se vuelve a mostrar con lo que escribio la persona (salvo que el usuario no exista)
+    if request.endpoint in ENDPOINTS_FORMULARIO and codigo != 404:
+        accion = url_for(request.endpoint, **request.view_args)
+        return render_template("usuarios/form.html", datos=request.form, roles=servicio_roles.obtener_roles(), accion=accion), codigo
+
+    # si falla el propio listado no se puede redirigir a si mismo (bucle infinito)
+    if request.endpoint == "usuarios.pagina_principal":
+        return render_template("usuarios/index.html", usuarios=[], total=0, pagina=1, paginas=1), codigo
+
+    return redirect(url_for("usuarios.pagina_principal"))
+
+
+# metodos
+
+def leer_form():
+    datos = {
+        "nombre": request.form.get("nombre", "").strip(),
+        "apellido": request.form.get("apellido", "").strip(),
+        "correo_electronico": request.form.get("correo_electronico", "").strip(),
+        "rol_id": request.form.get("rol_id", type=int),
+    }
+    contrasenia = request.form.get("contrasenia", "")
+    if contrasenia:    # en la modificacion, si viene vacia se conserva la actual
+        datos["contrasenia"] = contrasenia
+    return datos
+
+
+def recibir_configuraciones():
+    filtros = {
+        "nombre": request.args.get("nombre", "").strip() or None,
+        "activo": {"activo": True, "inactivo": False}.get(request.args.get("estado"))
+    }
+    sort_by = request.args.get("sort_by", "apellido")
+    if sort_by not in CAMPOS_ORDENABLES:
+        sort_by = "apellido"
+    order = "desc" if request.args.get("order") == "desc" else "asc"
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+
+    usuarios, total = servicio_usuarios.obtener_usuarios_paginados(filtros, sort_by, order, pagina, POR_PAGINA)
+    paginas = max(math.ceil(total / POR_PAGINA), 1)
+    return pagina, usuarios, total, paginas
