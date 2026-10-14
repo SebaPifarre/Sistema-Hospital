@@ -1,4 +1,5 @@
 from src.core.modelos.personal_hospital_related.personales import Personal
+from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
 from sqlalchemy import select, func, or_, update, cast, String
 from sqlalchemy.orm import joinedload
 from src.core.database import db
@@ -10,6 +11,9 @@ FILTROS = {
     "sector_id": lambda v: Personal.sector_id == v,
     "tipo_id": lambda v: Personal.id_tipo_personal == v,
     "activo": lambda v: Personal.activo == v,
+    # personal de ese sector + los residentes (que rotan y no pertenecen a un sector fijo)
+    "sector_o_residentes": lambda v: or_(Personal.sector_id == v,
+                                         Personal.tipo_personal.has(TipoPersonalHospital.nombre == "Residente")),
 }
 
 # columnas por las que se puede ordenar ("apellido" desempata con nombre)

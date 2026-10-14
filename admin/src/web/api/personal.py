@@ -1,23 +1,34 @@
 import math
-from flask import Blueprint, request, jsonify
-from werkzeug.exceptions import BadRequest, NotFound
+from flask import Blueprint, request, jsonify, session
+from werkzeug.exceptions import BadRequest, NotFound, Unauthorized, Forbidden
 
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones import validador_personal as validador
 from src.core.validaciones.validador_sector import validar_sector_existente
 from src.web.controllers.personal import leer_criterios
+from src.web.controllers.auth import obtener_usuario_id
 
 # endpoints de la API de personal, devuelven JSON
 # TODO(auth): todavia no hay autenticacion. Cuando exista, cada endpoint debe validar el rol del usuario (ver TODO de cada uno)
 
 bp = Blueprint("api_personal", __name__)
 
+# lo tengo hasta que saque los datos de la sesion
+ROL_JEFE_SERVICIO = "Jefe de Servicio"
+
 
 @bp.get("/personal")
 def get_personal():
-    # TODO(auth): un Jefe de Servicio solo ve personal de su sector (forzar sector_id) y residentes
-    return listar(leer_criterios())
+    criterios = leer_criterios()
+    usuario = usuario_logueado()
+    if usuario.tipo_usuario.rol == ROL_JEFE_SERVICIO:
+        # un Jefe de Servicio solo ve personal de su sector y residentes: el sector del pedido (?sector=) se ignora
+        if usuario.sector_id is None:
+            raise Forbidden("El Jefe de Servicio no tiene un sector asignado")    # sin esto el filtro no se aplicaria y veria todo
+        criterios["sector_id"] = None
+        criterios["sector_o_residentes"] = usuario.sector_id
+    return listar(criterios)
 
 
 @bp.get("/personal/<int:id_personal>")
@@ -67,6 +78,15 @@ def get_tipos_personal():
 @bp.get("/personal/menus")
 def get_menus():
     return jsonify(data=[{"id": m.id, "nombre": m.name, "descripcion": m.descripcion} for m in servicio.get_menus()]), 200
+
+
+def usuario_logueado():
+    # el usuario de la sesion; si no hay sesion (o el usuario ya no existe / esta dado de baja) es 401
+    usuario_id = session.get("user_id")
+    usuario = obtener_usuario_id(usuario_id) if usuario_id else None
+    if usuario is None or usuario.borrado_logico:
+        raise Unauthorized("Debe iniciar sesión")
+    return usuario
 
 
 def obtener_persona(id_personal):
