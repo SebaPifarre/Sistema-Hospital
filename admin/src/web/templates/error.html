@@ -1,16 +1,20 @@
 {% extends "layout.html" %}
 
-{% block title %}Error {{ error.code }} | Mi Aplicación{% endblock %}
- 
-{% block content %}
-    <div class="error-container">
-        <h1>Error {{ error.code }}</h1>
-        <h2>{{ error.message }}</h2>
-        <h3>{{ error.description }}</h3>
-        <a href="{{ url_for('home') }}" class="error-btn">Volver al inicio</a>
-    </div>
-{% endblock %}
+{% block title %}{{ error.message }}{% endblock %}
 
 {% block head %}
-    {{ super() }}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='error.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="pagina-error" aria-labelledby="titulo-error">
+  <h1 id="titulo-error">{{ error.message }}</h1>
+  <p class="pagina-error__detalle">{{ error.description }}</p>
+  <p class="pagina-error__acciones">
+    <a href="{{ url_for('home') }}" class="btn btn--primario">Volver al inicio</a>
+    <span class="pagina-error__codigo">Error {{ error.code }}</span>
+  </p>
+</section>
 {% endblock %}

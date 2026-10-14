@@ -3,3 +3,4 @@ __pycache__/
 *.py[cod]
 pypoetry/
 .env
+flask_session/

@@ -1,13 +1,22 @@
 from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_
 from src.core.database import db, commit
+import math
+
+FILTROS = {
+    "nombre": lambda v: (Sector.nombre.icontains(v, autoescape=True)),
+    "activo": lambda v: (Sector.activo == v)
+}
 
 class ServicioSector: # aca el modelo se comunica con la bd
 
     def get_all_sectores():
         return db.session.scalars(select(Sector).where(Sector.borrado_logico == False)).all()
+
+    def get_all_sectores_activos():
+        return db.session.scalars(select(Sector).where(and_(Sector.borrado_logico == False), Sector.activo == True)).all()
 
     def get_sector_by_id(id):
         aux = db.session.get(Sector, id)
@@ -52,10 +61,29 @@ class ServicioSector: # aca el modelo se comunica con la bd
         commit()
         return sector_modificar
 
-    def buscar_sector(nombre="", sentido="asc", pagina=1, por_pagina=25):
-        # autoscape hace que se tome % y asi como texto
-        query = select(Sector).where(Sector.activo, 
-                                     Sector.nombre.icontains(nombre, autoescape=True))
+    def deactivate_sector(id_sector):
+        sector = ServicioSector.get_sector_by_id(id_sector)
+        if sector is None or sector.activo == False:
+            return None
+        sector.activo = False
+        commit()
+        return sector
+
+    def activate_sector(id_sector):
+        sector = ServicioSector.get_sector_by_id(id_sector)
+        if sector is None or sector.activo == True:
+            return None
+        sector.activo = True
+        commit()
+        return sector
+
+    def buscar_sector(criterios, pagina=1, por_pagina=25):
+        condiciones = [Sector.borrado_logico == False]
+        for criterio, valor in criterios.items():
+            if (valor is not None and criterio in FILTROS):
+                condiciones.append(FILTROS[criterio](valor))
+
+        query = select(Sector).where(*condiciones)
         query = query.order_by(Sector.nombre, Sector.id)
 
         total = db.session.scalar(
@@ -63,8 +91,8 @@ class ServicioSector: # aca el modelo se comunica con la bd
             .select_from(query.order_by(None)
                          .subquery()))
 
-        
         # Aplicar paginacion
-        offset = (pagina - 1) * por_pagina
-        sectores = db.session.scalars(query.offset(offset).limit(por_pagina)).all()
-        return sectores, total
+        paginas = max(math.ceil(total / por_pagina), 1)
+        pagina = min(pagina, paginas)
+        sectores = db.session.scalars(query.offset((pagina - 1) * por_pagina).limit(por_pagina)).all()
+        return pagina, sectores, total, paginas

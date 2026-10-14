@@ -15,4 +15,4 @@ class Sector(BaseModel):
     cupos: Mapped[list["Cupo"]] = relationship( back_populates="sector")
    
     def to_dict(self):
-        return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion}
+        return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "estado": "activo" if self.activo else "inactivo"}

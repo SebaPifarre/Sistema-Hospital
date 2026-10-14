@@ -39,7 +39,11 @@
 
             <li><a href="#" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
 
-            <li><a href="#" class="nav-btn"> Cerrar sesión</a></li>
+            <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <button type="submit" class="nav-btn">Cerrar sesión</button>
+                </form>
+            </li>
         </ul>
         
     </nav>
@@ -57,18 +61,20 @@
               Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
 
             <li>
-                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint not in ('sectores', 'menus') %}checked{% endif %}>
+                <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint not in ('sectores', 'personal', 'menus') %}checked{% endif %}>
                 <label for="op-usuarios">Gestión de usuarios</label>
             </li>
             <li>
                 <a href="{{ url_for('sectores.pagina_principal') }}" {% if request.blueprint == 'sectores' %}aria-current="page"{% endif %}>Gestión de sectores</a>
             </li>
             <li>
-                <input type="radio" name="menu-opcion" id="op-personal">
-                <label for="op-personal">Gestión de personal</label>
+                <a href="{{ url_for('personal.pagina_principal') }}" {% if request.blueprint == 'personal' %}aria-current="page"{% endif %}>Gestión de personal</a>
             </li>
             <li>
                 <a href="{{ url_for('menus.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Gestión de tipos de menú</a>
+            </li>
+            <li>
+                <a href="{{ url_for('configuracion.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Configuraciones</a>
             </li>
         </ul>
     </aside>
@@ -76,6 +82,9 @@
 
     <main>
         <!-- Acá cada uno va a completar con la info de sus páginas -->
+        {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+        <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+        {% endfor %}
         {% block content %}
         {% endblock %}
     </main>

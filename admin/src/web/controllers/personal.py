@@ -6,6 +6,7 @@ from werkzeug.exceptions import HTTPException, BadRequest, Conflict
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.validaciones import validador_personal as validador
+from src.web.controllers.auth import login_requerido
 
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
@@ -17,6 +18,7 @@ COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
 
 
 @bp.get("/")
+@login_requerido
 def pagina_principal():
     orden = request.args.get("orden", "apellido")
     if orden not in ORDENES:
@@ -117,6 +119,6 @@ def leer_criterios():
 
 
 def catalogos():
-    return {"sectores": ServicioSector.get_all_sectores(),
+    return {"sectores": ServicioSector.get_all_sectores(),   # Cambia aca por sector activo
             "tipos": servicio.get_tipos_personal(),
             "menus": servicio.get_menus()}
