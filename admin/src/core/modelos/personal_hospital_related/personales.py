@@ -24,6 +24,12 @@ class Personal(BaseModel):
 
     menu_id: Mapped[int] = mapped_column(ForeignKey("menus.id")) # FK a la tabla de menus
 
-   # activo: Mapped[bool] = mapped_column()
-    
+    activo: Mapped[bool] = mapped_column(default=True)
+
     tipo_personal: Mapped["TipoPersonalHospital"] = relationship()
+
+    def to_dict(self):
+        return {"id": self.id, "dni": self.dni, "nombre": self.nombre, "apellido": self.apellido,
+                "tipo": {"id": self.tipo_personal.id, "nombre": self.tipo_personal.nombre},
+                "sector": {"id": self.sector.id, "nombre": self.sector.nombre} if self.sector else None,
+                "menu_id": self.menu_id, "estado": "activo" if self.activo else "inactivo"}

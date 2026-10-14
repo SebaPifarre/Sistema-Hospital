@@ -39,7 +39,11 @@
 
             <li><a href="#" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
 
-            <li><a href="#" class="nav-btn"> Cerrar sesión</a></li>
+            <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <button type="submit" class="nav-btn">Cerrar sesión</button>
+                </form>
+            </li>
         </ul>
         
     </nav>
@@ -83,6 +87,9 @@
 
     <main>
         <!-- Acá cada uno va a completar con la info de sus páginas -->
+        {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+        <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+        {% endfor %}
         {% block content %}
         {% endblock %}
     </main>

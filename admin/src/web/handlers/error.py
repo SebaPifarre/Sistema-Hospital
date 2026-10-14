@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from flask import render_template
+from werkzeug.exceptions import Forbidden
 
 @dataclass
 class HTTPerror:
@@ -21,6 +22,14 @@ def unauthorized(e):
         description="No tienes permiso para acceder a esta página."
     )
     return render_template('error.html', error=error), 401
+def forbidden(e):
+    descripcion = e.description if e.description != Forbidden.description else "No tienes permiso para acceder a esta página."
+    error = HTTPerror(
+        code=403,
+        message="Acceso denegado",
+        description=descripcion
+    )
+    return render_template('error.html', error=error), 403
 def internal_server_error(e):
     error = HTTPerror(
         code=500,

@@ -1,6 +1,7 @@
 # Personal
 from src.core.database import db, commit
 from sqlalchemy import select
+import bcrypt
 
 # Personal
 TIPOS_PERSONAL = ("Residente", "Personal Fijo")
@@ -40,4 +41,55 @@ def seed_tipos_de_comida():
         existente = db.session.scalar(select(TipoDeComida).where(TipoDeComida.tipo == tipo))
         if existente is None:
             db.session.add(TipoDeComida(tipo=tipo))
+    commit()
+
+
+# Roles y usuario admin
+ROLES = ("Admin", "Jefe de Servicio", "Servicio Alimentación", "Sector Comedor")
+
+# credenciales solo para desarrollo: cambiarlas fuera de local
+ADMIN = {"correo_electronico": "admin@admin.com", "contrasenia": "admin1234",
+         "nombre": "Admin", "apellido": "Admin", "dni": 12345678}
+
+def seed_roles():
+    from src.core.modelos import Rol
+    for nombre in ROLES:
+        existente = db.session.scalar(select(Rol).where(Rol.rol == nombre))
+        if existente is None:
+            db.session.add(Rol(rol=nombre))
+    commit()
+
+def seed_admin():
+    from src.core.modelos import Rol, Usuario
+    existente = db.session.scalar(select(Usuario).where(Usuario.correo_electronico == ADMIN["correo_electronico"]))
+    if existente is not None:
+        return
+    rol_admin = db.session.scalar(select(Rol).where(Rol.rol == "Admin"))
+    hash_contrasenia = bcrypt.hashpw(ADMIN["contrasenia"].encode(), bcrypt.gensalt()).decode()
+    db.session.add(Usuario(rol_id=rol_admin.id, correo_electronico=ADMIN["correo_electronico"],
+                           nombre=ADMIN["nombre"], apellido=ADMIN["apellido"], dni=ADMIN["dni"],
+                           contrasenia=hash_contrasenia))
+    commit()
+
+# Permisos
+PERMISOS = ("user_index", "user_new", "user_update", "user_destroy", "user_show",
+            "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy")
+
+def seed_permisos():
+    from src.core.modelos import Permission
+    for nombre in PERMISOS:
+        existente = db.session.scalar(select(Permission).where(Permission.rol == nombre))
+        if existente is None:
+            db.session.add(Permission(rol=nombre))
+    commit()
+
+def seed_permisos_admin():
+    # el admin tiene todos los permisos que existan
+    from src.core.modelos import Rol, Permission, RolePermission
+    rol_admin = db.session.scalar(select(Rol).where(Rol.rol == "Admin"))
+    for permiso in db.session.scalars(select(Permission)).all():
+        existente = db.session.scalar(select(RolePermission).where(
+            RolePermission.role_id == rol_admin.id, RolePermission.permission_id == permiso.id))
+        if existente is None:
+            db.session.add(RolePermission(role_id=rol_admin.id, permission_id=permiso.id))
     commit()
