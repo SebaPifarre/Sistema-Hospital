@@ -1,14 +1,24 @@
+from src.core.modelos.usuario_related.roles import Rol
 from src.core.modelos.sector_related.sector import Sector
-from src.core.modelos.sector_related.cupos import Cupo
-from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
-from sqlalchemy import select, func, and_
+from src.core.modelos.usuario_related.usuarios import Usuario
+from src.core.modelos.servicios_related.pedido import Pedido
+from sqlalchemy import select, func, and_, exists
 from src.core.database import db, commit
 import math
 
+NUMERO_MAXIMO_POSTGRE = 2147483647
+
 FILTROS = {
     "nombre": lambda v: (Sector.nombre.icontains(v, autoescape=True)),
-    "activo": lambda v: (Sector.activo == v)
+    "activo": lambda v: (Sector.activo == v),
+    "jefe": lambda v: (Sector.id.in_(select(Usuario.sector_id).where(Usuario.id == v, Usuario.borrado_logico == False)))
 }
+
+ORDENES = {
+    "nombre": Sector.nombre,
+    "fecha": Sector.created_at,
+}
+
 
 class ServicioSector: # aca el modelo se comunica con la bd
 
@@ -19,6 +29,8 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return db.session.scalars(select(Sector).where(and_(Sector.borrado_logico == False), Sector.activo == True)).all()
 
     def get_sector_by_id(id):
+        if (id > NUMERO_MAXIMO_POSTGRE):
+            return None
         aux = db.session.get(Sector, id)
         if (aux is None or aux.borrado_logico == True):
             return None
@@ -30,13 +42,44 @@ class ServicioSector: # aca el modelo se comunica con la bd
             return None
         return aux
 
-    def create_sector(nombre, descripcion, cupos):
+    def get_jefes_del_sector(id_sector):
+        return db.session.scalars(select(Usuario).where(Usuario.sector_id == id_sector, Usuario.borrado_logico == False)
+                                  .order_by(Usuario.apellido, Usuario.nombre)).all()
+
+    def get_jefes_disponibles():
+        return db.session.scalars(select(Usuario).join(Usuario.tipo_usuario)
+                                  .where(Rol.rol == "Jefe de Servicio", Usuario.sector_id.is_(None), Usuario.borrado_logico == False)
+                                  .order_by(Usuario.apellido, Usuario.nombre)).all()
+
+    def get_jefes_con_sector():
+        return db.session.scalars(select(Usuario).join(Usuario.tipo_usuario)
+                                  .where(Rol.rol == "Jefe de Servicio", Usuario.sector_id.is_not(None), Usuario.borrado_logico == False)
+                                  .order_by(Usuario.apellido, Usuario.nombre)).all()
+
+    def get_jefes_por_sector(ids_sectores):
+        jefes = db.session.scalars(select(Usuario).where(Usuario.sector_id.in_(ids_sectores), Usuario.borrado_logico == False)
+                                   .order_by(Usuario.apellido, Usuario.nombre)).all()
+        por_sector = {}
+        for j in jefes:
+            por_sector.setdefault(j.sector_id, []).append(j)
+        return por_sector
+
+    
+    def create_sector(nombre, descripcion, jefes):
         sector_nuevo = Sector(nombre=nombre, descripcion = descripcion)
-        tipos_de_comida = db.session.scalars(select(TipoDeComida).where(TipoDeComida.borrado_logico == False)).all()
-        sector_nuevo.cupos = [Cupo(id_tipo_comida = t.id, cantidad_de_comensales = cupos[t.id]) for t in tipos_de_comida]
         db.session.add(sector_nuevo)
+        db.session.flush()  # gaurda sin cerrar la transaccion
+        ServicioSector.asociate_jefes_de_servicio(sector_nuevo.id, jefes)
         commit()
         return sector_nuevo
+
+    def get_jefes_by_id(ids):
+        return db.session.scalars(select(Usuario).where(Usuario.id.in_(ids), Usuario.borrado_logico == False)).all()
+        
+    def asociate_jefes_de_servicio(id_sector, ids_jefes):
+        for jefe in ServicioSector.get_jefes_by_id(ids_jefes):
+            jefe.sector_id = id_sector
+
 
     def delete_sector(id):
         sector_eliminar = ServicioSector.get_sector_by_id(id)
@@ -46,18 +89,13 @@ class ServicioSector: # aca el modelo se comunica con la bd
         commit()
         return True
 
-    def modify_sector(id, nombre, descripcion, cupos):
+    def modify_sector(id, nombre, descripcion, jefes):
         sector_modificar = ServicioSector.get_sector_by_id(id)
         if sector_modificar is None or sector_modificar.borrado_logico == True:
             return None
         sector_modificar.nombre = nombre
         sector_modificar.descripcion = descripcion
-        existentes = {c.id_tipo_comida: c for c in sector_modificar.cupos}
-        for id_tipo_comida, cantidad in cupos.items():
-            if id_tipo_comida in existentes:
-                existentes[id_tipo_comida].cantidad_de_comensales = cantidad
-            else:   # el sector todavia no tenia cupo para esa comida
-                sector_modificar.cupos.append(Cupo(id_tipo_comida = id_tipo_comida, cantidad_de_comensales = cantidad))
+        ServicioSector.asociate_jefes_de_servicio(sector_modificar.id, jefes)
         commit()
         return sector_modificar
 
@@ -77,19 +115,30 @@ class ServicioSector: # aca el modelo se comunica con la bd
         commit()
         return sector
 
-    def buscar_sector(criterios, pagina=1, por_pagina=25):
+    def sector_tiene_usuarios(id_sector):
+
+        # TODO: agregar usuarios no bloqueados cuando se mergee
+
+        return db.session.scalar(select(exists().where(and_(Usuario.sector_id == id_sector, Usuario.borrado_logico == False))))
+
+    def sector_tiene_pedidos(id_sector):
+        return db.session.scalar(select(exists().where(and_(Pedido.id_sector == id_sector, Pedido.borrado_logico == False))))
+
+    def buscar_sector(criterios, orden="nombre", sentido="asc", pagina=1, por_pagina=25):
         condiciones = [Sector.borrado_logico == False]
         for criterio, valor in criterios.items():
             if (valor is not None and criterio in FILTROS):
                 condiciones.append(FILTROS[criterio](valor))
 
-        query = select(Sector).where(*condiciones)
-        query = query.order_by(Sector.nombre, Sector.id)
+        columna = ORDENES.get(orden, Sector.nombre)
+        if sentido == "desc":
+            columna = columna.desc()
+
+        query = select(Sector).where(*condiciones).order_by(columna, Sector.id)
 
         total = db.session.scalar(
             select(func.count())
-            .select_from(query.order_by(None)
-                         .subquery()))
+            .select_from(query.order_by(None).subquery()))
 
         # Aplicar paginacion
         paginas = max(math.ceil(total / por_pagina), 1)

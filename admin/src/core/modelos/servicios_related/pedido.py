@@ -5,6 +5,7 @@ from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
+from typing import TYPE_CHECKING
 
 class Pedido(BaseModel):
     __tablename__ = "pedidos"
