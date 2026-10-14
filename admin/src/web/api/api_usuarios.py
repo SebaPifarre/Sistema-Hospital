@@ -30,7 +30,7 @@ def get_usuarios():
 def post_usuario():
     datos = request.get_json()
     validar_JSON(datos)
-    validador_usuario.validar_campos(datos)
+    validador_usuario.validar_campos(datos,true)
     validador_usuario.validar_mail_unico(datos['correo_electronico']) 
     # Si no hay rol, envia None
     validador_rol.validar_rol(datos.get('rol_id'))

@@ -32,7 +32,7 @@ def formulario_alta():
 @bp.post("/nuevo/")
 def dar_de_alta():
     datos = leer_form()
-    validador_usuario.validar_campos(datos)
+    validador_usuario.validar_campos(datos,True)
     validador_usuario.validar_mail_unico(datos["correo_electronico"])
     validador_rol.validar_rol(datos.get("rol_id"))    # si no hay rol, es None
 
@@ -51,7 +51,7 @@ def boton_modificar(id_usuario):
 @bp.post("/<int:id_usuario>/modificar/")
 def modificar(id_usuario):
     datos = leer_form()
-    validador_usuario.validar_usuario(id_usuario)
+    validador_usuario.validar_id(id_usuario)
     # la contraseña solo se valida si se completó el campo
     validador_usuario.validar_campos(datos, "contrasenia" in datos)
     validador_rol.validar_rol(datos.get("rol_id"))
@@ -110,8 +110,10 @@ def error_inesperado(e):
 
 
 def responder_error(mensaje, codigo):
-    flash(mensaje, "error")
-
+    # UnprocessableEntity del validador de campos trae una lista de errores: un flash por cada uno
+    for m in (mensaje if isinstance(mensaje, list) else [mensaje]):
+        flash(m, "error")
+    
     # formulario: se vuelve a mostrar con lo que escribio la persona (salvo que el usuario no exista)
     if request.endpoint in ENDPOINTS_FORMULARIO and codigo != 404:
         accion = url_for(request.endpoint, **request.view_args)
@@ -132,6 +134,7 @@ def leer_form():
         "apellido": request.form.get("apellido", "").strip(),
         "correo_electronico": request.form.get("correo_electronico", "").strip(),
         "rol_id": request.form.get("rol_id", type=int),
+        "dni": request.form.get("dni",type=int),
     }
     contrasenia = request.form.get("contrasenia", "")
     if contrasenia:    # en la modificacion, si viene vacia se conserva la actual

@@ -3,7 +3,7 @@ from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity
 # TODO : chequear que excepciones usar
 # TODO: generar docstrings
 
-class validador_usuario:
+class validador_usuario:         
     def validar_id(id_usuario:int):
         if(not servicio_usuarios.existe_usuario_id(id_usuario)):
             raise NotFound(f"No existe el usuario con id {id_usuario}")
@@ -25,8 +25,9 @@ class validador_usuario:
         
     def validar_campos(datos:dict,incluir_contrasenia:bool):
         errores=[]
-        if any (not campo in datos for campo in ['correo_electronico','nombre','apellido','dni','role_id']) or (incluir_contrasenia and not 'contrasenia' in datos):
+        if any (not datos.get(campo) in datos for campo in ['correo_electronico','nombre','apellido','dni','rol_id']) or (incluir_contrasenia and not 'contrasenia' in datos):
             errores.append("error: todos los campos deben ser completados")
+            raise UnprocessableEntity(errores)
        # if not datos['correo_electronico'] or not datos['nombre'] or not datos['apellido'] or not datos['dni'] or not datos['role_id'] or (incluir_contrasenia and not datos['contrasenia']):
         if '@' not in datos['correo_electronico']:
                     errores.append("Error: El correo debe contener al menos un '@'")
