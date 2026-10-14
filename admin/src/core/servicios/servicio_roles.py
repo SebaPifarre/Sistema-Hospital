@@ -1,7 +1,7 @@
 
-from src.admin.core.modelos import Rol, Permission, RolePermission
+from src.core.modelos import Rol, Permission, RolePermission
 from sqlalchemy import select
-from src.admin.core.database import db, select
+from src.core.database import db, select
 
 def existe_rol(rol_id:int)->bool:
     # devuelve True si existe un rol la id recibida, False si no existe
