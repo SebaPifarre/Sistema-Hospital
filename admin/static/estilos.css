@@ -85,7 +85,15 @@ nav a {
     line-height: 1;
     transition: background-color 0.2s;
 }
-  
+
+/* el cerrar sesion es un boton dentro de un form (POST): se le saca el aspecto de boton nativo */
+button.nav-btn {
+    background: transparent;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
 .nav-btn:hover {
     background-color: white;
     color: #05003c;

@@ -39,7 +39,11 @@
 
             <li><a href="#" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
 
-            <li><a href="#" class="nav-btn"> Cerrar sesión</a></li>
+            <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <button type="submit" class="nav-btn">Cerrar sesión</button>
+                </form>
+            </li>
         </ul>
         
     </nav>
