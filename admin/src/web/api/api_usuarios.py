@@ -8,7 +8,7 @@ from werkzeug.exceptions import Conflict, BadRequest, NotFound, UnprocessableEnt
 
 # TODO: generar docstrings
 # TODO: preguntar por Forbidden y decorador de permisos
-# TODO: actualizar la funcion de paginacion
+# TODO: preguntar si era necesaria la api de usuarios :')
 
 bp = Blueprint("api_users", __name__, url_prefix="/api/users")
 POR_PAGINA = 25
@@ -16,9 +16,10 @@ POR_PAGINA = 25
 @bp.get("/")
 def get_usuarios():
     page = request.args.get('page', 1, type=int)  
-    sort_by = request.args.get('sort_by', 'nombre')
+    sort_by = request.args.get('sort_by', 'apellido')
     order = request.args.get('order', 'asc')  
-    usuarios, total = servicio_usuarios.obtener_usuarios_paginados(sort_by,order,page,POR_PAGINA) 
+    filtros = request.args.get('filters',[])
+    usuarios, total = servicio_usuarios.obtener_usuarios_paginados(filtros,sort_by,order,page,POR_PAGINA) 
     
     return jsonify({
         "total": total,
@@ -66,6 +67,8 @@ def bloquear_usuario(id_usuario):
     validador_usuario.validar_no_admin(id_usuario)
     servicio_usuarios.bloquear_usuario(id_usuario)
     return jsonify(mensaje="Usuario bloqueado exitosamente."), 200
+
+
 
 # manejadores del blueprint -> atrapan las excepciones 
 @bp.errorhandler(NotFound)
