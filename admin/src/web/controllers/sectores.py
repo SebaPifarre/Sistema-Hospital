@@ -1,29 +1,33 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida as servicio_tipo_comida
+from src.web.controllers.auth import requiere_permiso
+from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_cupos, validar_personal_asociado
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
-import math
+
 
 # endpoints de la pagina, devuelven HTML
 
 bp = Blueprint("sectores", __name__, url_prefix="/sectores")
 
-POR_PAGINA = 25
-# POR_PAGINA = Paginacion_Service().obtener_paginacion().elementos_por_pagina
+POR_PAGINA = Paginacion_Service().obtener_paginacion().elementos_por_pagina
 
 @bp.get("/")
+@requiere_permiso("sector_index")
 def pagina_principal():
     pagina, sectores, total, paginas = recibir_configuraciones()
     return render_template("sectores/index.html", sectores=sectores, total=total, pagina=pagina, paginas=paginas, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida())
 
 
 @bp.get("/nuevo/")
+@requiere_permiso("sector_new")
 def formulario_alta():
     return render_template("sectores/form.html", datos=request.form, tipos_de_comida=servicio_tipo_comida.get_all_tipos_de_comida(), accion=url_for("sectores.dar_de_alta"))
 
 
 @bp.post("/nuevo/")
+@requiere_permiso("sector_new")
 def dar_de_alta():
     nom, desc = leer_form()
     tipos_de_comida = servicio_tipo_comida.get_all_tipos_de_comida()
@@ -41,6 +45,7 @@ def dar_de_alta():
     return redirect(url_for("sectores.pagina_principal"))
 
 @bp.get("<int:id_sector>/modificar/")
+@requiere_permiso("sector_update")
 def boton_modificar(id_sector):
     sector_modificar = servicio.get_sector_by_id(id_sector)
     validar_sector_existente(id_sector)
@@ -49,6 +54,7 @@ def boton_modificar(id_sector):
 
 
 @bp.post("<int:id_sector>/modificar/")
+@requiere_permiso("sector_update")
 def modificar(id_sector):
     nom, desc = leer_form()
     tipos_de_comida = servicio_tipo_comida.get_all_tipos_de_comida()
@@ -68,6 +74,7 @@ def modificar(id_sector):
 
 
 @bp.post("<int:id_sector>/eliminar/")
+@requiere_permiso("sector_destroy")
 def eliminar(id_sector):
     validar_sector_existente(id_sector)
     validar_personal_asociado(id_sector)
@@ -79,6 +86,7 @@ def eliminar(id_sector):
     return redirect(url_for("sectores.pagina_principal"))
 
 @bp.post("<int:id_sector>/activar")
+@requiere_permiso("sector_update")
 def activar(id_sector):
     validar_sector_existente(id_sector)
     servicio.activate_sector(id_sector)
@@ -86,6 +94,7 @@ def activar(id_sector):
     return redirect(url_for("sectores.pagina_principal"))
 
 @bp.post("<int:id_sector>/desactivar")
+@requiere_permiso("sector_update")
 def desactivar(id_sector):
     validar_sector_existente(id_sector)
 
