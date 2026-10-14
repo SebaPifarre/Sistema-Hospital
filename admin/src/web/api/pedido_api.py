@@ -1,9 +1,12 @@
 from flask import Blueprint, g, request, jsonify, session
 from src.core.servicios import servicio_pedidos
-from src.web.schemas import pedido_schema
 from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_pedido import requiere_jefe_servicio
-from werkzeug.exceptions import Conflict
+from werkzeug.exceptions import Conflict, HTTPException
+from flask import current_app
+from sqlalchemy.exc import IntegrityError
+
+
 
 
 api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
@@ -53,6 +56,11 @@ def listar_pedidos():
         return jsonify({"error": str(e)}), 400
         
     except Exception as e:
+        current_app.logger.exception(
+            "Error inesperado al listar pedidos. Sector: %s",
+            g.sector_id
+        )
+        
         return jsonify({"error": f"Ocurrió un error interno al listar los pedidos: {str(e)}"}), 500
     
 
@@ -77,13 +85,25 @@ def crear_pedido_api():
             "id": pedido.id
         }), 201
     
-    except Conflict as e:
-        return jsonify({"error": e.description}), 409
-    
+    except HTTPException as e: # HTTPException captura excepciones tipo Conflict (409), Forbidden (403), NotFound (404)
+        return jsonify({"error": e.description}), e.code
+        
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
     
+    
+    except IntegrityError:
+        return jsonify({
+            "error": "No se pudo crear el pedido debido a un conflicto de integridad."
+        }), 500
+    
+    
     except Exception as e:
+        current_app.logger.exception(
+            "Error inesperado al crear un pedido. Usuario: %s",
+            g.usuario_id
+        )
+
         return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
 
 
@@ -96,6 +116,11 @@ def obtener_pedido(pedido_id):
         return jsonify(pedido.to_dict()), 200
    
     except Exception as e:
+        current_app.logger.exception(
+            "Error inesperado al obtener el pedido %s",
+            pedido_id
+        )
+        
         return jsonify({"error": f"Ocurrió un error interno al obtener el pedido"}), 500
     
 
@@ -109,10 +134,15 @@ def eliminar_pedido(pedido_id):
 
         return "", 204 # Salida: confirmación vacía. 204 es como un okay sin content.
 
-    except Conflict as c:
-        return jsonify({"error": c.description}), 409 # 409 si el pedido ya fue autorizado o rechazado.
+    except HTTPException as e:
+        return jsonify({"error": e.description}), e.code
 
     except Exception:
+        current_app.logger.exception(
+            "Error inesperado al eliminar el pedido %s",
+            pedido_id
+        )
+        
         return jsonify({"error":"Ocurrió un error interno al eliminar el pedido."}), 500
 
 
@@ -137,11 +167,23 @@ def modificar_pedido(pedido_id):
             "pedido": pedido
         }), 200
     
-    except Conflict as e:
-        return jsonify({"error": e.description}), 409
+
+    except HTTPException as e:
+        return jsonify({"error": e.description}), e.code
+
+    except IntegrityError:
+        return jsonify({
+            "error": "No se pudo modificar el pedido debido a un conflicto de integridad."
+        }), 500
     
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
     
     except Exception as e:
+        current_app.logger.exception(
+            "Error inesperado al modificar el pedido %s. Usuario: %s",
+            pedido_id,
+            g.usuario_id
+        )
+        
         return jsonify({"error": f"Error interno del servidor: {str(e)}"}), 500
