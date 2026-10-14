@@ -2,7 +2,7 @@ from flask import Flask, flash, session, request
 from flask import render_template
 from src.web.handlers import error
 from src.core import database
-from src.web.controllers.usuarios import usuarios_bp
+from src.web.controllers.controller_usuarios import bp as usuarios_bp
 from src.config import config
 from src.config import config
 from src.web.api.init import api_bp
@@ -36,6 +36,7 @@ def create_app(env='development', static_folder="../../static"):
 
     app.register_blueprint(sectores_bp)
     app.register_blueprint(personal_bp)
+    app.register_blueprint(usuarios_bp)
     app.register_blueprint(menus_bp)
     app.register_blueprint(config_bp)
     

@@ -406,18 +406,6 @@ files = [
 ]
 
 [[package]]
-name = "marshmallow"
-version = "4.3.1"
-description = "A lightweight library for converting complex datatypes to and from native Python datatypes."
-optional = false
-python-versions = ">=3.10"
-groups = ["main"]
-files = [
-    {file = "marshmallow-4.3.1-py3-none-any.whl", hash = "sha256:e65accfbe277546df92ed7996a678c90e063e9a7c2a2f5e03f7d0b90e3768c42"},
-    {file = "marshmallow-4.3.1.tar.gz", hash = "sha256:fb6b8048af08d4ab061610d5b7d3696a7e4c95337dbda880edb9f95812cabc20"},
-]
-
-[[package]]
 name = "packaging"
 version = "26.3"
 description = "Core utilities for Python packages"
@@ -759,4 +747,4 @@ watchdog = ["watchdog (>=2.3)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12"
-content-hash = "7d47c224bf3b90c7ed0ab43074415e61aac10f9d338fdb4d62806197274a1907"
+content-hash = "02282c5a8d0ffeac5cf7cbdddac1ba5970c040fa02d9488ad583b304fd40492c"

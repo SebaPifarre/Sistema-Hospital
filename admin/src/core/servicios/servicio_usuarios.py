@@ -1,7 +1,7 @@
-from utils.hashing import hash_password, verify_password
+from src.core.utils.hashing import hash_password, verify_password
 from src.core.database import db
 from src.core.modelos import Usuario
-from flask_sqlalchemy_lite import exists, select, update, func
+from sqlalchemy import exists, select, update, func
 from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # todo: revisar imports
 
