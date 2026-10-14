@@ -1,7 +1,7 @@
 from src.core.utils.hashing import hash_password, verify_password
 from src.core.database import db
 from src.core.modelos import Usuario
-from sqlalchemy import exists, select, update, func
+from sqlalchemy import exists, select, update, func, or_
 from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # todo: revisar imports
 
@@ -12,6 +12,27 @@ from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # TODO: revisar otros TODOs
 
 CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id'}
+
+FILTROS_PERMITIDOS = {
+    'texto': lambda v: or_(
+        Usuario.nombre.ilike(f"%{v}%"), 
+        Usuario.apellido.ilike(f"%{v}%"), 
+        Usuario.correo_electronico.ilike(f"%{v}%"),
+    ),
+    'dni': lambda v: Usuario.dni == v,
+    'activo': lambda v: Usuario.activo == v,  
+    'rol_id': lambda v: Usuario.rol_id == v, 
+    'sector_id': lambda v: Usuario.sector_id == v
+    }
+
+
+CAMPOS_ORDEN = {
+    "id": (Usuario.id,),
+    "email": (Usuario.correo_electronico,Usuario.id),
+    "apellido": (Usuario.apellido,Usuario.nombre),
+    "fecha": (Usuario.created_at, Usuario.id)
+}
+
 
 class servicio_usuarios:
     async def obtener_usuarios_todos() -> list:
@@ -55,6 +76,8 @@ class servicio_usuarios:
     # actualiza el usuario con la id y los datos recibidos y lo retorna
         # filtro los datos para evitar la modificación de campos sensibles
         datos_filtrados = {k: v for k, v in datos.items() if k in CAMPOS_PERMITIDOS}
+        if 'contrasenia' in datos:
+            datos['contrasenia'] = hash_password(datos['contrasenia'])
         with db.session.begin():
             consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos_filtrados).returning(Usuario)
             usuario_nuevo = db.session.execute(consulta)
@@ -143,28 +166,27 @@ class servicio_usuarios:
             raise Exception(f"Error al obtener los usuarios: {str(e)}")
 '''
 
-def obtener_usuarios_paginados(sort_by:str,orden:str,pagina=1, por_pagina=25):
-    
-    with db.session.begin():
-        CAMPOS_ORDEN = {
-            "id": Usuario.id,
-            "email": Usuario.email,
-            "nombre": Usuario.nombre,
-            "apellido": Usuario.apellido
-        }
+def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
 
-        # Elegir columna y tipo de ordenamiento
-        columna_orden = CAMPOS_ORDEN.get(sort_by, Usuario.id)
+    with db.session.begin():
+
+        # devuelve una máscara de bits por cada filtro
+        condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
+                       if valor is not None and campo in FILTROS_PERMITIDOS]
+
+        # Elegir criterio de orden y desempate
+        columna_orden, columna_desempate = CAMPOS_ORDEN.get(sort_by,CAMPOS_ORDEN['apellido'])
+
+        # ordenar descendiente si hace falta
         if orden.lower() == "desc":
             columna_orden = columna_orden.desc()
+            columna_desempate = columna_desempate.desc()
         
-        # Ordenar por el ID como desempatador para que la paginación sea estable
-        consulta = select(Usuario).order_by(columna_orden,Usuario.id)
+        consulta = select(Usuario).where(*condiciones).order_by(columna_orden,columna_desempate)
 
         # Calcular el total de resultados 
         # order_by(None) quita el ordenamiento temporalmente para hacer el count() más rápido.
         total_resultados = db.session.scalar(
-            # Se cuenta la cantidad a partir de la consulta ya hecha, para que si hubiese filtros, los siga respetando
             select(func.count()).select_from(consulta.order_by(None).subquery())
         )
         
@@ -174,5 +196,12 @@ def obtener_usuarios_paginados(sort_by:str,orden:str,pagina=1, por_pagina=25):
             consulta.offset(offset).limit(por_pagina)
         ).all()
         
-    # 4. Retornar la lista de instancias y el número total.
+    # 4. Retornar la lista de usuarios y el número total.
         return usuarios_paginados, total_resultados
+
+
+# asociar a un sector (creo que ya no)
+
+# busqueda por correo, nombre, apellido, dni, activo, rol, sector o servicio
+# combinables
+# resultados ordenables por fecha, apellido y nombre, correo, asc y esc
