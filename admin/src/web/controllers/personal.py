@@ -9,6 +9,7 @@ from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones import validador_personal as validador
 from src.core.validaciones import validador_csv
+from src.web.controllers.auth import login_requerido
 
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
@@ -19,6 +20,7 @@ COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
 
 
 @bp.get("/")
+@login_requerido
 def pagina_principal():
     orden = request.args.get("orden", "apellido")
     if orden not in ORDENES:

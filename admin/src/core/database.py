@@ -40,8 +40,6 @@ def seed_Configuracion():
             mensaje_mantenimiento="El sitio está en mantenimiento."
         )
         db.session.add(nuevo_mantenimiento)
-    else:
-        existe.mantenimiento_activo = False
     existe= db.session.scalar(select(Paginacion).where(Paginacion.id==1))
     if not existe: 
         nueva_paginacion = Paginacion(elementos_por_pagina=25)
@@ -50,19 +48,27 @@ def seed_Configuracion():
 
 def reset_db():
     import src.core.modelos
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_roles, seed_admin, seed_permisos, seed_permisos_admin
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
     seed_tipos_de_comida()
     seed_Configuracion()
+    seed_roles()
+    seed_admin()
+    seed_permisos()
+    seed_permisos_admin()
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_roles, seed_admin, seed_permisos, seed_permisos_admin
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
     seed_tipos_de_comida()
+    seed_roles()
+    seed_admin()
+    seed_permisos()
+    seed_permisos_admin()
     seed_Configuracion()

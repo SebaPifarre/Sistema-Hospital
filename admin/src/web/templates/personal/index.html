@@ -25,10 +25,6 @@
     {# <a href="{{ url_for('personal.formulario_importar') }}" class="btn">Importar CSV</a> #}
   </header>
 
-  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
-  {% endfor %}
-
   <form method="get" action="{{ url_for('personal.pagina_principal') }}" class="filtros" role="search">
     <p class="campo">
       <label for="f-dni">DNI</label>

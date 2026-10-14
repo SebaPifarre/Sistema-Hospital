@@ -1,10 +1,14 @@
 from flask import Flask, flash, session, request
 from flask import render_template
+from flask_session import Session
 from src.web.handlers import error
 from src.core import database
 from src.core.database import db
 from sqlalchemy.exc import ProgrammingError
+from src.web.controllers.auth import auth_bp, obtener_usuario_id
 from src.config import config
+
+server_session = Session()
 from src.config import config
 from src.web.api.init import api_bp
 from src.web.controllers.sectores import bp as sectores_bp
@@ -19,6 +23,7 @@ def create_app(env='development', static_folder="../../static"):
     app.config.from_object(config[env])
 
     database.init_app(app)
+    server_session.init_app(app)
 
     with app.app_context():   # Esto es para probar el deploy
         try:
@@ -31,15 +36,15 @@ def create_app(env='development', static_folder="../../static"):
 
     @app.route('/')
     def home():
-        session["nombre"] = "Sesión de"
-        session["apellido"] = "Prueba" 
-        return render_template("home.html")
+        return render_template('home.html')
 
     app.register_error_handler(404, error.not_found)
     app.register_error_handler(401, error.unauthorized)
+    app.register_error_handler(403, error.forbidden)
     app.register_error_handler(500, error.internal_server_error)
 
     app.register_blueprint(api_bp)
+    app.register_blueprint(auth_bp)
 
     app.register_blueprint(sectores_bp)
     app.register_blueprint(personal_bp)
@@ -62,10 +67,12 @@ def create_app(env='development', static_folder="../../static"):
         config = servicio_m.obtener_config()
         
         if config.mantenimiento_activo:
-           if request.endpoint in ['auth.login']:
+           if request.endpoint in ['auth.login', 'auth.authenticate']:   # authenticate tambien, si no el admin no puede iniciar sesion
              return None    
        #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
-           if session.get('rol').rol == 'Admin':
+           usuario_id = session.get('user_id')
+           usuario = obtener_usuario_id(usuario_id) if usuario_id else None
+           if usuario and not usuario.borrado_logico and usuario.tipo_usuario.rol == 'Admin':
              return None 
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
