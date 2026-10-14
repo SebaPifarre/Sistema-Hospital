@@ -1,7 +1,7 @@
 from functools import wraps
 from flask import session, abort, flash, redirect, url_for
 from src.core.servicios.servicio_usuarios import servicio_usuarios as servicio
-from src.core.servicios.rol_service import rol_service
+from src.core.servicios.servicio_roles import servicio_roles
 
 def requiere_permiso(nombre_permiso):
    
@@ -17,7 +17,7 @@ def requiere_permiso(nombre_permiso):
             if not usuario or not usuario.activo:
                 flash("usuario invalido o inexistente ")
                 return redirect(url_for('auth.login'))
-            if not rol_service.rol_tiene_permiso(usuario.role_id, nombre_permiso):
+            if not servicio_roles.rol_tiene_permiso(usuario.role_id, nombre_permiso):
                  flash("no tienes permisos para realizar esta accion")
                  return redirect("home")
 
