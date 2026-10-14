@@ -3,7 +3,7 @@ from flask import render_template
 from flask_session import Session
 from src.web.handlers import error
 from src.core import database
-from src.web.controllers.auth import auth_bp
+from src.web.controllers.auth import auth_bp, obtener_usuario_id
 from src.config import config
 
 server_session = Session()
@@ -32,9 +32,11 @@ def create_app(env='development', static_folder="../../static"):
 
     app.register_error_handler(404, error.not_found)
     app.register_error_handler(401, error.unauthorized)
+    app.register_error_handler(403, error.forbidden)
     app.register_error_handler(500, error.internal_server_error)
 
     app.register_blueprint(api_bp)
+    app.register_blueprint(auth_bp)
 
     app.register_blueprint(sectores_bp)
     app.register_blueprint(personal_bp)
@@ -57,10 +59,12 @@ def create_app(env='development', static_folder="../../static"):
         config = servicio_m.obtener_config()
         
         if config.mantenimiento_activo:
-           if request.endpoint in ['auth.login']:
+           if request.endpoint in ['auth.login', 'auth.authenticate']:   # authenticate tambien, si no el admin no puede iniciar sesion
              return None    
        #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
-           if session.get('rol').rol == 'Admin':
+           usuario_id = session.get('user_id')
+           usuario = obtener_usuario_id(usuario_id) if usuario_id else None
+           if usuario and not usuario.borrado_logico and usuario.tipo_usuario.rol == 'Admin':
              return None 
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 

@@ -48,18 +48,26 @@ def seed_Configuracion():
 
 def reset_db():
     import src.core.modelos
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_roles, seed_admin, seed_permisos, seed_permisos_admin
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
     seed_tipos_de_comida()
+    seed_roles()
+    seed_admin()
+    seed_permisos()
+    seed_permisos_admin()
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_roles, seed_admin, seed_permisos, seed_permisos_admin
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
     seed_tipos_de_comida()
+    seed_roles()
+    seed_admin()
+    seed_permisos()
+    seed_permisos_admin()
     seed_Configuracion()
