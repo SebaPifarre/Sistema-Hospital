@@ -1,0 +1,118 @@
+{% extends "layout.html" %}
+
+{% block title %}Usuarios{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="listado" aria-labelledby="titulo-listado">
+  <header class="listado__encabezado">
+    <h1 id="titulo-listado">Usuarios</h1>
+    <a href="{{ url_for('usuarios.formulario_alta') }}" class="btn btn--primario">Nuevo usuario</a>
+  </header>
+
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
+  {% endfor %}
+
+  {% set busqueda = request.args.get('nombre', '').strip() %}
+  {# un estado que no sea activo o inactivo se toma como "Todos" #}
+  {% set estado = request.args.get('estado') if request.args.get('estado') in ('activo', 'inactivo') else '' %}
+  <form method="get" action="{{ url_for('usuarios.pagina_principal') }}" class="buscador" role="search">
+    <p class="campo">
+      <label for="buscar-nombre">Buscar por nombre o email</label>
+      <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
+    </p>
+    <fieldset class="buscador__estado">
+      <legend>Estado</legend>
+      <input type="radio" id="estado-todos" name="estado" value="" class="visually-hidden" {% if estado == '' %}checked{% endif %}>
+      <label for="estado-todos">Todos</label>
+      <input type="radio" id="estado-activo" name="estado" value="activo" class="visually-hidden" {% if estado == 'activo' %}checked{% endif %}>
+      <label for="estado-activo">Activos</label>
+      <input type="radio" id="estado-inactivo" name="estado" value="inactivo" class="visually-hidden" {% if estado == 'inactivo' %}checked{% endif %}>
+      <label for="estado-inactivo">Inactivos</label>
+    </fieldset>
+    <p class="buscador__acciones">
+      <button type="submit" class="btn btn--primario">Buscar</button>
+      <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn">Limpiar</a>
+    </p>
+  </form>
+
+  {% if usuarios %}
+  {% if total is defined %}
+  <p class="listado__contador" role="status">{{ total }} resultado{{ '' if total == 1 else 's' }}</p>
+  {% endif %}
+
+  <ul class="tarjetas">
+    {% for usuario in usuarios %}
+    <li>
+      <article class="tarjeta{% if not usuario.activo %} tarjeta--inactiva{% endif %}" aria-labelledby="usuario-{{ usuario.id }}">
+        <h2 id="usuario-{{ usuario.id }}">
+          {{ usuario.nombre }} {{ usuario.apellido }}
+          <span class="tarjeta__estado{% if not usuario.activo %} tarjeta__estado--inactivo{% endif %}">{{ 'Activo' if usuario.activo else 'Inactivo' }}</span>
+        </h2>
+
+        <dl class="tarjeta__datos">
+          <div>
+            <dt>Email</dt>
+            <dd>{{ usuario.email or 'Sin email.' }}</dd>
+          </div>
+          <div>
+            <dt>Rol</dt>
+            <dd>{{ usuario.rol.nombre if usuario.rol else 'Sin rol.' }}</dd>
+          </div>
+        </dl>
+
+        <footer class="tarjeta__pie">
+          <ul class="tarjeta__acciones">
+            <li>
+              <a href="{{ url_for('usuarios.boton_modificar', id_usuario=usuario.id) }}" class="btn">
+                Modificar<span class="visually-hidden"> {{ usuario.nombre }} {{ usuario.apellido }}</span>
+              </a>
+            </li>
+            <li>
+              {% if usuario.activo %}
+              <form method="post" action="{{ url_for('usuarios.desactivar', id_usuario=usuario.id) }}">
+                <button type="submit" class="btn">Desactivar<span class="visually-hidden"> {{ usuario.nombre }} {{ usuario.apellido }}</span></button>
+              </form>
+              {% else %}
+              <form method="post" action="{{ url_for('usuarios.activar', id_usuario=usuario.id) }}">
+                <button type="submit" class="btn">Activar<span class="visually-hidden"> {{ usuario.nombre }} {{ usuario.apellido }}</span></button>
+              </form>
+              {% endif %}
+            </li>
+            <li>
+              <form method="post" action="{{ url_for('usuarios.eliminar', id_usuario=usuario.id) }}"
+                    onsubmit="return confirm('¿Eliminar este usuario?')">
+                <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ usuario.nombre }} {{ usuario.apellido }}</span></button>
+              </form>
+            </li>
+          </ul>
+        </footer>
+      </article>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {# los enlaces conservan la busqueda actual y cambian solo la pagina #}
+  {% if paginas is defined and paginas > 1 %}
+  <nav class="paginacion" aria-label="Paginación">
+    {% if pagina > 1 %}
+    <a href="{{ url_for('usuarios.pagina_principal', **dict(request.args.to_dict(), pagina=pagina - 1)) }}" class="btn" rel="prev">Anterior</a>
+    {% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}
+    <a href="{{ url_for('usuarios.pagina_principal', **dict(request.args.to_dict(), pagina=pagina + 1)) }}" class="btn" rel="next">Siguiente</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {% elif busqueda or estado %}
+  <p>No se encontró ningún usuario con esos filtros.</p>
+  {% else %}
+  <p>No hay usuarios cargados.</p>
+  {% endif %}
+</section>
+{% endblock %}
