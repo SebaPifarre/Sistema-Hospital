@@ -1,14 +1,41 @@
+from core.modelos.servicios_related.estados import Estado
+from core.modelos.servicios_related.solicitudes import Solicitud
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
-class pedido(BaseModel):
-    _tablename__ = "pedidos"
-    id_periodicidad: Mapped[int] = mapped_column() #fk a la perioricidad ??
-    fecha_inicio: Mapped[datetime] = mapped_column(DateTime, default=func.now())
+class Pedido(BaseModel):
+    __tablename__ = "pedidos"
+
+    # Restricción: No registrar más de un pedido para el mismo sector y fecha de inicio
+    __table_args__ = (
+        UniqueConstraint("id_sector", "fecha_inicio", name="uq_pedido_sector_fecha"),
+    )
+
+    id_periodicidad: Mapped[int] = mapped_column(ForeignKey("periodicidades.id")) #fk a la perioricidad 
+    fecha_inicio: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False)
     fecha_fin: Mapped[datetime | None] = mapped_column(DateTime, nullable = True)
-    id_sector: Mapped[int] = mapped_column() #fk al sector perteneciente
-    id_estado: Mapped[int] = mapped_column() #fk al estado del pedido
-    #id_jefe_de_servicio: Mapped[int] = mapped_column() #fk al jefe de servicio que realiza el pedido????
+    id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=False) #fk al sector perteneciente
+    id_estado: Mapped[int] = mapped_column(ForeignKey("estados.id"), nullable=False) #fk al estado del pedido
+        
+    solicitudes: Mapped[list["Solicitud"]] = relationship(
+        back_populates="pedido", cascade="all, delete-orphan"
+    )
+
+    estado: Mapped["Estado"] = relationship("Estado", back_populates="pedidos")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "id_sector": self.id_sector,
+            "id_estado": self.id_estado,
+            "id_periodicidad": self.id_periodicidad,
+            "fecha_inicio": self.fecha_inicio,
+            "fecha_fin": self.fecha_fin,
+
+            "solicitudes": [
+                solicitud.to_dict() for solicitud in self.solicitudes
+            ]
+        }

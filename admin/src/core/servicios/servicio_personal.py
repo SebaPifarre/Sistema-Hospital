@@ -1,0 +1,97 @@
+from src.core.modelos.personal_hospital_related.personales import Personal
+from sqlalchemy import select, func, or_, update, cast, String
+from sqlalchemy.orm import joinedload
+from src.core.database import db
+
+# como se aplica cada filtro de buscar_personal: criterio -> funcion que recibe el valor y devuelve la condicion
+FILTROS = {
+    "texto": lambda v: or_(Personal.nombre.ilike(f"%{v}%"), Personal.apellido.ilike(f"%{v}%")),
+    "sector_id": lambda v: Personal.sector_id == v,
+    "tipo_id": lambda v: Personal.id_tipo_personal == v,
+    "activo": lambda v: Personal.activo == v,
+}
+
+# columnas por las que se puede ordenar ("apellido" desempata con nombre)
+ORDENES = {
+    "apellido": (Personal.apellido, Personal.nombre),
+    "dni": (Personal.dni,),
+    "fecha": (Personal.created_at,),
+}
+
+POR_PAGINA = 25  # cantidad de filas por pagina en el listado de personal
+
+class ServicioPersonal:
+
+    def create_personal(**datos):
+        # datos: dni, nombre, apellido, id_tipo_personal, sector_id, menu_id (ya validados)
+        personal_nuevo = Personal(**datos)
+        db.session.add(personal_nuevo)
+        db.session.commit()
+        return personal_nuevo
+
+    def listar_personal_por_sector(sector_id):
+        return db.session.scalars(select(Personal).where(Personal.sector_id == sector_id)).all()
+
+    def get_personal_by_id(id):
+        aux = db.session.get(Personal, id)
+        if (aux is None):
+            return None
+        return aux
+
+    def get_personal_by_dni(dni):
+        aux = db.session.scalar(select(Personal).where(Personal.dni == dni))
+        if (aux is None):
+            return None
+        return aux
+
+    def modify_personal(id, **datos):
+        # datos: dni, nombre, apellido, id_tipo_personal, sector_id, menu_id (ya validados)
+        personal_modificar = db.session.scalar(
+            update(Personal).where(Personal.id == id).values(**datos).returning(Personal)
+        )
+        db.session.commit()
+        return personal_modificar    # None si no existe ese id
+
+    def get_tipos_personal():
+        from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
+        return db.session.scalars(select(TipoPersonalHospital)).all()
+
+    def buscar_personal(criterios, orden="apellido", sentido="asc", pagina=1, por_pagina=25):
+        # solo se aplican los filtros cargados;
+        condiciones = [FILTROS[campo](valor) for campo, valor in criterios.items()
+                       if valor is not None and campo in FILTROS]
+        
+        
+        # criterios: dni, texto, sector_id, tipo_id, activo (None = no filtrar por ese campo)
+        dni = criterios.get("dni")
+        if dni is not None:
+            if not (dni.isascii() and dni.isdigit() and len(dni) <= 8):
+                return [], 0    # si el dni es muy largo ni pregunta en la base de datos
+
+            # el DNI es numerico, se pasa a texto para buscar por coincidencia parcial
+            condiciones.append(cast(Personal.dni, String).like(f"{dni}%"))
+
+
+        
+
+        columnas = list(ORDENES.get(orden, ORDENES["apellido"]))
+        if sentido == "desc":
+            columnas = [c.desc() for c in columnas]
+        # el id desempata para que la paginacion sea estable
+        query = select(Personal).where(*condiciones).order_by(*columnas, Personal.id)
+
+        # total de resultados antes de paginar
+        total_resultados = db.session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+
+        # Aplicar paginación
+        # el tipo y el sector se traen junto con cada fila (el listado los muestra), si no habria una consulta extra por fila
+        offset = (pagina - 1) * por_pagina
+        personal_paginated = db.session.scalars(
+            query.options(joinedload(Personal.tipo_personal), joinedload(Personal.sector)).offset(offset).limit(por_pagina)
+        ).all()
+
+        return personal_paginated, total_resultados
+
+    def get_menus():
+        from src.core.modelos.comida_menu_related.menus import Menu
+        return db.session.scalars(select(Menu)).all()

@@ -1,0 +1,122 @@
+import math
+
+from flask import Blueprint, render_template, request, redirect, url_for, flash
+from werkzeug.exceptions import HTTPException, BadRequest, Conflict
+
+from src.core.servicios.servicio_personal import ServicioPersonal as servicio
+from src.core.servicios.servicio_sectores import ServicioSector
+from src.core.validaciones import validador_personal as validador
+
+
+bp = Blueprint("personal", __name__, url_prefix="/personal")
+
+POR_PAGINA = 25
+ORDENES = ("apellido", "dni", "fecha")
+SENTIDOS = ("asc", "desc")
+COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
+
+
+@bp.get("/")
+def pagina_principal():
+    orden = request.args.get("orden", "apellido")
+    if orden not in ORDENES:
+        orden = "apellido"
+    sentido = request.args.get("sentido", "asc")
+    if sentido not in SENTIDOS:
+        sentido = "asc"
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+
+    personal, total = servicio.buscar_personal(
+        leer_criterios(), orden=orden, sentido=sentido, pagina=pagina, por_pagina=POR_PAGINA
+    )
+    paginas = max(math.ceil(total / POR_PAGINA), 1)
+    return render_template("personal/index.html", personal=personal, total=total, pagina=pagina, paginas=paginas,
+                           orden=orden, sentido=sentido, filtros=request.args, **catalogos())
+
+
+@bp.get("/nuevo/")
+def formulario_alta():
+    return render_template("personal/form.html", datos={}, accion=url_for("personal.dar_de_alta"), **catalogos())
+
+
+@bp.post("/nuevo/")
+def dar_de_alta():
+    try:
+        datos = validador.validar_persona(request.form)
+    except HTTPException as e:
+        flash(e.description, "error")
+        return render_template("personal/form.html", datos=request.form, accion=url_for("personal.dar_de_alta"),
+                               **catalogos()), e.code
+
+    servicio.create_personal(**datos)
+    flash("Personal creado", "success")
+    return redirect(url_for("personal.pagina_principal"))
+
+
+@bp.get("<int:id_personal>/modificar/")
+def boton_modificar(id_personal):
+    persona = servicio.get_personal_by_id(id_personal)
+    if persona is None:
+        flash("Personal no encontrado", "error")
+        return redirect(url_for("personal.pagina_principal"))
+
+    return render_template("personal/form.html", datos=persona,
+                           accion=url_for("personal.modificar", id_personal=id_personal), **catalogos())
+
+
+@bp.post("<int:id_personal>/modificar/")
+def modificar(id_personal):
+    if servicio.get_personal_by_id(id_personal) is None:
+        flash("Personal no encontrado", "error")
+        return redirect(url_for("personal.pagina_principal"))
+
+    try:
+        datos = validador.validar_persona(request.form, id_personal)
+    except HTTPException as e:
+        flash(e.description, "error")
+        return render_template("personal/form.html", datos=request.form,
+                               accion=url_for("personal.modificar", id_personal=id_personal), **catalogos()), e.code
+
+    servicio.modify_personal(id_personal, **datos)
+    flash("Personal modificado correctamente", "success")
+    return redirect(url_for("personal.pagina_principal"))
+
+
+# @bp.post("<int:id_personal>/eliminar/")
+# def eliminar(id_personal):
+
+
+# @bp.get("/importar/")
+# def formulario_importar():
+
+
+# @bp.post("/importar/")
+# def importar():
+
+
+def buscar_por_nombre(opciones, valor, descripcion, obligatorio=True):
+    valor = (valor or "").strip().lower()
+    if not valor:
+        if obligatorio:
+            raise BadRequest(f"Falta el {descripcion}")
+        return ""
+    if valor not in opciones:
+        raise BadRequest(f"El {descripcion} '{valor}' no existe")
+    return str(opciones[valor])
+
+
+
+def leer_criterios():
+    return {
+        "dni": request.args.get("dni", "").strip() or None,
+        "texto": request.args.get("texto", "").strip() or None,
+        "sector_id": request.args.get("sector", type=int),
+        "tipo_id": request.args.get("tipo", type=int),
+        "activo": {"activo": True, "inactivo": False}.get(request.args.get("estado")),
+    }
+
+
+def catalogos():
+    return {"sectores": ServicioSector.get_all_sectores(),   # Cambia aca por sector activo
+            "tipos": servicio.get_tipos_personal(),
+            "menus": servicio.get_menus()}

@@ -1,0 +1,55 @@
+/* Estilos propios de personal; el resto sale de sectores.css */
+
+/*Selects del formulario, igual que los inputs de .campo -------------------------------------------*/
+
+.campo select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem;
+    border: 1px solid #2f5d94;
+    border-radius: 6px;
+    background-color: white;
+    font: inherit;
+    color: inherit;
+}
+
+/*Filtros del listado -------------------------------------------*/
+
+.filtros {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1.5rem 1.5rem 0.5rem;
+    border-radius: 6px;
+    background-color: white;
+}
+
+.filtros__acciones {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    grid-column: 1 / -1;
+    margin: 0 0 1rem;
+}
+
+/*Listado -------------------------------------------*/
+
+.listado__total {
+    margin: 0 0 0.5rem;
+}
+
+.fila--inactiva {
+    color: #666;
+    font-style: italic;
+}
+
+.paginacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+}

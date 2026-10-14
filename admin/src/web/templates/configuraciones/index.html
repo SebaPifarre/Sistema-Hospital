@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+
+{% block title %}Configuraciones{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='configuracion.css') }}">
+{% endblock %}
+
+
+{% block content %}
+<div class="contenedor prin">
+            <div class="card head">
+                <h4 class="text head"> Ajustes del Sistema</h4>
+            </div>
+            <div class="card body">
+            <form action="{{ url_for('configuracion.actualizar_config') }}" method="POST">
+                        
+                        
+                        <div class="paginacion">
+                            <label for="elementos_por_pagina" class="form-label fw-bold">Elementos por página</label>
+                            <input type="number" class="form-control" id="elementos_por_pagina" name="elementos_por_pagina" 
+                                   value="{{ datos.elementos_por_pagina }}" min="1" required>
+                            <div class="form-text">Define la cantidad máxima de registros que se mostrarán en todas las tablas del sistema.</div>
+                        </div>
+
+                        <hr>
+
+                        
+                        <h5 class="text-danger ">Zona de Mantenimiento</h5>
+                        
+                        <div class="mb-3 form-check form-switch">
+                            <!-- Si mantenimiento_activo es True, imprimimos la palabra 'checked' -->
+                            <input class="form-check-input" type="checkbox" role="switch" id="mantenimiento_activo" name="mantenimiento_activo"
+                                   {% if datos.mantenimiento_activo %}checked{% endif %}>
+                            <label class="form-check-label fw-bold text-danger" for="mantenimiento_activo">
+                                Deshabilitar el sitio web (Modo Mantenimiento)
+                            </label>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="mensaje_mantenimiento" class="form-label fw-bold">Mensaje público de mantenimiento</label>
+                            <textarea class="form-control" id="mensaje_mantenimiento" name="mensaje_mantenimiento" rows="3" required>{{ datos.mensaje_mantenimiento }}</textarea>
+                            <div class="form-text">Este mensaje se mostrará en pantalla a cualquier usuario que intente ingresar mientras el sitio esté deshabilitado.</div>
+                        </div>
+
+                       
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('home') }}" class="btn btn-outline-secondary">Cancelar</a>
+                            <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                        </div>
+              </form>
+            </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const checkboxMantenimiento = document.getElementById("mantenimiento_activo");
+
+        if (checkboxMantenimiento) {
+            checkboxMantenimiento.addEventListener("change", function() {
+                if (this.checked) {
+                    // confirm() muestra el pop-up nativo y devuelve true o false
+                    const confirmado = confirm("ATENCIÓN: ¿Estás seguro de que deseas activar el modo mantenimiento? Esto bloqueará el acceso al sistema.");
+                    
+                    if (!confirmado) {
+                        this.checked = false; // Si cancela, la desmarcamos
+                    }
+                }
+            });
+        }
+    });
+</script>
+
+{% endblock %}

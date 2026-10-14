@@ -4,6 +4,6 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class tipos_solicitud(BaseModel):
-    _tablename_ = "tipos_solicitud"
-    nombre: Mapped[str] = mapped_column(String(100))
+class TipoSolicitud(BaseModel):
+    __tablename__ = "tipos_solicitud"
+    nombre: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)

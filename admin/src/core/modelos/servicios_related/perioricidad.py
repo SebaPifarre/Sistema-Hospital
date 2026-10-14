@@ -4,6 +4,6 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
-class periodicidades(BaseModel):
+class Periodicidad(BaseModel):
     __tablename__ = "periodicidades"
     nombre: Mapped[str] = mapped_column(String(100))

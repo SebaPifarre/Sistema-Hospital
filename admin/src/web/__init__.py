@@ -1,13 +1,19 @@
-from flask import Flask
+from flask import Flask, flash, session, request
 from flask import render_template
 from flask_session import Session
 from src.web.handlers import error
 from src.core import database
 from src.web.controllers.auth import auth_bp
-
 from src.config import config
 
 server_session = Session()
+from src.config import config
+from src.web.api.init import api_bp
+from src.web.controllers.sectores import bp as sectores_bp
+from src.web.controllers.personal import bp as personal_bp
+from src.web.controllers.menus import bp as menus_bp
+from src.web.controllers.configuraciones import bp as config_bp
+from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
@@ -24,15 +30,38 @@ def create_app(env='development', static_folder="../../static"):
     def home():
         return render_template('home.html')
 
-
-    app.register_blueprint(auth_bp)
     app.register_error_handler(404, error.not_found)
     app.register_error_handler(401, error.unauthorized)
     app.register_error_handler(500, error.internal_server_error)
 
+    app.register_blueprint(api_bp)
+
+    app.register_blueprint(sectores_bp)
+    app.register_blueprint(personal_bp)
+    app.register_blueprint(menus_bp)
+    app.register_blueprint(config_bp)
+    
     @app.cli.command('reset-db')
     def reset_db():
         database.reset_db()
         print("Database reset completed.")
+
+
+
+    @app.before_request
+    def verificar_mantenimiento():
+         #Dejar pasar los archivos estáticos (CSS, JS, imágenes) 
+        if request.endpoint and 'static' in request.endpoint:
+            return None
+        servicio_m = Mantenimiento_Service()
+        config = servicio_m.obtener_config()
+        
+        if config.mantenimiento_activo:
+           if request.endpoint in ['auth.login']:
+             return None    
+       #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
+           if session.get('rol').rol == 'Admin':
+             return None 
+           return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
     return app

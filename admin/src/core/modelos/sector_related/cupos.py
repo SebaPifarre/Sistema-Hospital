@@ -1,12 +1,16 @@
+from typing import TYPE_CHECKING
 from src.core.database import BaseModel
-from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
-from datetime import datetime
-from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
+from sqlalchemy import ForeignKey, UniqueConstraint
+from sqlalchemy.orm  import Mapped, mapped_column, relationship
+
+if TYPE_CHECKING:   # Es para que no marque sector en amarillo nomas
+    from src.core.modelos.sector_related.sector import Sector
 
 class Cupo(BaseModel):
     __tablename__ = "cupos"
-    id_sector: Mapped[int] = mapped_column() #fk al sector perteneciente
-    id_tipo_comida: Mapped[int] = mapped_column() #fk al tipo de comida perteneciente
+    __table_args__ = (UniqueConstraint("id_sector", "id_tipo_comida"),)
+    id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id")) #fk al sector perteneciente
+    id_tipo_comida: Mapped[int] = mapped_column(ForeignKey("tipos_de_comida.id")) #fk al tipo de comida perteneciente
     cantidad_de_comensales: Mapped[int] = mapped_column()
-    #activo: Mapped[bool] = mapped_column()
+
+    sector: Mapped["Sector"] = relationship(back_populates="cupos")
