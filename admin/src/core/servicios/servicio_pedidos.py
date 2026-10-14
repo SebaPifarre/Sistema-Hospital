@@ -134,13 +134,16 @@ class ServicioPedido: # aca el modelo se comunica con la bd
         return resultado 
     
 
-    def _regulares_usados(self, session, id_sector, desde, hasta, ids_comida, id_regular, id_rechazado):
+    def _regulares_usados(self, session, id_sector, desde, hasta, ids_comida, id_regular, id_rechazado, pedido_id_excluir=None):
         """ Cuenta cuántas solicitudes regulares ya existen en un sector, para cada fecha y tipo de comida."""
 
-
-        # Cuenta solicitudes regulares ya existentes por fecha, tipo de comida
-        filas = session.execute(
-            select(Solicitud.fecha_para_retiro, Solicitud.id_tipo_comida, func.count()) # func.count() es el COUNT(*) de sql.
+        consulta = (
+            select(
+                Solicitud.fecha_para_retiro,
+                Solicitud.id_tipo_comida,
+                func.count()
+            )
+            .join(Pedido, Solicitud.id_pedido == Pedido.id) # Para que no haya drama con Pedido y solicitud.
             .where(
                 Solicitud.id_sector == id_sector, # Busca en la BD las solicitudes que pertenecen al sector indicado.
                 Solicitud.fecha_para_retiro.between(desde, hasta), # Filtra por fechas: solo considera las solicitudes entre desde y hasta.
@@ -149,12 +152,23 @@ class ServicioPedido: # aca el modelo se comunica con la bd
                 Solicitud.id_estado != id_rechazado,     # lo rechazado no ocupa cupo
                 Pedido.borrado_logico.is_(False),
             )
-            .group_by(Solicitud.fecha_para_retiro, Solicitud.id_tipo_comida) # junta las filas iguales y cuenta cuántas hay en cada grupo.
         )
+        
+        # Para calcular cuánto cupo ocupan otros pedidos, sin contar las solicitudes del pedido actual.
+        if pedido_id_excluir is not None: 
+            consulta = consulta.group_by(
+                Solicitud.fecha_para_retiro,
+                Solicitud.id_tipo_comida
+            )
 
         # dict final usa tupla como clave. Y su valor es la cantidad de solicitudes regulares existentes.
-        return {(fecha, comida): n for fecha, comida, n in filas}
-    
+        filas = session.execute(consulta)
+
+        return {
+            (fecha, comida): cantidad
+            for fecha, comida, cantidad in filas
+        }
+        
 
 
     def _rango(self, desde: date, hasta: date):
