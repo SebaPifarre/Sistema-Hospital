@@ -9,11 +9,23 @@ import bcrypt
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
+ROL_ADMIN = "Admin"    # la aplicacion web es solo para administradores (los demas roles usan la API)
+
+
+def es_admin(usuario):
+    return usuario.tipo_usuario.rol == ROL_ADMIN
+
+
 def login_requerido(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
             flash('Debe iniciar sesión para acceder a esta página.', 'error')
+            return redirect(url_for('auth.login'))
+        usuario = obtener_usuario_id(session['user_id'])
+        if not usuario or usuario.borrado_logico or not es_admin(usuario):
+            session.clear()
+            flash('Solo los administradores pueden acceder a esta sección.', 'error')
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated_function
@@ -40,6 +52,10 @@ def requiere_permiso(*nombres_permisos):
             usuario = obtener_usuario_id(usuario_id)
             if not usuario or usuario.borrado_logico:
                 flash("Usuario inválido o inexistente.", "error")
+                return redirect(url_for('auth.login'))
+            if not es_admin(usuario):    # los demas roles tienen permisos pero usan la API, no la aplicacion web
+                session.clear()
+                flash("Solo los administradores pueden acceder a esta sección.", "error")
                 return redirect(url_for('auth.login'))
             if not servicio_roles.rol_tiene_permisos(usuario.rol_id, nombres_permisos):
                 abort(403) 
@@ -84,6 +100,10 @@ def authenticate():
 
     if user.borrado_logico:
         flash('Usuario inactivo.', 'error')
+        return redirect(url_for('auth.login'))
+
+    if not es_admin(user):
+        flash('Solo los administradores pueden iniciar sesión en esta aplicación.', 'error')
         return redirect(url_for('auth.login'))
 
     session.clear()
