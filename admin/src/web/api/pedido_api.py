@@ -9,7 +9,7 @@ from flask import current_app
 
 api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
 
-servicio = servicio_pedidos.ServicioPedido
+servicio = servicio_pedidos.ServicioPedido()
 
 @api_pedido_bp.route("", methods=["GET"])
 @requiere_jefe_servicio()
@@ -225,7 +225,7 @@ def modificar_pedido(pedido_id):
         Response: Respuesta JSON con el pedido actualizado (200)
         o un mensaje de error (400, 403, 404, 409 o 500).
     """
-    
+
     try: 
         json_data = request.get_json(silent=True)
 
@@ -241,7 +241,7 @@ def modificar_pedido(pedido_id):
 
         return jsonify({
             "message": "Pedido modificado exitosamente.",
-            "pedido": pedido
+            "pedido": pedido.to_dict()
         }), 200
     
 
