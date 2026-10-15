@@ -368,7 +368,7 @@ class ServicioAutorizacion:
         # Busco el pedido x su clave primaria.
         pedido = db.session.get(Pedido, pedido_id)
 
-        if pedido is None: 
+        if pedido is None or pedido.borrado_logico: 
             raise NotFound("El pedido solicitado no existe.")
         
         return self._serializar_pedido(pedido)
@@ -395,7 +395,11 @@ class ServicioAutorizacion:
         """
 
         # Busco el pedido
-        pedido = db.session.get(Pedido, pedido_id)
+        pedido = db.session.execute(
+                select(Pedido)
+                .where(Pedido.id == pedido_id)
+                .with_for_update()
+            ).scalar_one_or_none()
 
         if pedido is None: 
             raise NotFound("El pedido solicitado no existe.")
@@ -465,3 +469,68 @@ class ServicioAutorizacion:
 
         # Retorno el pedido actualizado.
         return self.obtener_detalle(pedido_id)
+    
+
+    def rechazar_pedido(self, pedido_id: int, motivo_rechazo: str|None = None) -> dict:
+        """
+            Rechaza completamente un pedido y todas sus solicitudes nominadas.
+
+            Args:
+                pedido_id (int): Identificador del pedido.
+                motivo_rechazo (str | None): Motivo opcional del rechazo.
+
+            Returns:
+                dict: Pedido actualizado con sus solicitudes y cantidades.
+
+            Raises:
+                NotFound: Si el pedido no existe.
+                Conflict: Si el pedido ya fue autorizado o rechazado.
+        """
+
+        try:
+            # Busco y bloqueo el pedido.
+            pedido = db.session.execute(
+                select(Pedido)
+                .where(Pedido.id == pedido_id)
+                .with_for_update()
+            ).scalar_one_or_none()
+
+            if pedido is None or pedido.borrado_logico: 
+                raise NotFound("El pedido solicitado no existe.")
+            
+            if pedido.estado.nombre.casefold() != "confirmado":
+                raise Conflict("El pedido ya fue autorizado o rechazado.")
+        
+            # Me traigo el estado rechazado.
+            estado_rechazado =  (
+                db.session.query(Estado)
+                .filter(
+                    func.lower(Estado.nombre) == "rechazado"
+                )
+                .first()
+            )
+
+            if estado_rechazado is None:
+                raise RuntimeError(
+                    "El estado rechazado no está configurado."
+                )
+            
+            # Rechazo todas las solicitudes: 
+            for solicitud in pedido.solicitudes:
+                solicitud.id_estado = estado_rechazado.id
+
+            # Rechazo el pedido: 
+            pedido.id_estado = estado_rechazado.id
+
+            # Guardo el motivo: 
+            pedido.motivo_rechazo = motivo_rechazo
+
+            db.session.commit()
+
+        except Exception: 
+            db.session.rollback()
+            raise
+
+        # Retorno el pedido actualizado.
+        return self.obtener_detalle(pedido_id)
+
