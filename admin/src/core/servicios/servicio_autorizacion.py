@@ -26,6 +26,30 @@ class ServicioAutorizacion:
     # La idea es ir armando consultas dinámicas, 
     # osea -> solo agregamos un filtro cdo el user lo proporciona.
     def listar_pedidos(self, inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, por_pagina):
+        """
+            Obtiene un listado paginado de pedidos, aplicando los filtros de búsqueda proporcionados.
+
+            Los filtros son opcionales y permiten buscar pedidos por rango de fechas,
+            estado, tipo de comida, tipo de menú y sector.
+
+            Args:
+                inicio (date | None): Fecha inicial del período a consultar.
+                fin (date | None): Fecha final del período a consultar.
+                estado (str | None): Estado por el cual filtrar los pedidos.
+                tipo_comida (int | None): ID del tipo de comida.
+                tipo_menu (int | None): ID del menú.
+                sector (int | None): ID del sector.
+                pagina (int): Número de página solicitada.
+                por_pagina (int): Cantidad máxima de pedidos por página.
+
+            Returns:
+                dict: Diccionario con la página actual, el total de páginas,
+                la cantidad total de pedidos y la lista de pedidos serializados.
+
+            Raises:
+                ValueError: Si el estado proporcionado no es válido.
+        """
+
 
         # 1ra consulta -> me traigo el pedido.
         query = db.session.query(Pedido)
@@ -57,7 +81,7 @@ class ServicioAutorizacion:
                 Pedido.id_estado == Estado.id
             )
 
-            query.filter(func.lower(Estado.nombre) == estado.lower())
+            query = query.filter(func.lower(Estado.nombre) == estado.lower())
 
         
         # Filtrar c rango de fechas.
@@ -68,7 +92,7 @@ class ServicioAutorizacion:
         
         if fin is not None:
             query = query.filter(
-                Pedido.fecha_inicio <= inicio
+                Pedido.fecha_inicio <= fin
             )
 
         # Filtro x sector.  
@@ -127,6 +151,23 @@ class ServicioAutorizacion:
 
 
     def _serializar_pedido(self, pedido: Pedido) -> dict:
+        """
+            Convierte un pedido en un diccionario con sus datos y solicitudes nominadas.
+
+            Calcula las cantidades pedidas por tipo de comida contando todas las
+            solicitudes, y las cantidades autorizadas contando únicamente aquellas
+            cuyo estado es 'autorizado'.
+
+            Si el pedido está pendiente de autorización (estado 'confirmado'),
+            las cantidades autorizadas se representan con None.
+
+            Args:
+                pedido (Pedido): Objeto Pedido que se desea serializar.
+
+            Returns:
+                dict: Diccionario con los datos del pedido, sus solicitudes
+                nominadas y las cantidades pedidas y autorizadas por tipo de comida.
+        """
 
         # Inicializar contadores de cantidades pedidas.
         cantidades_pedidas = {
@@ -215,6 +256,23 @@ class ServicioAutorizacion:
 
 
     def puede_operar(self, user_id: int) -> bool:
+        """
+            Verifica si un usuario tiene permisos para operar sobre las autorizaciones.
+
+            Un usuario puede realizar operaciones de autorización únicamente si
+            pertenece al Servicio de Alimentación.
+
+            Args:
+                user_id (int): ID del usuario que se desea verificar.
+
+            Returns:
+                bool: True si el usuario pertenece al Servicio de Alimentación;
+                False si no pertenece.
+
+            Raises:
+                ValueError: Si no existe un usuario con el ID proporcionado.
+        """
+
         user = db.session.get(Usuario, user_id)
 
         if user is None:
