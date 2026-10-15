@@ -1,7 +1,9 @@
 from src.core.modelos.personal_hospital_related.personales import Personal
+from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
 from sqlalchemy import select, func, or_, update, cast, String
 from sqlalchemy.orm import joinedload
 from src.core.database import db
+from src.core.servicios.servicio_menu import ServicioMenu
 
 # como se aplica cada filtro de buscar_personal: criterio -> funcion que recibe el valor y devuelve la condicion
 FILTROS = {
@@ -9,6 +11,9 @@ FILTROS = {
     "sector_id": lambda v: Personal.sector_id == v,
     "tipo_id": lambda v: Personal.id_tipo_personal == v,
     "activo": lambda v: Personal.activo == v,
+    # personal de ese sector + los residentes (que rotan y no pertenecen a un sector fijo)
+    "sector_o_residentes": lambda v: or_(Personal.sector_id == v,
+                                         Personal.tipo_personal.has(TipoPersonalHospital.nombre == "Residente")),
 }
 
 # columnas por las que se puede ordenar ("apellido" desempata con nombre)
@@ -17,8 +22,6 @@ ORDENES = {
     "dni": (Personal.dni,),
     "fecha": (Personal.created_at,),
 }
-
-POR_PAGINA = 25  # cantidad de filas por pagina en el listado de personal
 
 class ServicioPersonal:
 
@@ -51,6 +54,15 @@ class ServicioPersonal:
         )
         db.session.commit()
         return personal_modificar    # None si no existe ese id
+
+    def deactivate_personal(id):
+        # TODO: si la persona no tiene historial (pedidos, entregas) se podria borrar de verdad
+        persona = db.session.get(Personal, id)
+        if persona is None:
+            return None
+        persona.activo = False
+        db.session.commit()
+        return persona
 
     def get_tipos_personal():
         from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
@@ -93,5 +105,4 @@ class ServicioPersonal:
         return personal_paginated, total_resultados
 
     def get_menus():
-        from src.core.modelos.comida_menu_related.menus import Menu
-        return db.session.scalars(select(Menu)).all()
+        return ServicioMenu.get_all_menus()

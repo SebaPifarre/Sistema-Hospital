@@ -17,6 +17,10 @@
   {% set busqueda = request.args.get('nombre', '').strip() %}
   {# un estado que no sea activo o inactivo se toma como "Todos" #}
   {% set estado = request.args.get('estado') if request.args.get('estado') in ('activo', 'inactivo') else '' %}
+  {# el servidor ordena por nombre ascendente salvo que pidan fecha o desc: aca se repite esa misma regla #}
+  {% set por_fecha = request.args.get('orden') == 'fecha' %}
+  {% set descendente = request.args.get('sentido') == 'desc' %}
+  {% set jefe_elegido = request.args.get('jefe', '') %}
   <form method="get" action="{{ url_for('sectores.pagina_principal') }}" class="buscador" role="search">
     <p class="campo">
       <label for="buscar-nombre">Buscar por nombre</label>
@@ -31,6 +35,33 @@
       <input type="radio" id="estado-inactivo" name="estado" value="inactivo" class="visually-hidden" {% if estado == 'inactivo' %}checked{% endif %}>
       <label for="estado-inactivo">Inactivos</label>
     </fieldset>
+    {# solo los jefes que tienen sector: buscar uno sin sector siempre daria vacio. Aparece cuando el controlador manda la lista #}
+    {% if jefes_con_sector is defined %}
+    <p class="campo">
+      <label for="buscar-jefe">Jefe de Servicio</label>
+      <select id="buscar-jefe" name="jefe">
+        <option value="">Todos</option>
+        {% for jefe in jefes_con_sector %}
+        <option value="{{ jefe.id }}" {% if jefe_elegido == jefe.id|string %}selected{% endif %}>{{ jefe.apellido }}, {{ jefe.nombre }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    {% endif %}
+    {# la primera opcion es la que usa el servidor por defecto, asi un valor invalido en la URL muestra lo mismo que ordeno #}
+    <p class="campo campo--corto">
+      <label for="ordenar-por">Ordenar por</label>
+      <select id="ordenar-por" name="orden">
+        <option value="nombre">Nombre</option>
+        <option value="fecha" {% if por_fecha %}selected{% endif %}>Fecha de creación</option>
+      </select>
+    </p>
+    <p class="campo campo--corto">
+      <label for="sentido">Sentido</label>
+      <select id="sentido" name="sentido">
+        <option value="asc">Ascendente</option>
+        <option value="desc" {% if descendente %}selected{% endif %}>Descendente</option>
+      </select>
+    </p>
     <p class="buscador__acciones">
       <button type="submit" class="btn btn--primario">Buscar</button>
       <a href="{{ url_for('sectores.pagina_principal') }}" class="btn">Limpiar</a>
@@ -38,65 +69,85 @@
   </form>
 
   {% if sectores %}
-  {% if total is defined %}
-  <p class="listado__contador">{{ total }} resultado{{ '' if total == 1 else 's' }}</p>
-  {% endif %}
+  <p class="listado__contador">{{ total }} sector{{ '' if total == 1 else 'es' }}</p>
 
-  <ul class="tarjetas">
-    {% for sector in sectores %}
-    <li>
-      <article class="tarjeta{% if not sector.activo %} tarjeta--inactiva{% endif %}" aria-labelledby="sector-{{ sector.id }}">
-        <h2 id="sector-{{ sector.id }}">
-          {{ sector.nombre }}
-          <span class="tarjeta__estado{% if not sector.activo %} tarjeta__estado--inactivo{% endif %}">{{ 'Activo' if sector.activo else 'Inactivo' }}</span>
-        </h2>
-        <p class="tarjeta__descripcion">{{ sector.descripcion or 'Sin descripción.' }}</p>
-
-        <footer class="tarjeta__pie">
-          {% if tipos_de_comida %}
-          <section class="tarjeta__cupos">
-            <h3>Cupos</h3>
-            <ul>
-              {% for comida in tipos_de_comida %}
-              {% set cupo = sector.cupos | selectattr('id_tipo_comida', 'equalto', comida.id) | first %}
-              <li>
-                <strong>{% if cupo %}{{ cupo.cantidad_de_comensales }}{% else %}–<span class="visually-hidden"> (sin cupo)</span>{% endif %}</strong>
-                {{ comida.tipo }}
-              </li>
+  {# la columna de jefes aparece cuando el controlador manda jefes_por_sector #}
+  {% set con_jefes = jefes_por_sector is defined %}
+  {% set orden_aria = 'descending' if descendente else 'ascending' %}
+  {# la flecha es solo visual: el lector de pantalla recibe el orden por aria-sort #}
+  {% set flecha %}<span class="orden" aria-hidden="true">{{ '↓' if descendente else '↑' }}</span>{% endset %}
+  {# en celular la tabla se desplaza hacia el costado dentro de esta region; el tabindex deja hacerlo con el teclado #}
+  <div class="listado__tabla tabla-sectores" role="region" aria-labelledby="titulo-tabla" tabindex="0">
+    <table>
+      <caption id="titulo-tabla" class="visually-hidden">
+        Sectores, ordenados por {{ 'fecha de creación' if por_fecha else 'nombre' }} en forma {{ 'descendente' if descendente else 'ascendente' }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" {% if not por_fecha %}aria-sort="{{ orden_aria }}"{% endif %}>Nombre{% if not por_fecha %} {{ flecha }}{% endif %}</th>
+          <th scope="col">Descripción</th>
+          {% if con_jefes %}<th scope="col">Jefes de Servicio</th>{% endif %}
+          <th scope="col">Estado</th>
+          <th scope="col" {% if por_fecha %}aria-sort="{{ orden_aria }}"{% endif %}>Fecha de creación{% if por_fecha %} {{ flecha }}{% endif %}</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sector in sectores %}
+        <tr{% if not sector.activo %} class="fila-inactiva"{% endif %}>
+          <th scope="row">{{ sector.nombre }}</th>
+          <td>
+            {% if sector.descripcion %}<p class="tabla-sectores__descripcion">{{ sector.descripcion }}</p>{% else %}<span class="tabla-sectores__vacio">Sin descripción</span>{% endif %}
+          </td>
+          {% if con_jefes %}
+          <td>
+            {% set jefes = jefes_por_sector.get(sector.id, []) %}
+            {% if jefes %}
+            <ul class="tabla-sectores__jefes">
+              {% for jefe in jefes %}
+              <li>{{ jefe.apellido }}, {{ jefe.nombre }}</li>
               {% endfor %}
             </ul>
-          </section>
+            {% else %}
+            <span class="tabla-sectores__vacio">Sin asignar</span>
+            {% endif %}
+          </td>
           {% endif %}
-
-          <ul class="tarjeta__acciones">
-            <li>
-              <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
-                Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
-              </a>
-            </li>
-            <li>
-              {% if sector.activo %}
-              <form method="post" action="{{ url_for('sectores.desactivar', id_sector=sector.id) }}">
-                <button type="submit" class="btn">Desactivar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
-              </form>
-              {% else %}
-              <form method="post" action="{{ url_for('sectores.activar', id_sector=sector.id) }}">
-                <button type="submit" class="btn">Activar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
-              </form>
-              {% endif %}
-            </li>
-            <li>
-              <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
-                    onsubmit="return confirm('¿Eliminar este sector?')">
-                <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
-              </form>
-            </li>
-          </ul>
-        </footer>
-      </article>
-    </li>
-    {% endfor %}
-  </ul>
+          <td><span class="estado{% if not sector.activo %} estado--inactivo{% endif %}">{{ 'Activo' if sector.activo else 'Inactivo' }}</span></td>
+          {# en datetime va solo la fecha: isoformat() trae 6 digitos de microsegundos y el validador del W3C acepta hasta 3 #}
+          <td class="tabla-sectores__fecha"><time datetime="{{ sector.created_at.strftime('%Y-%m-%d') }}">{{ sector.created_at.strftime('%d/%m/%Y') }}</time></td>
+          <td>
+            <ul class="acciones">
+              <li>
+                <a href="{{ url_for('sectores.boton_modificar', id_sector=sector.id) }}" class="btn">
+                  Modificar<span class="visually-hidden"> {{ sector.nombre }}</span>
+                </a>
+              </li>
+              <li>
+                {% if sector.activo %}
+                <form method="post" action="{{ url_for('sectores.desactivar', id_sector=sector.id) }}">
+                  <button type="submit" class="btn">Desactivar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+                </form>
+                {% else %}
+                <form method="post" action="{{ url_for('sectores.activar', id_sector=sector.id) }}">
+                  <button type="submit" class="btn">Activar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+                </form>
+                {% endif %}
+              </li>
+              <li>
+                {# tojson escapa las comillas simples, por eso el atributo va entre simples aunque el nombre las tenga #}
+                <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
+                      onsubmit='return confirm({{ ("¿Eliminar el sector " ~ sector.nombre ~ "?") | tojson }})'>
+                  <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
+                </form>
+              </li>
+            </ul>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   {# los enlaces conservan la busqueda actual y cambian solo la pagina #}
   {% if paginas is defined and paginas > 1 %}
@@ -110,10 +161,10 @@
     {% endif %}
   </nav>
   {% endif %}
-  {% elif busqueda or estado %}
-  <p>No se encontró ningún sector con esos filtros.</p>
+  {% elif busqueda or estado or jefe_elegido %}
+  <p>No hay sectores que coincidan con esa búsqueda. Probá con otros filtros o <a href="{{ url_for('sectores.pagina_principal') }}">mostrá todos</a>.</p>
   {% else %}
-  <p>No hay sectores cargados.</p>
+  <p>Todavía no hay sectores cargados. <a href="{{ url_for('sectores.formulario_alta') }}">Creá el primero</a>.</p>
   {% endif %}
 </section>
 {% endblock %}

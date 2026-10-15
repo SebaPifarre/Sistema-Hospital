@@ -1,0 +1,100 @@
+import math
+from flask import Blueprint, request, jsonify, g
+from werkzeug.exceptions import BadRequest, NotFound
+
+from src.core.servicios.servicio_personal import ServicioPersonal as servicio
+from src.core.servicios.paginacion_service import Paginacion_Service
+from src.core.validaciones import validador_personal as validador
+from src.core.validaciones.validador_sector import validar_sector_existente
+from src.web.controllers.personal import leer_criterios
+from src.web.api.auth import requiere_permiso_api
+
+# endpoints de la API de personal, devuelven JSON
+# TODO(auth): las reglas del Jefe de Servicio (solo su sector, no tocar Residentes) van en el servicio (buscar_personal y demas)
+
+bp = Blueprint("api_personal", __name__)
+
+
+@bp.get("/personal")
+@requiere_permiso_api("personal_index")
+def get_personal():
+    return listar(validador.validar_consulta(g.usuario, leer_criterios()))
+
+
+@bp.get("/personal/<int:id_personal>")
+@requiere_permiso_api("personal_show")
+def get_persona(id_personal):
+    persona = obtener_persona(id_personal)
+    validador.validar_acceso_persona(g.usuario, persona)
+    return jsonify(data=persona.to_dict()), 200
+
+
+@bp.get("/sectores/<int:id_sector>/personal")
+@requiere_permiso_api("personal_index")
+def get_personal_de_sector(id_sector):
+    validador.validar_sector_del_usuario(g.usuario, id_sector)    # 403 si es un Jefe de Servicio de otro sector
+    validar_sector_existente(id_sector)
+    return listar({"sector_id": id_sector, "activo": True})
+
+
+@bp.post("/personal")
+@requiere_permiso_api("personal_new")
+def crear_persona():
+    datos = validador.validar_persona(validador.validar_datos_del_usuario(g.usuario, leer_cuerpo()))
+    persona = servicio.create_personal(**datos)
+    return jsonify(data=persona.to_dict()), 201
+
+
+@bp.put("/personal/<int:id_personal>")
+@requiere_permiso_api("personal_update")
+def modificar_persona(id_personal):
+    validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
+    cuerpo = validador.validar_datos_del_usuario(g.usuario, leer_cuerpo())
+    datos = validador.validar_persona(cuerpo, id_personal)   # se comporta igual que modificar en la app web
+    servicio.modify_personal(id_personal, **datos)
+    return jsonify(data=obtener_persona(id_personal).to_dict()), 200
+
+
+@bp.delete("/personal/<int:id_personal>")
+@requiere_permiso_api("personal_destroy")
+def desactivar_persona(id_personal):
+    # por ahora siempre se desactiva; no se borra de verdad porque todavia no se mira el historial de pedidos
+    validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
+    persona = servicio.deactivate_personal(id_personal)
+    return jsonify(data=persona.to_dict(), mensaje="Persona desactivada"), 200
+
+
+@bp.get("/personal/tipos")
+@requiere_permiso_api("personal_index")
+def get_tipos_personal():
+    return jsonify(data=[{"id": t.id, "nombre": t.nombre} for t in servicio.get_tipos_personal()]), 200
+
+
+@bp.get("/personal/menus")
+@requiere_permiso_api("personal_index")
+def get_menus():
+    return jsonify(data=[{"id": m.id, "nombre": m.name, "descripcion": m.descripcion} for m in servicio.get_menus()]), 200
+
+
+def obtener_persona(id_personal):
+    persona = servicio.get_personal_by_id(id_personal)
+    if persona is None:
+        raise NotFound("Persona no encontrada")
+    return persona
+
+
+def leer_cuerpo():
+    cuerpo = request.get_json(silent=True)
+    if not isinstance(cuerpo, dict):
+        raise BadRequest("Se esperaba un objeto JSON")
+    # el validador de la app web trabaja con texto (como llega de un formulario), asi que se pasan los valores a texto
+    return {clave: "" if valor is None else str(valor) for clave, valor in cuerpo.items()}
+
+
+def listar(criterios):
+    # igual que el listado de la app web: misma cantidad por pagina (configuracion del sistema)
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+    por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
+    personal, total = servicio.buscar_personal(criterios, pagina=pagina, por_pagina=por_pagina)
+    paginas = max(math.ceil(total / por_pagina), 1)
+    return jsonify(data=[p.to_dict() for p in personal], pagina=pagina, paginas=paginas, total=total), 200

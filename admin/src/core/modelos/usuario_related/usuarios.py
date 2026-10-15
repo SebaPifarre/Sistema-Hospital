@@ -22,8 +22,8 @@ class Usuario(BaseModel):
     nombre:  Mapped[str] = mapped_column(String(100))
     apellido:  Mapped[str] = mapped_column(String(100))
     dni:  Mapped[int] = mapped_column()
-    contrasenia:  Mapped[str] = mapped_column(String(100))
-    #activo:  Mapped[bool] = mapped_column()
+    contrasenia:  Mapped[str] = mapped_column(String())
+    bloqueado: Mapped[bool] = mapped_column(default=False)
     # Chequear si esto está bien (tipo x el 'opcional')
     sector_id: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=True)  # FK a la tabla de sectores, solo para JDS.
 

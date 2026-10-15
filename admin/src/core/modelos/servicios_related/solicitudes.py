@@ -9,6 +9,10 @@ from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
+from typing import TYPE_CHECKING
+from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
+if TYPE_CHECKING:
+    from src.core.modelos.servicios_related.pedido import Pedido
 
 class Solicitud(BaseModel):
     """

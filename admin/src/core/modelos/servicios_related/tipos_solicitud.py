@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
+
 class TipoSolicitud(BaseModel):
     """
     Representa la clasificación de una solicitud nominada.

@@ -25,9 +25,13 @@
             <img src="{{url_for('static', filename='images/logo-hospital-real.png')}}" alt="Logo del hospital">
         </a>
 
+        {# los botones de la cuenta solo con la sesion iniciada: sin sesion el nombre salia "None None" y cerrar sesion no tiene sentido #}
+        {% if session.get('user_id') %}
         <ul class="nav-links">
             <!-- Esta parte es todo para el loguito que va con los mensajes. -->
-            <a href="#" class="nav-btn">
+            <!-- va dentro de un li como los otros: un a suelto dentro de ul no es valido para el W3C -->
+            <li>
+              <a href="#" class="nav-btn">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
                      fill="none" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36,8 +40,9 @@
                 </svg>
                 Mensajes
               </a>
+            </li>
 
-            <li><a href="#" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>  
+            <li><a href="{{ url_for('auth.perfil') }}" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>
 
             <li>
                 <form method="post" action="{{ url_for('auth.logout') }}">
@@ -45,6 +50,7 @@
                 </form>
             </li>
         </ul>
+        {% endif %}
         
     </nav>
 
@@ -60,9 +66,14 @@
              <!-- lo del radio lo que hace es que el navegador se va a acordar de qué radio está marcado, y el css le da estilo con :checked. 
               Va a seguir marcdo al cerrar y abrir el menú, y cambia solo cuando se elige otra opción. -->
 
-            <li>
+            <!-- Sacamos radio, lo dejo comentado por ahoraa
+              <li>
                 <input type="radio" name="menu-opcion" id="op-usuarios" {% if request.blueprint not in ('sectores', 'personal', 'menus') %}checked{% endif %}>
                 <label for="op-usuarios">Gestión de usuarios</label>
+            </li>
+            -->
+            <li>
+                <a href="{{ url_for('usuarios.pagina_principal') }}" {% if request.blueprint == 'usuarios' %}aria-current="page"{% endif %}>Gestión de usuarios</a>
             </li>
             <li>
                 <a href="{{ url_for('sectores.pagina_principal') }}" {% if request.blueprint == 'sectores' %}aria-current="page"{% endif %}>Gestión de sectores</a>

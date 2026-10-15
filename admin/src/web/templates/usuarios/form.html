@@ -1,0 +1,85 @@
+{% extends "layout.html" %}
+
+{% set editando = request.endpoint.endswith("modificar") %}
+{% set titulo = "Modificar usuario" if editando else "Nuevo usuario" %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='usuarios.css') }}">
+{% endblock %}
+
+{% block content %}
+{# form-sector es la tarjeta de formulario que comparten los modulos (sectores, personal): asi se ven todos iguales.
+   Los mensajes de error los muestra el layout, arriba de la tarjeta #}
+<section class="form-sector" aria-labelledby="titulo-form">
+  <h1 id="titulo-form">{{ titulo }}</h1>
+
+  <form method="post" action="{{ accion }}">
+    <p class="campo">
+      <label for="nombre">Nombre <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="nombre" name="nombre"
+             value="{{ datos.nombre or '' }}"
+             required maxlength="100" autocomplete="given-name">
+    </p>
+
+    <p class="campo">
+      <label for="apellido">Apellido <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="apellido" name="apellido"
+             value="{{ datos.apellido or '' }}"
+             required maxlength="100" autocomplete="family-name">
+    </p>
+
+    <p class="campo">
+      <label for="dni">DNI <span class="campo__req">(obligatorio)</span></label>
+      <input type="text" id="dni" name="dni"
+             value="{{ datos.dni or '' }}"
+             required inputmode="numeric" pattern="[0-9]{7,8}" maxlength="8" autocomplete="off"
+             aria-describedby="dni-ayuda">
+      <span id="dni-ayuda" class="campo__ayuda">Solo números, sin puntos.</span>
+    </p>
+
+    <p class="campo">
+      <label for="correo_electronico">Correo electrónico <span class="campo__req">(obligatorio)</span></label>
+      <input type="email" id="correo_electronico" name="correo_electronico"
+             value="{{ datos.correo_electronico or '' }}"
+             required maxlength="100" autocomplete="email"
+             aria-describedby="correo-ayuda">
+      <span id="correo-ayuda" class="campo__ayuda">Hasta 100 caracteres. No puede repetirse con otro usuario.</span>
+    </p>
+
+    {% set rol_actual = (datos.rol_id | string) if datos.rol_id else '' %}
+    <p class="campo">
+      <label for="rol_id">Rol <span class="campo__req">(obligatorio)</span></label>
+      <select id="rol_id" name="rol_id" required>
+        <option value="" {% if not rol_actual %}selected{% endif %}>Seleccionar rol</option>
+        {% for rol in roles %}
+        <option value="{{ rol.id }}" {% if rol_actual == (rol.id | string) %}selected{% endif %}>{{ rol.rol }}</option>
+        {% endfor %}
+      </select>
+    </p>
+
+    <p class="campo">
+      <label for="contrasenia">
+        Contraseña
+        <span class="campo__req">({{ 'opcional' if editando else 'obligatoria' }})</span>
+      </label>
+      {# la contraseña nunca se vuelve a mostrar, ni siquiera si el formulario falla #}
+      <input type="password" id="contrasenia" name="contrasenia"
+             {% if not editando %}required{% endif %} minlength="8" autocomplete="new-password"
+             aria-describedby="contrasenia-ayuda">
+      <span id="contrasenia-ayuda" class="campo__ayuda">
+        {% if editando %}Dejala vacía para conservar la actual. Si la cambiás, debe tener al menos 8 caracteres.{% else %}Al menos 8 caracteres.{% endif %}
+      </span>
+    </p>
+
+    {# el boton dice lo que hace, igual que el mensaje que aparece despues ("Usuario creado", "Usuario modificado") #}
+    <p class="form-sector__acciones">
+      <button type="submit" class="btn btn--primario">{{ 'Guardar cambios' if editando else 'Crear usuario' }}</button>
+      <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
+    </p>
+  </form>
+</section>
+{% endblock %}

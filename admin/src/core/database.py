@@ -54,6 +54,7 @@ def reset_db():
     seed_tipos_personal()
     seed_menus()
     seed_tipos_de_comida()
+    seed_Configuracion()
     seed_roles()
     seed_admin()
     seed_permisos()

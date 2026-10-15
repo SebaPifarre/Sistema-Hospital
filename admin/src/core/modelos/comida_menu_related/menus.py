@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
+
 class Menu(BaseModel):
     """
     Representa un tipo de menú disponible en el sistema.

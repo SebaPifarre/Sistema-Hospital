@@ -6,6 +6,7 @@ from sqlalchemy.orm  import Mapped, mapped_column, relationship
 if TYPE_CHECKING:   # Es para que no marque cupos en amarillo nomas
     from src.core.modelos.sector_related.cupos import Cupo
 
+
 class Sector(BaseModel):
     """
     Representa un sector o servicio del hospital.
@@ -32,3 +33,6 @@ class Sector(BaseModel):
             dict: Diccionario con los datos del sector.
         """
         return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "estado": "activo" if self.activo else "inactivo"}
+
+    def to_dict_completo(self):
+        return {**self.to_dict(), "fecha_creacion": self.created_at.isoformat(), "fecha_modificacion": self.updated_at.isoformat()}

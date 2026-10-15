@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, ForeignKey, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
+
 class RolePermission(BaseModel):
     """
     Representa la asociación entre un rol y un permiso del sistema.
