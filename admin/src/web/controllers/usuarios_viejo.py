@@ -1,8 +1,6 @@
-from flask import Blueprint, render_template, redirect, request, flash, url_for
+'''from flask import Blueprint, render_template, redirect, request, flash, url_for
 from src.core.validaciones.validador_usuario import validar_campos, validar_act
 from src.web.handlers.roles import requiere_permiso
-from src.core.servicios.     import usuario_servicio
-
 usuarios_bp=Blueprint("usuarios",__name__, url_prefix="/usuarios")
 servicio = usuario_servicio()
 
@@ -129,4 +127,4 @@ def eliminar_usuario(usuario_id):
         return redirect(url_for("usuario.listar_usuarios"))
     except Exception as e:
      flash(f"error en el servidor : {str(e)}")
-     return redirect(url_for('usuario.listar_usuarios'))
+     return redirect(url_for('usuario.listar_usuarios'))'''
