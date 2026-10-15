@@ -1,5 +1,6 @@
 from core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 from core.modelos.servicios_related.pedido import Pedido
+from core.modelos.servicios_related.estados import Estado
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
@@ -39,6 +40,7 @@ class Solicitud(BaseModel):
     # Relationships
     tipo_comida: Mapped["TipoDeComida"] = relationship()
     pedido: Mapped["Pedido"] = relationship(back_populates="solicitudes")
+    estado: Mapped["Estado"] = relationship("Estado")
 
     def to_dict(self):
         return {
