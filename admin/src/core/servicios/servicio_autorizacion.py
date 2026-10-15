@@ -235,6 +235,8 @@ class ServicioAutorizacion:
             "estado": pedido.estado.nombre,
             "sector": pedido.sector.nombre,
 
+            "motivo_rechazo": pedido.motivo_rechazo,
+
             "solicitudes": solicitudes,
 
             # Cantidades pedidas.
