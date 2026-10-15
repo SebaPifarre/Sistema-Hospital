@@ -27,7 +27,7 @@ def validar_autorizacon(datos):
             raise ValueError("El formato de las solicitudes es inválido.")
         
         solicitud_id = solicitud.get("solicitud_id")
-        # autorizada = solicitud.get("autorizada")
+        autorizada = solicitud.get("autorizada")
 
         if type(solicitud_id) is not int or solicitud_id < 0:
             raise ValueError("El id de una solicitud no es válido.")

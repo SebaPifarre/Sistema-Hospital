@@ -372,3 +372,96 @@ class ServicioAutorizacion:
             raise NotFound("El pedido solicitado no existe.")
         
         return self._serializar_pedido(pedido)
+    
+
+
+    def autorizar_pedido(self, pedido_id: int, solicitudes_recibidas: list) -> dict:
+        """
+            Autoriza un pedido actualizando individualmente sus solicitudes.
+
+            Args:
+                pedido_id (int): Identificador del pedido.
+                solicitudes_recibidas (list): Lista de solicitudes con su ID
+                    y la decisión de autorización correspondiente.
+
+            Returns:
+                dict: Pedido actualizado con sus solicitudes y cantidades.
+
+            Raises:
+                NotFound: Si el pedido no existe.
+                Conflict: Si el pedido ya fue autorizado o rechazado.
+                ValueError: Si las solicitudes no corresponden al pedido
+                    o no se informa una decisión para todas ellas.
+        """
+
+        # Busco el pedido
+        pedido = db.session.get(Pedido, pedido_id)
+
+        if pedido is None: 
+            raise NotFound("El pedido solicitado no existe.")
+        
+        if pedido.estado.nombre.casefold() != "confirmado":
+            raise Conflict("El pedido ya fue autorizado o rechazado.")
+        
+        # Busco los datos necesarios.
+
+        # Me tengo que guardar los ids de los estados. Para eso: 
+        estados = (
+            db.session.query(Estado)
+            .filter(
+                func.lower(Estado.nombre).in_([
+                    "autorizado",
+                    "rechazado"
+                ])
+            ).all()
+        )
+
+        mapa_estados = {
+            estado.nombre.casefold(): estado.id
+            for estado in estados
+        }
+
+        if not {"autorizado", "rechazado"}.issubset(mapa_estados):
+            raise RuntimeError("No están configurados los estados necesarios.")
+        
+        # Obtengo las solicitudes originales del pedido:
+        solicitudes_originales = {
+            solicitud.id: solicitud
+            for solicitud in pedido.solicitudes
+        }
+
+        ids_originales = set(solicitudes_originales.keys())
+
+        ids_recibidos = {
+            solicitud["solicitud_id"]
+            for solicitud in solicitudes_recibidas
+        }
+
+        # Chequeo que las solis pertenezcan al pedido.
+        if not ids_recibidos.issubset(ids_originales):
+            raise ValueError("Se intentó operar sobre una solicitud que no pertenece al pedido.")
+        
+        # Check que se haya decidido sobre todas las solicitudes.
+        if ids_recibidos != ids_originales:
+            raise ValueError("Debe indicar una decisión para todas las solicitudes del pedido.")
+        
+        try:
+            for solicitud_recibida in solicitudes_recibidas:
+
+                solicitud = solicitudes_originales[solicitud_recibida["solicitud_id"]]
+
+                if solicitud_recibida["autorizada"]:
+                    solicitud.id_estado = mapa_estados["autorizado"]
+                else:
+                    solicitud.id_estado = mapa_estados["rechazado"]
+
+            # Actualizo el estado gral del pedido.
+            pedido.id_estado = mapa_estados["autorizado"]
+
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+
+        # Retorno el pedido actualizado.
+        return self.obtener_detalle(pedido_id)
