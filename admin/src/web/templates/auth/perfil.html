@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+
+{% block title %}Mis datos{% endblock %}
+
+{% block head %}
+{{ super() }}
+{# misma ficha que el detalle de usuarios (usuarios.css): el perfil y el detalle se ven iguales #}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='usuarios.css') }}">
+{% endblock %}
+
+{% block content %}
+<article class="detalle-usuario" aria-labelledby="titulo-perfil">
+  <div class="detalle-usuario__tarjeta">
+    <header class="detalle-usuario__encabezado">
+      <h1 id="titulo-perfil">{{ usuario.nombre }} {{ usuario.apellido }}</h1>
+    </header>
+
+    {# dl: la etiqueta para pares nombre/valor. La contraseña no se muestra nunca (lo pide el enunciado) #}
+    <dl class="detalle-usuario__datos">
+      <div class="detalle-usuario__dato">
+        <dt>Correo electrónico</dt>
+        <dd>{{ usuario.correo_electronico }}</dd>
+      </div>
+      <div class="detalle-usuario__dato">
+        <dt>DNI</dt>
+        {# con puntos de miles, como se escribe en Argentina #}
+        <dd>{{ '{:,}'.format(usuario.dni).replace(',', '.') }}</dd>
+      </div>
+      <div class="detalle-usuario__dato">
+        <dt>Rol</dt>
+        <dd>{{ usuario.tipo_usuario.rol }}</dd>
+      </div>
+      {# el sector solo corresponde a los Jefes de Servicio #}
+      {% if usuario.tipo_usuario.rol == 'Jefe de Servicio' %}
+      <div class="detalle-usuario__dato">
+        <dt>Sector</dt>
+        <dd>{% if sector %}{{ sector.nombre }}{% else %}<span class="detalle-usuario__vacio">Sin sector asignado</span>{% endif %}</dd>
+      </div>
+      {% endif %}
+      <div class="detalle-usuario__dato">
+        <dt>Usuario desde</dt>
+        <dd><time datetime="{{ usuario.created_at.strftime('%Y-%m-%d') }}">{{ usuario.created_at.strftime('%d/%m/%Y') }}</time></dd>
+      </div>
+    </dl>
+  </div>
+</article>
+{% endblock %}

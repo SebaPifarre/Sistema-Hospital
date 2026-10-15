@@ -1,6 +1,7 @@
 from flask import Blueprint, abort, flash,request, redirect, render_template, session, url_for
 from functools import wraps
 from src.core.servicios.servicio_roles import servicio_roles
+from src.core.servicios.servicio_sectores import ServicioSector as servicio_sector
 from src.core.database import db
 from src.core.modelos import Usuario
 from sqlalchemy import select
@@ -52,6 +53,18 @@ def requiere_permiso(*nombres_permisos):
 @auth_bp.get('/login/')
 def login():
     return render_template('auth/login.html')
+
+@auth_bp.get('/perfil/')
+@login_requerido
+def perfil():
+    id_usuario = session['user_id']
+    usuario = obtener_usuario_id(id_usuario)
+    if (usuario.sector_id):
+        sector = servicio_sector.get_sector_by_id(usuario.sector_id)
+    else:
+        sector = None
+    return render_template('auth/perfil.html', usuario=usuario, sector=sector)
+
 
 @auth_bp.post('/authenticate')
 def authenticate():
