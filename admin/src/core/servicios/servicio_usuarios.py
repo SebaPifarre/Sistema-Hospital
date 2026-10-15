@@ -14,13 +14,10 @@ from sqlalchemy import exists, select, update, func, or_
 CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id'}
 
 FILTROS_PERMITIDOS = {
-    'texto': lambda v: or_(
-        Usuario.nombre.ilike(f"%{v}%"), 
-        Usuario.apellido.ilike(f"%{v}%"), 
-        Usuario.correo_electronico.ilike(f"%{v}%"),
-    ),
     'dni': lambda v: Usuario.dni == v,
-    'activo': lambda v: Usuario.borrado_logico == (not v),  
+    'nombre': lambda v: or_(Usuario.nombre.ilike(f"%{v}%"), Usuario.apellido.ilike(f"%{v}%")),
+    'correo': lambda v: Usuario.correo_electronico.ilike(f"%{v}%"),
+    'estado': lambda v: Usuario.bloqueado == (not v),  
     'rol_id': lambda v: Usuario.rol_id == v, 
     'sector_id': lambda v: Usuario.sector_id == v
     }

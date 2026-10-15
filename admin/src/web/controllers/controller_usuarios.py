@@ -5,6 +5,7 @@ from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
+from src.core.servicios.servicio_sectores import ServicioSector
 from src.web.controllers.auth import requiere_permiso
 from src.core.database import db
 import math
@@ -27,7 +28,9 @@ ENDPOINTS_FORMULARIO = ("usuarios.dar_de_alta", "usuarios.modificar")
 @requiere_permiso("user_index")
 def pagina_principal():
     pagina, usuarios, total, paginas = recibir_configuraciones()
-    return render_template("usuarios/index.html", usuarios=usuarios, total=total, pagina=pagina, paginas=paginas)
+    return render_template("usuarios/index.html", usuarios=usuarios, total=total, pagina=pagina, paginas=paginas,
+                           roles=servicio_roles.obtener_roles(),
+                            sectores=ServicioSector.get_all_sectores())
 
 
 @bp.get("/nuevo/")
@@ -165,11 +168,13 @@ def leer_form():
 def recibir_configuraciones():
     filtros = {
         "nombre": request.args.get("nombre", "").strip() or None,
-        "activo": {"activo": True, "inactivo": False}.get(request.args.get("estado"))
+        "correo": request.args.get("correo", "").strip() or None,
+        "dni": request.args.get("dni", type=int),
+        "estado": {"activo": True, "inactivo": False}.get(request.args.get("estado")),
+        "rol_id": request.args.get("rol", type=int),
+        "sector_id": request.args.get("sector", type=int),
     }
     sort_by = request.args.get("sort_by", "apellido")
-    if sort_by not in CAMPOS_ORDENABLES:
-        sort_by = "apellido"
     order = "desc" if request.args.get("order") == "desc" else "asc"
     pagina = max(request.args.get("pagina", 1, type=int), 1)
 
