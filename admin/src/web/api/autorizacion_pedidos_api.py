@@ -85,6 +85,13 @@ def listar_pedidos_pendientes_autorizados():
         '''
 
         resultados = servicio.listar_pedidos(inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, POR_PAGINA)
+
+        '''if resultados.pedidos.length == 0:
+
+
+            // Mostrar mensaje: "No hay pedidos registrados en este período."
+        '''
+        
         #jsonificar resultados.
         return jsonify(resultados), 200
     
