@@ -5,14 +5,17 @@ from src.core.database import db
 from src.core.modelos import Usuario
 from werkzeug.exceptions import HTTPException
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
+import logging
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
+logger = logging.getLogger(__name__)
 
 def login_requerido(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
             flash('Debe iniciar sesión para acceder a esta página.', 'error')
+            logger.warning("Intento de acceso sin sesión iniciada.")
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated_function
@@ -33,6 +36,7 @@ def requiere_permiso(*nombres_permisos):
         def funcion_decorada(*args, **kwargs):
             if 'user_id' not in session:
                 flash("debes iniciar sesión para acceder a esta sección.")
+                logger.warning("Intento de acceso sin sesión iniciada.")
                 return redirect(url_for('auth.login'))
             #seba aca saca estas lineas de codigo y agarra el rol directamente de la sesion (no se como le pusiste al rol)
             usuario_id = session['user_id']

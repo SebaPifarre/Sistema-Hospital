@@ -10,9 +10,10 @@ from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones import validador_personal as validador
 from src.core.validaciones import validador_csv
 from src.web.controllers.auth import requiere_permiso, obtener_usuario_id
-
+import logging
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
+logger = logging.getLogger(__name__)
 
 ORDENES = ("apellido", "dni", "fecha")
 SENTIDOS = ("asc", "desc")
@@ -52,6 +53,7 @@ def dar_de_alta():
     try:
         datos = validador.validar_persona(request.form)
     except HTTPException as e:
+        logger.error("Error al crear personal: %s", e.description)
         flash(e.description, "error")
         return render_template("personal/form.html", datos=request.form, accion=url_for("personal.dar_de_alta"),
                                **catalogos_formulario()), e.code
@@ -67,6 +69,7 @@ def boton_modificar(id_personal):
     persona = servicio.get_personal_by_id(id_personal)
     if persona is None:
         flash("Personal no encontrado", "error")
+        logger.warning("Intento de modificar personal inexistente con id %s", id_personal)
         return redirect(url_for("personal.pagina_principal"))
 
     return render_template("personal/form.html", datos=persona,
@@ -84,6 +87,7 @@ def modificar(id_personal):
     try:
         datos = validador.validar_persona(request.form, id_personal)
     except HTTPException as e:
+        logger.error("Error al modificar personal con id %s: %s", id_personal, e.description)
         flash(e.description, "error")
         return render_template("personal/form.html", datos=request.form,
                                accion=url_for("personal.modificar", id_personal=id_personal),
@@ -111,6 +115,7 @@ def importar():
         filas = validador_csv.validar_csv(request.files.get("archivo"))
     except HTTPException as e:    # el archivo no tiene el formato de la plantilla: no se importa nada
         flash(e.description, "error")
+        logger.error("Error al importar CSV de personal: %s", e.description)
         return render_template("personal/importar.html"), e.code
 
     resultado = ImportacionPersonal.importar_personal(filas)
@@ -126,6 +131,7 @@ def descargar_rechazadas():
     filas = [dict(zip(validador_csv.COLUMNAS, valores)) for valores in zip(*listas)]
     if not filas:
         flash("No hay filas rechazadas para descargar", "error")
+        logger.warning("Intento de descargar CSV de rechazadas sin filas")
         return redirect(url_for("personal.formulario_importar"))
 
     return Response(
