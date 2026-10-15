@@ -1,7 +1,7 @@
 from flask import Blueprint, g, request, jsonify, session
 from src.core.servicios import servicio_autorizacion
 from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentacion
-from werkzeug.exceptions import Conflict, HTTPException
+from werkzeug.exceptions import NotFound
 from flask import current_app
 from datetime import date
 
@@ -159,8 +159,11 @@ def obtener_detalle(pedido_id):
             ]
         }'''
 
-        pedido = g.pedido
-        return jsonify(pedido.to_dict()), 200
+        pedido = servicio.obtener_detalle(pedido_id)
+        return jsonify(pedido), 200
+    
+    except NotFound as nf:
+        return jsonify({"error": nf.description}), 404
    
     except Exception as e:
         current_app.logger.exception(
