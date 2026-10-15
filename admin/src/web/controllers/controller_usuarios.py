@@ -5,6 +5,7 @@ from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
+from src.web.handlers.roles import requiere_permiso
 import math
 
 # endpoints de la pagina, devuelven HTML
@@ -19,17 +20,20 @@ ENDPOINTS_FORMULARIO = ("usuarios.dar_de_alta", "usuarios.modificar")
 
 
 @bp.get("/")
+@requiere_permiso("user_index")
 def pagina_principal():
     pagina, usuarios, total, paginas = recibir_configuraciones()
     return render_template("usuarios/index.html", usuarios=usuarios, total=total, pagina=pagina, paginas=paginas)
 
 
 @bp.get("/nuevo/")
+@requiere_permiso("user_create")
 def formulario_alta():
     return render_template("usuarios/form.html", datos={}, roles=servicio_roles.obtener_roles(), accion=url_for("usuarios.dar_de_alta"))
 
 
 @bp.post("/nuevo/")
+@requiere_permiso("user_create")
 def dar_de_alta():
     datos = leer_form()
     validador_usuario.validar_campos(datos,True)
@@ -40,8 +44,15 @@ def dar_de_alta():
     flash("Usuario creado exitosamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))
 
+@bp.get("/<int:id_usuario>/")
+@requiere_permiso("user_show")
+def detalle(id_usuario):
+    validador_usuario.validar_usuario(id_usuario)
+    usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
+    return render_template("usuarios/detalle.html", usuario=usuario)
 
 @bp.get("/<int:id_usuario>/modificar/")
+@requiere_permiso("user_update")
 def boton_modificar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     usuario_modificar = servicio_usuarios.obtener_usuario_id(id_usuario)
@@ -49,6 +60,7 @@ def boton_modificar(id_usuario):
 
 
 @bp.post("/<int:id_usuario>/modificar/")
+@requiere_permiso("user_update")
 def modificar(id_usuario):
     datos = leer_form()
     validador_usuario.validar_id(id_usuario)
@@ -63,6 +75,7 @@ def modificar(id_usuario):
 
 
 @bp.post("/<int:id_usuario>/eliminar/")
+@requiere_permiso('user_destroy')
 def eliminar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     validador_usuario.validar_no_admin(id_usuario)
@@ -74,6 +87,7 @@ def eliminar(id_usuario):
 
 
 @bp.post("/<int:id_usuario>/activar/")
+@requiere_permiso("user_block")
 def activar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     servicio_usuarios.desbloquear_usuario(id_usuario)
@@ -82,6 +96,7 @@ def activar(id_usuario):
 
 
 @bp.post("/<int:id_usuario>/desactivar/")
+@requiere_permiso("user_block")
 def desactivar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     validador_usuario.validar_no_admin(id_usuario)
@@ -89,23 +104,24 @@ def desactivar(id_usuario):
     flash("Usuario desactivado correctamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))
 
+ 
+
+
 
 # manejadores de errores: reemplazan a los try/except de cada vista
 
-@bp.errorhandler(HTTPException)    # cubre BadRequest, NotFound, Conflict, UnprocessableEntity, etc.
+@bp.errorhandler(HTTPException)
 def error_http(e):
     return responder_error(e.description, e.code)
 
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(e):
-    current_app.logger.exception(e)    # el detalle va al log, no al usuario
     return responder_error("Error al conectarse con la base de datos.", 500)
 
 
 @bp.errorhandler(Exception)
 def error_inesperado(e):
-    current_app.logger.exception(e)
     return responder_error("Error inesperado en el sistema.", 500)
 
 
