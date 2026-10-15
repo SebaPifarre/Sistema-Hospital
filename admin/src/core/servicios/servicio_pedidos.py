@@ -630,7 +630,7 @@ class ServicioPedido:
                         restantes -= 1
 
                     else: 
-                        solicitud.id_tipo_solicitud = id_excepcion
+                        soli_com.id_tipo_solicitud = id_excepcion
 
 
             session.flush() # Ejecuta los INSERT;
