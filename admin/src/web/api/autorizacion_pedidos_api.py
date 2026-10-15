@@ -111,6 +111,67 @@ def listar_pedidos_pendientes_autorizados():
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["GET"])
 @requiere_servicio_alimentacion()
 def obtener_detalle(pedido_id):
+
+    # Se comprueba que pedido_id es un int mediante el <int:pedido_id> de la ruta.
+    try:
+
+        ''' Voy a retornar algo con la estructura:
+        {
+            "pedido_id": 15,
+            "fecha_inicio": "2026-10-15",
+            "fecha_fin": "2026-10-15",
+            "estado": "autorizado",
+            "sector": "Clínica Médica",
+
+            "detalle": {
+                "desayuno": {
+                    "general": {
+                        "cantidad_pedida": 2,
+                        "cantidad_autorizada": 2
+                    },
+                    "vegetariano": {
+                        "cantidad_pedida": 1,
+                        "cantidad_autorizada": 0
+                    }
+                },
+                "almuerzo": {
+                    "general": {
+                        "cantidad_pedida": 1,
+                        "cantidad_autorizada": 1
+                    },
+                    "celiaco": {
+                        "cantidad_pedida": 2,
+                        "cantidad_autorizada": 1
+                    }
+                }
+            },
+
+            "solicitudes": [
+                {
+                    "solicitud_id": 1,
+                    "id_personal": 23,
+                    "nombre": "Ana",
+                    "apellido": "García",
+                    "tipo_comida": "Desayuno",
+                    "tipo_menu": "General",
+                    "estado": "Autorizado"
+                }
+            ]
+        }'''
+
+        pedido = g.pedido
+        return jsonify(pedido.to_dict()), 200
+   
+    except Exception as e:
+        current_app.logger.exception(
+            "Error inesperado al obtener el pedido %s",
+            pedido_id
+        )
+        
+        return jsonify({"error": f"Ocurrió un error interno al obtener el pedido"}), 500
+    
+
+
     pass
 
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["PUT"])

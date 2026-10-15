@@ -281,3 +281,24 @@ class ServicioAutorizacion:
         return user.tipo_usuario.nombre.casefold() == "servicio de alimentación"
          
         
+    def obtener_detalle(self, pedido_id: int) -> dict:
+        """
+            Obtiene el detalle de un pedido para su autorización.
+
+            Args:
+                pedido_id (int): Identificador del pedido.
+
+            Returns:
+                dict: Datos del pedido y sus solicitudes nominadas.
+
+            Raises:
+                NotFound: Si el pedido no existe.
+        """
+
+        # Busco el pedido x su clave primaria.
+        pedido = db.session.get(Pedido, pedido_id)
+
+        if pedido is None: 
+            raise NotFound("El pedido solicitado no existe.")
+        
+        return self._serializar_pedido(pedido)
