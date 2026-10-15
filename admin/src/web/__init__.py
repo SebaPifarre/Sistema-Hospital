@@ -8,6 +8,7 @@ from src.core.database import db
 from sqlalchemy.exc import ProgrammingError
 from src.web.controllers.auth import auth_bp, obtener_usuario_id
 from src.config import config
+from src.core.logs import configurar_logs
 
 server_session = Session()
 from src.config import config
@@ -22,6 +23,8 @@ def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
+
+    configurar_logs()
 
     database.init_app(app)
     server_session.init_app(app)
