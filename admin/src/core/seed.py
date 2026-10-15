@@ -1,4 +1,4 @@
-# Personal
+from src.core.modelos import Rol, Permission, RolePermission
 from src.core.database import db, commit
 from sqlalchemy import select
 import bcrypt
@@ -72,10 +72,41 @@ def seed_admin():
     commit()
 
 # Permisos
-PERMISOS = ("user_index", "user_new", "user_update", "user_destroy", "user_show",
-            "sector_index", "sector_show", "sector_new", "sector_update", "sector_destroy",
-            "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
-            "cupo_index", "cupo_show", "cupo_index", "cupo_new", "cupo_update", "cupo_destroy")
+PERMISOS = (
+    "user_index", "user_show", "user_new", "user_update", "user_destroy", "user_block",
+    "sector_index", "sector_show", "sector_new", "sector_update", "sector_destroy",
+    "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
+    "cupo_index", "cupo_show", "cupo_new", "cupo_update", "cupo_destroy",
+    "pedido_index", "pedido_show", "pedido_new", "pedido_update", "pedido_destroy",
+    "autorizacion_index", "autorizacion_show", "autorizacion_update", "autorizacion_reject",
+    "comida_index", "comida_show", "entrega_index", "entrega_show", "entrega_new",
+    "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
+    "configuracion_show", "configuracion_update",
+)
+
+PERMISOS_POR_ROL = {
+    "Servicio Alimentación": (
+        "sector_index", "sector_show",
+        "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
+        "cupo_index", "cupo_show", "cupo_new", "cupo_update", "cupo_destroy",
+        "autorizacion_index", "autorizacion_show", "autorizacion_update", "autorizacion_reject",
+        "comida_index", "comida_show", "entrega_index", "entrega_show",
+        "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
+    ),
+    "Sector Comedor": (
+        "sector_index", "sector_show",
+        "personal_index", "personal_show",
+        "cupo_index", "cupo_show",
+        "comida_index", "comida_show", "entrega_index", "entrega_show", "entrega_new",
+    ),
+    "Jefe de Servicio": (
+        "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
+        "cupo_index", "cupo_show",
+        "pedido_index", "pedido_show", "pedido_new", "pedido_update", "pedido_destroy",
+        "resumen_pedido",
+    ),
+}
+
 
 def seed_permisos():
     from src.core.modelos import Permission
@@ -87,7 +118,6 @@ def seed_permisos():
 
 def seed_permisos_admin():
     # el admin tiene todos los permisos que existan
-    from src.core.modelos import Rol, Permission, RolePermission
     rol_admin = db.session.scalar(select(Rol).where(Rol.rol == "Admin"))
     for permiso in db.session.scalars(select(Permission)).all():
         existente = db.session.scalar(select(RolePermission).where(
@@ -95,6 +125,17 @@ def seed_permisos_admin():
         if existente is None:
             db.session.add(RolePermission(role_id=rol_admin.id, permission_id=permiso.id))
     commit()
+
+def seed_permisos_roles():
+    for nombre_rol, permisos in PERMISOS_POR_ROL.items():
+        rol_actual = db.session.scalar(select(Rol).where(nombre_rol == Rol.rol))
+        for p in permisos:
+            permiso = db.session.scalar(select(Permission).where(Permission.rol == p))
+            ya_existia = db.session.scalar(select(RolePermission).where(RolePermission.role_id == rol_actual.id, RolePermission.permission_id == permiso.id))
+            if (ya_existia is None):
+                db.session.add(RolePermission(role_id=rol_actual.id, permission_id=permiso.id))
+    commit()
+
 def seed_Configuracion():
     from src.core.modelos.configuracion.mantenimiento import Mantenimiento
     from src.core.modelos.configuracion.paginacion import Paginacion

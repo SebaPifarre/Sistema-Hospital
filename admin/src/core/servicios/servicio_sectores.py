@@ -2,16 +2,16 @@ from src.core.modelos.usuario_related.roles import Rol
 from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.usuario_related.usuarios import Usuario
 from src.core.modelos.servicios_related.pedido import Pedido
-from sqlalchemy import select, func, and_, exists
+from src.core.validaciones.utils import NUMERO_MAXIMO_POSTGRE
+from sqlalchemy import select, func, and_, exists, false
 from src.core.database import db, commit
 import math
-
-NUMERO_MAXIMO_POSTGRE = 2147483647
 
 FILTROS = {
     "nombre": lambda v: (Sector.nombre.icontains(v, autoescape=True)),
     "activo": lambda v: (Sector.activo == v),
     "jefe": lambda v: (Sector.id.in_(select(Usuario.sector_id).where(Usuario.id == v, Usuario.borrado_logico == False)))
+                        if (0 < v <= NUMERO_MAXIMO_POSTGRE) else false()
 }
 
 ORDENES = {
@@ -43,6 +43,8 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return aux
 
     def get_jefes_del_sector(id_sector):
+        if (id_sector > NUMERO_MAXIMO_POSTGRE):
+            return []
         return db.session.scalars(select(Usuario).where(Usuario.sector_id == id_sector, Usuario.borrado_logico == False)
                                   .order_by(Usuario.apellido, Usuario.nombre)).all()
 
@@ -74,18 +76,18 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return sector_nuevo
 
     def get_jefes_by_id(ids):
+        ids = [i for i in ids if 0 < i <= NUMERO_MAXIMO_POSTGRE]
         return db.session.scalars(select(Usuario).where(Usuario.id.in_(ids), Usuario.borrado_logico == False)).all()
         
     def asociate_jefes_de_servicio(id_sector, ids_jefes):
         for jefe in ServicioSector.get_jefes_by_id(ids_jefes):
             jefe.sector_id = id_sector
 
-
     def delete_sector(id):
         sector_eliminar = ServicioSector.get_sector_by_id(id)
         if sector_eliminar is None:
             return False
-        sector_eliminar.borrado_logico = True;
+        sector_eliminar.borrado_logico = True
         commit()
         return True
 
@@ -116,9 +118,6 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return sector
 
     def sector_tiene_usuarios(id_sector):
-
-        # TODO: agregar usuarios no bloqueados cuando se mergee
-
         return db.session.scalar(select(exists().where(and_(Usuario.sector_id == id_sector, Usuario.borrado_logico == False))))
 
     def sector_tiene_pedidos(id_sector):

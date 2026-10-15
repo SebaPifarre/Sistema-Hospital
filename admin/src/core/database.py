@@ -32,22 +32,12 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
 
 def reset_db():
     import src.core.modelos
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_Configuracion, seed_Periodicidad, seed_Estado, seed_admin, seed_permisos, seed_permisos_admin, seed_roles
     BaseModel.metadata.drop_all(db.engine)
-    BaseModel.metadata.create_all(db.engine)
-    seed_tipos_personal()
-    seed_menus()
-    seed_tipos_de_comida()
-    seed_Configuracion()
-    seed_roles()
-    seed_admin()
-    seed_permisos()
-    seed_permisos_admin()
-
+    init_db()
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_Configuracion, seed_Periodicidad, seed_Estado, seed_roles, seed_permisos_admin,seed_permisos,seed_admin
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_Configuracion, seed_Periodicidad, seed_Estado, seed_roles, seed_permisos_admin,seed_permisos,seed_admin, seed_permisos_roles
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
@@ -57,7 +47,6 @@ def init_db():
     seed_permisos()
     seed_permisos_admin()
     seed_Configuracion()
-    seed_Periodicidad()
     seed_Estado()
     seed_Periodicidad()
-    seed_Estado
+    seed_permisos_roles()
