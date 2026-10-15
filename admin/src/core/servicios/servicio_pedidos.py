@@ -40,7 +40,7 @@ class ServicioPedido:
     def _es_residente(self, persona: Personal) -> bool:
         """Verifica si una persona pertenece al tipo de personal Residente."""
 
-        if persona.tipo_personal == "Residente":
+        if persona.tipo_personal.nombre.casefold() == "residente":
             return True
         return False
         
@@ -77,7 +77,7 @@ class ServicioPedido:
             elif not p.activo:
                 errores.append(f"El personal con id {id_personal} está inactivo.")
 
-            elif ((not ServicioPedido._es_residente(p)) and (p.sector_id != sector.id)):
+            elif ((not self._es_residente(p)) and (p.sector_id != sector.id)):
                 errores.append(f"El personal con id {id_personal} no pertenece al sector {sector.nombre}.")
 
         if errores: 
@@ -349,7 +349,7 @@ class ServicioPedido:
                                 id_sector = sector.id,
                                 id_personal = persona_id,
                                 id_tipo_comida = id_comida,
-                                id_menu = personas[persona_id].id_menu, 
+                                id_menu = personas[persona_id].menu_id, 
                                 id_estado = id_confirmado,
                                 id_tipo_solicitud = id_regular if es_regular else id_excepcion,
                                 fecha_para_retiro = fecha,
