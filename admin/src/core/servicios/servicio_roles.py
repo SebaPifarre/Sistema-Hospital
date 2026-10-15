@@ -1,5 +1,4 @@
-
-from src.core.modelos import Rol, Permission, RolePermission
+from src.core.modelos import Rol, Permission, RolePermission, Usuario
 from sqlalchemy import select, func
 from src.core.database import db
 
@@ -36,3 +35,16 @@ class  servicio_roles:
      return db.session.scalar(stmt) == len(nombres)
    except Exception as e:
      raise Exception(f"error interno : {(e)}")
+
+ @staticmethod
+ def obtener_usuario_si_es_jefe(usuario_id: int) -> Usuario | None:
+    stmt = (
+        select(Usuario)
+        .join(Rol, Usuario.rol_id == Rol.id)
+        .where(
+            Usuario.id == usuario_id,
+            Rol.rol == 'jefe de servicio' 
+        )
+    )
+    usuario = db.session.execute(stmt).scalars().first()
+    return usuario
