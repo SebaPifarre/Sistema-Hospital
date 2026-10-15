@@ -22,7 +22,7 @@ POR_PAGINA = paginacion.obtener_paginacion()
 
 
 @bp.get('/')
-@requiere_permiso_api('comedor')
+@requiere_permiso_api('comida_show')
 def consultar_comidas():
     fecha = request.args.get('fecha')
     dni = request.args.get('dni')
@@ -70,7 +70,7 @@ def consultar_comidas():
 
 
 @bp.get('/sectores')
-@requiere_permiso_api('comedor')
+@requiere_permiso_api('comida_index')
 def listar_sectores():
     sectores = ServicioSector.get_all_sectores()
     resultado = [{ "nombre": s.nombre} for s in sectores]
@@ -78,15 +78,14 @@ def listar_sectores():
  
 
 @bp.get('/tipos-comida')
-@requiere_permiso_api('comedor')
+@requiere_permiso_api('comida_index')
 def listar_tipos_comida():
-   
     tipos = ServicioTipoComida.get_all_tipos_de_comida()
     resultado = [{ "nombre": t.tpo} for t in tipos]
     return jsonify(resultado), 200
   
 @bp.get('/<int:dni>')
-@requiere_permiso_api('comida')
+@requiere_permiso_api('comida_show')
 def buscar_por_dni(person_id):
     fecha = request.args.get('fecha')
     if not fecha:

@@ -10,7 +10,7 @@ servicio=ResumenService()
 
 
 @bp.get('/requests')
-@requiere_permiso_api('resumen_comidas')
+@requiere_permiso_api('resumen_pedido')
 def resumen_pedidos():
     fecha_desde = request.args.get('fecha_desde')
     fecha_hasta = request.args.get('fecha_hasta')
@@ -26,7 +26,7 @@ def resumen_pedidos():
         "resumen": datos_resumen}), 200
 
 @bp.get('/authorizations')
-@requiere_permiso_api('resumen_autorizadas')
+@requiere_permiso_api('resumen_autorizacion')
 def resumen_autorizadas():
     fecha_desde = request.args.get('fecha_desde')
     fecha_hasta = request.args.get('fecha_hasta')
