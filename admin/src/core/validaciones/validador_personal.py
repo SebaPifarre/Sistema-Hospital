@@ -1,8 +1,24 @@
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_sectores import ServicioSector
-from werkzeug.exceptions import Conflict, BadRequest, Forbidden
+from werkzeug.exceptions import Conflict, BadRequest, Forbidden, NotFound
 
 ROL_JEFE_SERVICIO = "Jefe de Servicio"
+
+ORDENES = ("apellido", "dni", "fecha")
+SENTIDOS = ("asc", "desc")
+
+
+def validar_existe(id_persona):
+    # devuelve la persona o falla con 404 si no existe
+    persona = servicio.get_personal_by_id(id_persona)
+    if persona is None:
+        raise NotFound("Personal no encontrado")
+    return persona
+
+
+def validar_orden(orden, sentido):
+    # un orden o sentido desconocido no es un error: se usa el de por defecto
+    return (orden if orden in ORDENES else "apellido"), (sentido if sentido in SENTIDOS else "asc")
 
 
 def cargar_catalogos():
@@ -88,7 +104,6 @@ def validar_persona(form, id_actual=None, catalogos=None):
     sector_id = validar_sector_asignado(a_int(form.get("sector_id")), tipo, catalogos["sectores"],
                                       obtener_sector_actual(id_actual))
 
-    # me falta corroborar que el usuario que está agregando puede agregar en el sector selccionado
 
     return {"dni": int(dni), "nombre": nombre, "apellido": apellido,
             "id_tipo_personal": tipo.id, "sector_id": sector_id, "menu_id": menu_id}
