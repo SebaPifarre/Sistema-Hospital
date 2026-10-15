@@ -13,6 +13,11 @@
 {{ url_for('personal.pagina_principal', **dict(filtros.to_dict(), **kwargs)) }}
 {%- endmacro %}
 
+{# un radio de un filtro: queda marcado si su valor es el que llego en la URL #}
+{% macro radio(nombre, valor, texto, actual) -%}
+<label class="filtros__opcion"><input type="radio" name="{{ nombre }}" value="{{ valor }}" {% if actual == valor|string %}checked{% endif %}> {{ texto }}</label>
+{%- endmacro %}
+
 {# los menus no tienen relationship en el modelo, asi que se busca el nombre por id #}
 {% set nombre_menu = {} %}
 {% for m in menus %}{% set _ = nombre_menu.update({m.id: m.name}) %}{% endfor %}
@@ -21,127 +26,141 @@
 <section class="listado" aria-labelledby="titulo-listado">
   <header class="listado__encabezado">
     <h1 id="titulo-listado">Personal</h1>
-    <a href="{{ url_for('personal.formulario_alta') }}" class="btn btn--primario">Nueva persona</a>
-    {# <a href="{{ url_for('personal.formulario_importar') }}" class="btn">Importar CSV</a> #}
+    <div class="listado__acciones">
+      <a href="{{ url_for('personal.formulario_importar') }}" class="btn">Importar CSV</a>
+      <a href="{{ url_for('personal.formulario_alta') }}" class="btn btn--primario">Nueva persona</a>
+    </div>
   </header>
 
-  <form method="get" action="{{ url_for('personal.pagina_principal') }}" class="filtros" role="search">
-    <p class="campo">
-      <label for="f-dni">DNI</label>
-      <input type="text" id="f-dni" name="dni" value="{{ filtros.get('dni', '') }}"
-             inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}">
-    </p>
-    <p class="campo">
-      <label for="f-texto">Nombre o apellido</label>
-      <input type="text" id="f-texto" name="texto" value="{{ filtros.get('texto', '') }}" maxlength="100">
-    </p>
-    <p class="campo">
-      <label for="f-sector">Sector</label>
-      <select id="f-sector" name="sector">
-        <option value="">Todos</option>
-        {% for s in sectores %}
-        <option value="{{ s.id }}" {% if filtros.get('sector') == s.id|string %}selected{% endif %}>{{ s.nombre }}</option>
-        {% endfor %}
-      </select>
-    </p>
-    <p class="campo">
-      <label for="f-tipo">Tipo de personal</label>
-      <select id="f-tipo" name="tipo">
-        <option value="">Todos</option>
+  <div class="personal">
+    {# los radios y el desplegable buscan solos al cambiar; los campos de texto esperan al Enter o al boton Buscar #}
+    <form method="get" action="{{ url_for('personal.pagina_principal') }}" class="filtros" role="search"
+          onchange="if (event.target.type !== 'text') this.requestSubmit()">
+      <p class="campo">
+        <label for="f-dni">DNI</label>
+        <input type="text" id="f-dni" name="dni" value="{{ filtros.get('dni', '') }}"
+               inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}">
+      </p>
+      <p class="campo">
+        <label for="f-texto">Nombre o apellido</label>
+        <input type="text" id="f-texto" name="texto" value="{{ filtros.get('texto', '') }}" maxlength="100">
+      </p>
+      <p class="campo">
+        <label for="f-sector">Sector</label>
+        <select id="f-sector" name="sector">
+          <option value="">Todos</option>
+          {% for s in sectores %}
+          <option value="{{ s.id }}" {% if filtros.get('sector') == s.id|string %}selected{% endif %}>{{ s.nombre }}</option>
+          {% endfor %}
+        </select>
+      </p>
+      <fieldset class="filtros__grupo">
+        <legend>Tipo de personal</legend>
+        {{ radio('tipo', '', 'Todos', filtros.get('tipo', '')) }}
         {% for t in tipos %}
-        <option value="{{ t.id }}" {% if filtros.get('tipo') == t.id|string %}selected{% endif %}>{{ t.nombre }}</option>
+        {{ radio('tipo', t.id, t.nombre, filtros.get('tipo', '')) }}
         {% endfor %}
-      </select>
-    </p>
-    <p class="campo">
-      <label for="f-estado">Estado</label>
-      <select id="f-estado" name="estado">
-        <option value="">Todos</option>
-        <option value="activo" {% if filtros.get('estado') == 'activo' %}selected{% endif %}>Activo</option>
-        <option value="inactivo" {% if filtros.get('estado') == 'inactivo' %}selected{% endif %}>Inactivo</option>
-      </select>
-    </p>
-    <p class="campo">
-      <label for="f-orden">Ordenar por</label>
-      <select id="f-orden" name="orden">
-        <option value="apellido" {% if orden == 'apellido' %}selected{% endif %}>Apellido y nombre</option>
-        <option value="dni" {% if orden == 'dni' %}selected{% endif %}>DNI</option>
-        <option value="fecha" {% if orden == 'fecha' %}selected{% endif %}>Fecha de creación</option>
-      </select>
-    </p>
-    <p class="campo">
-      <label for="f-sentido">Sentido</label>
-      <select id="f-sentido" name="sentido">
-        <option value="asc" {% if sentido == 'asc' %}selected{% endif %}>Ascendente</option>
-        <option value="desc" {% if sentido == 'desc' %}selected{% endif %}>Descendente</option>
-      </select>
-    </p>
-    <p class="filtros__acciones">
-      <button type="submit" class="btn btn--primario">Buscar</button>
-      <a href="{{ url_for('personal.pagina_principal') }}" class="btn">Limpiar</a>
-    </p>
-  </form>
+      </fieldset>
+      <fieldset class="filtros__grupo">
+        <legend>Estado</legend>
+        {{ radio('estado', '', 'Todos', filtros.get('estado', '')) }}
+        {{ radio('estado', 'activo', 'Activo', filtros.get('estado', '')) }}
+        {{ radio('estado', 'inactivo', 'Inactivo', filtros.get('estado', '')) }}
+      </fieldset>
+      <fieldset class="filtros__grupo">
+        <legend>Ordenar por</legend>
+        {{ radio('orden', 'apellido', 'Apellido y nombre', orden) }}
+        {{ radio('orden', 'dni', 'DNI', orden) }}
+        {{ radio('orden', 'fecha', 'Fecha de creación', orden) }}
+      </fieldset>
+      <fieldset class="filtros__grupo">
+        <legend>Sentido</legend>
+        {{ radio('sentido', 'asc', 'Ascendente', sentido) }}
+        {{ radio('sentido', 'desc', 'Descendente', sentido) }}
+      </fieldset>
+      <p class="filtros__acciones">
+        <button type="submit" class="btn btn--primario">Buscar</button>
+        <a href="{{ url_for('personal.pagina_principal') }}" class="btn">Limpiar</a>
+      </p>
+    </form>
 
-  {% if personal %}
-  <p class="listado__total">{{ total }} resultado{{ '' if total == 1 else 's' }}</p>
+    <div class="personal__resultados">
+    {% if personal %}
+    <p class="listado__total">{{ total }} resultado{{ '' if total == 1 else 's' }}</p>
 
-  <div class="listado__tabla" role="region" aria-labelledby="titulo-tabla" tabindex="0">
-    <table>
-      <caption id="titulo-tabla" class="visually-hidden">Listado de personal</caption>
-      <thead>
-        <tr>
-          <th scope="col">Apellido y nombre</th>
-          <th scope="col">DNI</th>
-          <th scope="col">Tipo</th>
-          <th scope="col">Sector</th>
-          <th scope="col">Menú</th>
-          <th scope="col">Estado</th>
-          <th scope="col">Creado</th>
-          <th scope="col">Modificado</th>
-          <th scope="col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for persona in personal %}
-        <tr {% if not persona.activo %}class="fila--inactiva"{% endif %}>
-          <th scope="row">{{ persona.apellido }}, {{ persona.nombre }}</th>
-          <td>{{ persona.dni }}</td>
-          <td>{{ persona.tipo_personal.nombre }}</td>
-          <td>{{ persona.sector.nombre if persona.sector else 'Sin sector' }}</td>
-          <td>{{ nombre_menu.get(persona.menu_id, '') }}</td>
-          <td>{{ 'Activo' if persona.activo else 'Inactivo' }}</td>
-          <td>{{ persona.created_at.strftime('%d/%m/%Y') }}</td>
-          <td>{{ persona.updated_at.strftime('%d/%m/%Y') }}</td>
-          <td>
-            <a href="{{ url_for('personal.boton_modificar', id_personal=persona.id) }}" class="btn">
-              Modificar<span class="visually-hidden"> {{ persona.nombre }} {{ persona.apellido }}</span>
-            </a>
-            {# cuando exista la ruta de baja:
-            <form method="post" action="{{ url_for('personal.eliminar', id_personal=persona.id) }}"
-                  onsubmit="return confirm('¿Dar de baja a esta persona?')">
-              <button type="submit" class="btn btn--peligro">Dar de baja<span class="visually-hidden"> {{ persona.nombre }} {{ persona.apellido }}</span></button>
-            </form>
-            #}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="listado__tabla" role="region" aria-labelledby="titulo-tabla" tabindex="0">
+      <table>
+        <caption id="titulo-tabla" class="visually-hidden">Listado de personal</caption>
+        <thead>
+          <tr>
+            <th scope="col">Apellido y nombre</th>
+            <th scope="col">DNI</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Sector</th>
+            <th scope="col">Menú</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Creado</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for persona in personal %}
+          <tr {% if not persona.activo %}class="fila--inactiva"{% endif %}>
+            <th scope="row">{{ persona.apellido }}, {{ persona.nombre }}</th>
+            <td>{{ persona.dni }}</td>
+            <td>{{ persona.tipo_personal.nombre }}</td>
+            <td>{{ persona.sector.nombre if persona.sector else 'Sin sector' }}</td>
+            <td>{{ nombre_menu.get(persona.menu_id, '') }}</td>
+            <td>{{ 'Activo' if persona.activo else 'Inactivo' }}</td>
+            <td>{{ persona.created_at.strftime('%d/%m/%Y') }}</td>
+            <td>
+              <a href="{{ url_for('personal.boton_modificar', id_personal=persona.id) }}" class="btn">
+                Modificar<span class="visually-hidden"> {{ persona.nombre }} {{ persona.apellido }}</span>
+              </a>
+              {# cuando exista la ruta de baja:
+              <form method="post" action="{{ url_for('personal.eliminar', id_personal=persona.id) }}"
+                    onsubmit="return confirm('¿Dar de baja a esta persona?')">
+                <button type="submit" class="btn btn--peligro">Dar de baja<span class="visually-hidden"> {{ persona.nombre }} {{ persona.apellido }}</span></button>
+              </form>
+              #}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if paginas > 1 %}
+    <nav class="paginacion" aria-label="Paginación">
+      {% if pagina > 1 %}
+      <a href="{{ enlace(pagina=pagina - 1) }}" class="btn" rel="prev">Anterior</a>
+      {% endif %}
+      <span>Página {{ pagina }} de {{ paginas }}</span>
+      {% if pagina < paginas %}
+      <a href="{{ enlace(pagina=pagina + 1) }}" class="btn" rel="next">Siguiente</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <p>No se encontró personal con esos criterios.</p>
+    {% endif %}
+    </div>
   </div>
-
-  {% if paginas > 1 %}
-  <nav class="paginacion" aria-label="Paginación">
-    {% if pagina > 1 %}
-    <a href="{{ enlace(pagina=pagina - 1) }}" class="btn" rel="prev">Anterior</a>
-    {% endif %}
-    <span>Página {{ pagina }} de {{ paginas }}</span>
-    {% if pagina < paginas %}
-    <a href="{{ enlace(pagina=pagina + 1) }}" class="btn" rel="next">Siguiente</a>
-    {% endif %}
-  </nav>
-  {% endif %}
-  {% else %}
-  <p>No se encontró personal con esos criterios.</p>
-  {% endif %}
 </section>
+
+<script>
+  // buscar recarga la pagina y volveria arriba de todo: se guarda el scroll al buscar y se restaura al cargar
+  var filtros = document.querySelector(".filtros");
+  filtros.addEventListener("submit", function () {
+    sessionStorage.setItem("scrollPersonal", window.scrollY);
+  });
+  // se espera a "load" para que las imagenes ya tengan su tamaño y la pagina tenga su alto final
+  window.addEventListener("load", function () {
+    var scroll = sessionStorage.getItem("scrollPersonal");
+    if (scroll !== null) {
+      window.scrollTo(0, scroll);
+      sessionStorage.removeItem("scrollPersonal");
+    }
+  });
+</script>
 {% endblock %}
