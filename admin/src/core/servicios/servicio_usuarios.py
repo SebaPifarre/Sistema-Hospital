@@ -102,7 +102,7 @@ class servicio_usuarios:
         with db.session.begin():
             usuario = await db.session.get(Usuario,id_usuario)
             # Habría que cambiar el mail para que pueda usarse en un nuevo usuario?
-            usuario.eliminado = True
+            usuario.borrado_logico = True
         
     # bloquear: si un usuario no puede ser eliminado es bloqueado (no puede iniciar sesion)
     async def bloquear_usuario(self, id_usuario:int):
