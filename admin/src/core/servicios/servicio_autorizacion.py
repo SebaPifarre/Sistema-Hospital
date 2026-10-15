@@ -126,8 +126,92 @@ class ServicioAutorizacion:
         }
 
 
-    def _serializar_pedido(pedido):
-        pass
+    def _serializar_pedido(self, pedido: Pedido) -> dict:
+
+        # Inicializar contadores de cantidades pedidas.
+        cantidades_pedidas = {
+            "desayuno": 0,
+            "almuerzo": 0,
+            "merienda": 0,
+            "cena": 0
+        }
+
+        # Idem de arriba pero para cantidades autorizadas.
+        cantidades_autorizadas = {
+            "desayuno": 0,
+            "almuerzo": 0,
+            "merienda": 0,
+            "cena": 0
+        }
+
+        solicitudes = []
+
+        # Recorro las solicitudes del pedido.
+        for solicitud in pedido.solicitudes:
+            
+            tipo_comida = solicitud.tipo_comida.tipo.strip().casefold() # .strip().casefold() para normalizar un texto antes de compararlo, evitando problemas con espacios y mayúsculas.
+            estado_solicitud = solicitud.estado.nombre.strip().casefold()
+
+            cantidades_pedidas[tipo_comida] += 1
+
+            if estado_solicitud == "autorizado":
+                cantidades_autorizadas[tipo_comida] += 1
+
+            # Serializo cada solicitud.
+            solicitudes.append({
+                "solicitud_id": solicitud.id,
+                "id_personal": solicitud.id_personal,
+                "fecha_para_retiro": solicitud.fecha_para_retiro.isoformat(),
+                "tipo_comida": solicitud.tipo_comida.tipo,
+                "tipo_menu": solicitud.menu.name,
+                "tipo_solicitud": solicitud.tipo_solicitud.nombre,
+                "estado": solicitud.estado.nombre
+            })
+
+        # Compruebo el estado del pedido, para ver si todavía está pendiente de autorización.
+        pedido_pendiente = (
+            pedido.estado.nombre.casefold() == "confirmado"
+        )
+
+        return {
+            "pedido_id": pedido.id,
+            "fecha_inicio": pedido.fecha_inicio.isoformat(),
+            "fecha_fin": (
+                pedido.fecha_fin.isoformat()
+                if pedido.fecha_fin is not None
+                else None
+            ),
+            "estado": pedido.estado.nombre,
+            "sector": pedido.sector.nombre,
+
+            "solicitudes": solicitudes,
+
+            "cant_pedido_desayuno": cantidades_pedidas["desayuno"],
+            "cant_pedido_almuerzo": cantidades_pedidas["almuerzo"],
+            "cant_pedido_merienda": cantidades_pedidas["merienda"],
+            "cant_pedido_cena": cantidades_pedidas["cena"],
+
+            # Cantidades autorizadas
+            "cant_autorizado_desayuno": (
+                None if pedido_pendiente
+                else cantidades_autorizadas["desayuno"]
+            ),
+
+            "cant_autorizado_almuerzo": (
+                None if pedido_pendiente
+                else cantidades_autorizadas["almuerzo"]
+            ),
+
+            "cant_autorizado_merienda": (
+                None if pedido_pendiente
+                else cantidades_autorizadas["merienda"]
+            ),
+
+            "cant_autorizado_cena": (
+                None if pedido_pendiente
+                else cantidades_autorizadas["cena"]
+            )
+        }
 
 
     def puede_operar(self, user_id: int) -> bool:
