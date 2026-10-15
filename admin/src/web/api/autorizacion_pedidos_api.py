@@ -1,9 +1,10 @@
 from flask import Blueprint, g, request, jsonify, session
 from src.core.servicios import servicio_autorizacion
 from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentacion
-from werkzeug.exceptions import NotFound
+from werkzeug.exceptions import NotFound, HTTPException
 from flask import current_app
 from datetime import date
+from src.core.validaciones.validador_autorizacion_pedidos import validar_autorizacion
 
 
 from src.core.servicios.paginacion_service import Paginacion_Service
@@ -180,7 +181,32 @@ def obtener_detalle(pedido_id):
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["PUT"])
 @requiere_servicio_alimentacion()
 def autorizar_pedido(pedido_id):
-    pass
+    try:
+        datos = request.get_json(silent=True)
+
+        solicitudes = validar_autorizacion(datos)
+
+        resultado = servicio.autorizar_pedido(pedido_id, solicitudes)
+
+        return jsonify(resultado), 200
+    
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    
+    except HTTPException as e:
+        return jsonify({
+            "error": e.description
+        }), e.code
+
+    except Exception:
+        current_app.logger.exception(
+            "Error inesperado al autorizar el pedido %s",
+            pedido_id
+        )
+
+        return jsonify({
+            "error": "Ocurrió un error interno al autorizar el pedido."
+        }), 500
 
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["POST"])
 @requiere_servicio_alimentacion()

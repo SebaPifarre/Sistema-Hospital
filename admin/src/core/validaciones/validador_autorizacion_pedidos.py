@@ -1,4 +1,4 @@
-def validar_autorizacon(datos):
+def validar_autorizacion(datos):
     """
         Valida el formato de los datos enviados para autorizar un pedido.
 
@@ -20,6 +20,12 @@ def validar_autorizacon(datos):
     if not isinstance(solicitudes, list) or not solicitudes:
         raise ValueError("Debe proporcionar una lista no vacía de solicitudes.")
     
+    # Verificar que al menos una solicitud sea autorizada.
+    if not any(solicitud["autorizada"] for solicitud in solicitudes):
+        raise ValueError(
+            "Debe autorizar al menos una solicitud para aprobar el pedido."
+        )
+
     ids_recibidos = set()
 
     for solicitud in solicitudes:
