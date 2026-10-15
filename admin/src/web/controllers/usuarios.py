@@ -46,11 +46,10 @@ def crear_usuario():
          return redirect(url_for('usuarios.listar_usuarios'))
  except ValueError as e:
      flash(str(e))
-     logger.error("Error de validación al crear usuario: %s", str(e))
-     return render_template("usuarios/crear.html", datos_ingresados=datos)   
+     return render_template("usuarios/crear.html", datos_ingresados=datos)
  except Exception as e:
      flash(str(e))
-     logger.error("Error al crear usuario: %s", str(e))
+     logger.exception("Error al crear usuario")
      return redirect(url_for('usuarios.listar_usuarios'))
 
 
@@ -88,15 +87,14 @@ def actualizar_usuario(usuario_id):
              return redirect(url_for('usuarios.listar_usuarios'))
          except ValueError as e:
              flash(str(e))
-             logger.error("Error de validación al actualizar usuario con id %s: %s", usuario_id, str(e))
              return render_template("usuarios/actualizar_usuario.html", usuario=usuario, datos_ingresados=datos)
          except Exception as e:
-                logger.error("Error al actualizar usuario con id %s: %s", usuario_id, str(e))
+                logger.exception("Error al actualizar usuario con id %s", usuario_id)
                 flash(str(e))
                 return redirect(url_for('usuarios.actualizar_usuario',usuario_id=usuario_id))
     except Exception as e:
         flash(str(e))
-        logger.error("Error al obtener usuario con id %s: %s", usuario_id, str(e))
+        logger.exception("Error al obtener usuario con id %s", usuario_id)
         return redirect(url_for('home',))
 
 @usuarios_bp.route("/bloquear/<int:usuario_id>", methods=['POST'])
@@ -112,7 +110,7 @@ def bloquear_usuario(usuario_id):
         return redirect(url_for('usuarios.listar_usuarios'))
     except Exception as e:
         flash(str(e))
-        logger.error("Error al bloquear usuario con id %s: %s", usuario_id, str(e))
+        logger.exception("Error al bloquear usuario con id %s", usuario_id)
         return redirect(url_for('usuarios.listar_usuarios'))
 
 @usuarios_bp.route("detalle/<int:usuario_id>", methods=['GET'])
@@ -123,11 +121,10 @@ def detalle_usuario(usuario_id):
         return render_template("usuarios/detalle_usuario.html", usuario=usuario)
     except ValueError as e:
         flash(str(e))
-        logger.error("Error de validación al obtener usuario con id %s: %s", usuario_id, str(e))
         return redirect(url_for('usuarios.listar_usuarios'))
     except Exception as e:
         flash(f"error en mostrar los detalles del usuario: {str(e)}")
-        logger.error("Error al obtener detalles del usuario con id %s: %s", usuario_id, str(e))
+        logger.exception("Error al obtener detalles del usuario con id %s", usuario_id)
         return redirect(url_for('usuarios.listar_usuarios'))
 
 @usuarios_bp.route("/eliminar/<int:usuario_id>", methods=['DELETE'])
@@ -143,5 +140,5 @@ def eliminar_usuario(usuario_id):
         return redirect(url_for("usuario.listar_usuarios"))
     except Exception as e:
      flash(f"error en el servidor : {str(e)}")
-     logger.error("Error al eliminar usuario con id %s: %s", usuario_id, str(e))
+     logger.exception("Error al eliminar usuario con id %s", usuario_id)
      return redirect(url_for('usuario.listar_usuarios'))

@@ -48,10 +48,7 @@ class ServicioImportacionPersonal:
                 db.session.rollback()
                 rechazados.append({"fila": fila, "motivo": "Error al guardar en la base de datos"})
 
-        if importados:
-            logger.info("Importacion de personal: %d de %d filas importadas", importados, len(filas))
-        if rechazados:
-            logger.warning("Importacion de personal: %d de %d filas rechazadas", len(rechazados), len(filas))
+        logger.info("Importacion de personal: %d de %d filas importadas (%d rechazadas)", importados, len(filas), len(rechazados))
         return {"procesados": len(filas), "importados": importados, "rechazados": rechazados}
 
     def buscar_id(opciones, valor, descripcion, obligatorio=True):

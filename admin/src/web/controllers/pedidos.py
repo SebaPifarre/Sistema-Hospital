@@ -1,5 +1,4 @@
-from flask import Blueprint, render_template, redirect, request, flash, session, url_for
-from psycopg import logger
+from flask import Blueprint, render_template, redirect, request, flash, url_for
 from src.core.validaciones.validador_pedido import validar_crear_pedido
 # from src.web.handlers.roles import requiere_permiso
 from src.core.servicios import servicio_pedidos
@@ -29,15 +28,13 @@ def crear_pedido():
             validar_crear_pedido(datos)
             servicio.crear_pedido(datos)
             flash("Pedido creado exitosamente.", "success")
-            logger.info("Pedido creado exitosamente por el usuario %s", session.get('user_id'))
             return redirect(url_for("pedidos.crear_pedido"))
     
     except ValueError as ve:
         flash(str(ve))
-        logger.warning("Error de validación al crear pedido: %s", str(ve))
         return render_template("pedidos/crear_pedido.html", datos_ingresados=datos)   
     except Exception as e:
         flash(str(e))
-        logger.error("Error al crear pedido: %s", str(e))
+        logger.exception("Error al crear pedido")
         return redirect(url_for('pedidos.listar_usuarios'))
 

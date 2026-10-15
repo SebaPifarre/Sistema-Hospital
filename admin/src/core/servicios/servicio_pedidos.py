@@ -1,5 +1,5 @@
 from collections import defaultdict
-from venv import logger
+import logging
 from sqlalchemy import select
 from src.core.database import db
 
@@ -17,6 +17,7 @@ from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
 
+logger = logging.getLogger(__name__)
 
 '''class ErrorNegocio(Exception):
     codigo = 400

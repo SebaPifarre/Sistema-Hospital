@@ -36,7 +36,6 @@ def dar_de_alta():
         validar_nombre_repetido(nom)
         validar_jefes(jefes)
     except HTTPException as e:
-        logger.error("Error al crear sector: %s", e.description)
         flash(e.description, "error")    # Conflict, bad request y notfound heredan de HTTPException, lo simplifico con un solo except
         return render_template("sectores/form.html", datos=request.form, jefes_disponibles=servicio.get_jefes_disponibles(), jefes_elegidos=jefes, accion=url_for("sectores.dar_de_alta")), e.code
     
@@ -63,7 +62,6 @@ def modificar(id_sector):
         validar_nombre_repetido(nom, id_sector)
         validar_jefes(jefes, id_sector)
     except HTTPException as e:
-        logger.error("Error al modificar sector con id %s: %s. Por el usuario %s", id_sector, e.description, session.get('user_id'))
         flash(e.description, "error")    # Conflict, bad request y notfound heredan de HTTPException, lo simplifico con un solo except
         return render_template("sectores/form.html", datos=request.form, jefes_actuales=servicio.get_jefes_del_sector(id_sector), jefes_disponibles=servicio.get_jefes_disponibles(), jefes_elegidos=jefes, accion=url_for("sectores.modificar", id_sector=id_sector)), e.code
     
@@ -111,7 +109,7 @@ def desactivar(id_sector):
 @bp.errorhandler(NotFound)
 def error_HTTP(e):
     flash(e.description, "error")
-    logger.error("Error HTTP %s: %s", e.code, e.description)
+    logger.warning("Error HTTP %s: %s", e.code, e.description)
     return redirect(url_for("sectores.pagina_principal"))
 
 

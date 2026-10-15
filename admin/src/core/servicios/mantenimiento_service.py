@@ -12,7 +12,6 @@ class Mantenimiento_Service():
         try:
             config = db.session.get(Mantenimiento, 1)
             if (not config):
-                logger.warning("No hay configuracion de mantenimiento cargada en la base de datos")
                 raise ValueError("NNo se encontro ninguna configuracion en el sistema")
             return config
         except ValueError as e:
@@ -27,7 +26,6 @@ class Mantenimiento_Service():
             if (not config):
              raise ValueError("No se encontro ninguna configuracion en el sistema")
             if  mensaje and len(mensaje) > 255:
-             logger.warning("Mensaje de mantenimiento rechazado: tiene %d caracteres y el maximo es 255", len(mensaje))
              raise ValueError("El mensaje ingresado es demasiado largo")
             config.mantenimiento_activo = actividad 
             config.mensaje_mantenimiento = mensaje           

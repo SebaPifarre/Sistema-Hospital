@@ -91,7 +91,6 @@ class ServicioSector: # aca el modelo se comunica con la bd
             return False
         sector_eliminar.borrado_logico = True;
         commit()
-        logger.info("Sector eliminado (id=%s)", id)
         return True
 
     def modify_sector(id, nombre, descripcion, jefes):
@@ -102,7 +101,6 @@ class ServicioSector: # aca el modelo se comunica con la bd
         sector_modificar.descripcion = descripcion
         ServicioSector.asociate_jefes_de_servicio(sector_modificar.id, jefes)
         commit()
-        logger.info("Sector modificado (id=%s)", id)
         return sector_modificar
 
     def deactivate_sector(id_sector):
@@ -111,7 +109,6 @@ class ServicioSector: # aca el modelo se comunica con la bd
             return None
         sector.activo = False
         commit()
-        logger.info("Sector desactivado (id=%s)", id_sector)
         return sector
 
     def activate_sector(id_sector):
@@ -120,7 +117,6 @@ class ServicioSector: # aca el modelo se comunica con la bd
             return None
         sector.activo = True
         commit()
-        logger.info("Sector activado (id=%s)", id_sector)
         return sector
 
     def sector_tiene_usuarios(id_sector):

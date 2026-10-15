@@ -14,8 +14,8 @@ HASH_RELLENO = bcrypt.hashpw(b"relleno", bcrypt.gensalt()).decode()
 
 
 def usuario_habilitado(usuario):
-    # un usuario dado de baja, eliminado o bloqueado no puede iniciar sesion ni seguir usando una sesion o token que ya tenia
-    return not (usuario.borrado_logico or usuario.eliminado or usuario.bloqueado)
+    # un usuario dado de baja o bloqueado no puede iniciar sesion ni seguir usando una sesion o token que ya tenia
+    return not (usuario.borrado_logico or usuario.bloqueado)
 
 
 def validar_credenciales(email, password):
@@ -37,7 +37,7 @@ def validar_credenciales(email, password):
     if not coincide:
         rechazar(f"contraseña incorrecta (usuario={usuario.id})")
     if not usuario_habilitado(usuario):
-        rechazar(f"el usuario {usuario.id} esta bloqueado, eliminado o dado de baja")
+        rechazar(f"el usuario {usuario.id} esta bloqueado o dado de baja")
 
     logger.info("Login correcto (usuario=%s)", usuario.id)
     return usuario

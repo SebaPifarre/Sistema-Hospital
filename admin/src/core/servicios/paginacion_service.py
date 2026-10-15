@@ -1,9 +1,6 @@
 from src.core.modelos.configuracion.paginacion import Paginacion
 from sqlalchemy import select, update
 from src.core.database import db
-import logging
-
-logger = logging.getLogger(__name__)
 
 
 
@@ -28,7 +25,6 @@ class Paginacion_Service():
                 raise ValueError("No existe configuracion para la paginacion ")
             paginacion.elementos_por_pagina = datos
             db.session.commit()
-            logger.info("Elementos por pagina actualizado a %s", datos)
         except ValueError as e:
             db.session.rollback()
             raise ValueError(str(e))

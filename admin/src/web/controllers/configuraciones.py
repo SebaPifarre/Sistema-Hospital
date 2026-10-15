@@ -23,7 +23,7 @@ def pagina_principal():
         datos['elementos_por_pagina']= paginacion.elementos_por_pagina
         return render_template("configuraciones/index.html", datos=datos)
     except Exception as e:
-        logger.error("Error al obtener configuraciones: %s", str(e))
+        logger.exception("Error al obtener configuraciones")
         flash(str(e)+" , error")
         return redirect(url_for("home"))
 
@@ -44,10 +44,9 @@ def actualizar_config():
         return redirect(url_for("configuracion.pagina"))
     except ValueError as e:
          flash(str(e)+ " , error")
-         logger.error("Error de validación al actualizar configuraciones: %s", str(e))
          return pagina_principal()
     except Exception as e:
          flash(str(e)+" , error")
-         logger.error("Error al actualizar configuraciones: %s", str(e))
+         logger.exception("Error al actualizar configuraciones")
          return redirect(url_for("home"))
 
