@@ -15,48 +15,102 @@
     <a href="{{ url_for('usuarios.formulario_alta') }}" class="btn btn--primario">Nuevo usuario</a>
   </header>
 
+  {# filtros de busqueda: todos opcionales y combinables entre si #}
   {% set busqueda = request.args.get('nombre', '').strip() %}
+  {% set correo = request.args.get('correo', '').strip() %}
+  {% set dni = request.args.get('dni', '').strip() %}
   {# un estado que no sea activo o inactivo se toma como "Todos" #}
   {% set estado = request.args.get('estado') if request.args.get('estado') in ('activo', 'inactivo') else '' %}
+  {# rol y sector llegan como texto; se comparan contra el id convertido a texto #}
+  {% set rol_sel = request.args.get('rol', '') %}
+  {% set sector_sel = request.args.get('sector', '') %}
+  {% set hay_filtros = busqueda or correo or dni or estado or rol_sel or sector_sel %}
   {# los mismos valores que CAMPOS_ORDEN del servicio; cualquier otro se ordena por apellido, como hace el servidor #}
-  {% set nombres_orden = {'apellido': 'apellido y nombre', 'email': 'correo electrónico', 'fecha': 'fecha de creación'} %}
+  {% set nombres_orden = {'apellido': 'apellido y nombre', 'correo': 'correo electrónico', 'fecha': 'fecha de creación'} %}
   {% set orden = request.args.get('sort_by') if request.args.get('sort_by') in nombres_orden else 'apellido' %}
   {% set descendente = request.args.get('order') == 'desc' %}
-  <form method="get" action="{{ url_for('usuarios.pagina_principal') }}" class="buscador" role="search">
-    <p class="campo">
-      <label for="buscar-nombre">Buscar por nombre o email</label>
-      <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
-    </p>
-    <fieldset class="buscador__estado">
-      <legend>Estado</legend>
-      <input type="radio" id="estado-todos" name="estado" value="" class="visually-hidden" {% if estado == '' %}checked{% endif %}>
-      <label for="estado-todos">Todos</label>
-      <input type="radio" id="estado-activo" name="estado" value="activo" class="visually-hidden" {% if estado == 'activo' %}checked{% endif %}>
-      <label for="estado-activo">Activos</label>
-      <input type="radio" id="estado-inactivo" name="estado" value="inactivo" class="visually-hidden" {% if estado == 'inactivo' %}checked{% endif %}>
-      <label for="estado-inactivo">Inactivos</label>
-    </fieldset>
-    <p class="campo campo--corto">
-      <label for="ordenar-por">Ordenar por</label>
-      <select id="ordenar-por" name="sort_by">
-        <option value="apellido">Apellido y nombre</option>
-        <option value="email" {% if orden == 'email' %}selected{% endif %}>Correo electrónico</option>
-        <option value="fecha" {% if orden == 'fecha' %}selected{% endif %}>Fecha de creación</option>
-      </select>
-    </p>
-    <p class="campo campo--corto">
-      <label for="sentido">Sentido</label>
-      <select id="sentido" name="order">
-        <option value="asc">Ascendente</option>
-        <option value="desc" {% if descendente %}selected{% endif %}>Descendente</option>
-      </select>
-    </p>
-    <p class="buscador__acciones">
-      <button type="submit" class="btn btn--primario">Buscar</button>
-      <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn">Limpiar</a>
-    </p>
+  {# a la izquierda los filtros, a la derecha los resultados; en pantallas angostas se apilan #}
+  <div class="listado__cuerpo">
+  {# cantidad de filtros aplicados, para mostrarla en el titulo del panel #}
+  {% set n_filtros = [busqueda, correo, dni, estado, rol_sel, sector_sel] | select | list | length %}
+  <form method="get" action="{{ url_for('usuarios.pagina_principal') }}" class="buscador" role="search" aria-label="Buscar usuarios">
+    {# abierto por defecto (funciona sin JavaScript); en pantallas angostas el script lo pliega si no hay filtros aplicados #}
+    <details class="buscador__panel" id="panel-filtros" open data-aplicados="{{ 'true' if hay_filtros else 'false' }}">
+      <summary>Filtros{% if n_filtros %}<span class="buscador__cuenta">{{ n_filtros }}<span class="visually-hidden"> aplicado{{ '' if n_filtros == 1 else 's' }}</span></span>{% endif %}</summary>
+
+      <div class="buscador__contenido">
+        <div class="buscador__campos">
+          <p class="campo">
+            <label for="buscar-nombre">Nombre o apellido</label>
+            <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
+          </p>
+          <p class="campo">
+            <label for="buscar-correo">Correo electrónico</label>
+            {# type="search" y no "email": una busqueda parcial como "@gmail" no es un correo valido y el navegador la rechazaria #}
+            <input type="search" id="buscar-correo" name="correo" value="{{ correo }}" maxlength="100" inputmode="email" autocomplete="off">
+          </p>
+          <p class="campo">
+            <label for="buscar-dni">DNI</label>
+            <input type="text" id="buscar-dni" name="dni" value="{{ dni }}" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="off" aria-describedby="buscar-dni-ayuda">
+            <span id="buscar-dni-ayuda" class="campo__ayuda">Número completo, sin puntos.</span>
+          </p>
+          <p class="campo">
+            <label for="buscar-rol">Rol</label>
+            <select id="buscar-rol" name="rol">
+              <option value="">Todos</option>
+              {% for rol in roles %}
+              <option value="{{ rol.id }}" {% if rol_sel == (rol.id | string) %}selected{% endif %}>{{ rol.rol }}</option>
+              {% endfor %}
+            </select>
+          </p>
+          <p class="campo">
+            <label for="buscar-sector">Sector o servicio</label>
+            <select id="buscar-sector" name="sector">
+              <option value="">Todos</option>
+              {% for sector in sectores %}
+              <option value="{{ sector.id }}" {% if sector_sel == (sector.id | string) %}selected{% endif %}>{{ sector.nombre }}</option>
+              {% endfor %}
+            </select>
+          </p>
+        </div>
+
+        <fieldset class="buscador__estado">
+          <legend>Activo</legend>
+          <input type="radio" id="estado-todos" name="estado" value="" class="visually-hidden" {% if estado == '' %}checked{% endif %}>
+          <label for="estado-todos">Todos</label>
+          <input type="radio" id="estado-activo" name="estado" value="activo" class="visually-hidden" {% if estado == 'activo' %}checked{% endif %}>
+          <label for="estado-activo">Sí</label>
+          <input type="radio" id="estado-inactivo" name="estado" value="inactivo" class="visually-hidden" {% if estado == 'inactivo' %}checked{% endif %}>
+          <label for="estado-inactivo">No</label>
+        </fieldset>
+
+        <div class="buscador__orden">
+          <p class="campo">
+            <label for="ordenar-por">Ordenar por</label>
+            <select id="ordenar-por" name="sort_by">
+              <option value="apellido">Apellido y nombre</option>
+              <option value="correo" {% if orden == 'correo' %}selected{% endif %}>Correo electrónico</option>
+              <option value="fecha" {% if orden == 'fecha' %}selected{% endif %}>Fecha de creación</option>
+            </select>
+          </p>
+          <p class="campo">
+            <label for="sentido">Sentido</label>
+            <select id="sentido" name="order">
+              <option value="asc">Ascendente</option>
+              <option value="desc" {% if descendente %}selected{% endif %}>Descendente</option>
+            </select>
+          </p>
+        </div>
+
+        <p class="buscador__acciones">
+          <button type="submit" class="btn btn--primario">Buscar</button>
+          <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn">Limpiar</a>
+        </p>
+      </div>
+    </details>
   </form>
 
+  <div class="listado__resultados">
   {% if usuarios %}
   <p class="listado__contador">{{ total }} usuario{{ '' if total == 1 else 's' }}</p>
 
@@ -72,7 +126,7 @@
       <thead>
         <tr>
           <th scope="col" {% if orden == 'apellido' %}aria-sort="{{ orden_aria }}"{% endif %}>Apellido y nombre{% if orden == 'apellido' %} {{ flecha }}{% endif %}</th>
-          <th scope="col" {% if orden == 'email' %}aria-sort="{{ orden_aria }}"{% endif %}>Correo electrónico{% if orden == 'email' %} {{ flecha }}{% endif %}</th>
+          <th scope="col" {% if orden == 'correo' %}aria-sort="{{ orden_aria }}"{% endif %}>Correo electrónico{% if orden == 'correo' %} {{ flecha }}{% endif %}</th>
           <th scope="col">DNI</th>
           <th scope="col">Rol</th>
           <th scope="col">Estado</th>
@@ -114,9 +168,9 @@
                 {% endif %}
               </li>
               <li>
-                {# tojson escapa las comillas simples, por eso el atributo va entre simples aunque el nombre las tenga #}
+                {# el mensaje va en un data-attribute (Jinja lo escapa solo) y el script del final pide la confirmacion #}
                 <form method="post" action="{{ url_for('usuarios.eliminar', id_usuario=usuario.id) }}"
-                      onsubmit='return confirm({{ ("¿Eliminar a " ~ nombre_completo ~ "?") | tojson }})'>
+                      data-confirmar="¿Eliminar a {{ nombre_completo }}?">
                   <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> a {{ nombre_completo }}</span></button>
                 </form>
               </li>
@@ -129,7 +183,7 @@
     </table>
   </div>
 
-  {# los enlaces conservan la busqueda actual y cambian solo la pagina #}
+  {# los enlaces conservan la busqueda actual (todos los filtros) y cambian solo la pagina #}
   {% if paginas is defined and paginas > 1 %}
   <nav class="paginacion" aria-label="Paginación">
     {% if pagina > 1 %}
@@ -141,10 +195,26 @@
     {% endif %}
   </nav>
   {% endif %}
-  {% elif busqueda or estado %}
+  {% elif hay_filtros %}
   <p>No hay usuarios que coincidan con esa búsqueda. Probá con otros filtros o <a href="{{ url_for('usuarios.pagina_principal') }}">mostrá todos</a>.</p>
   {% else %}
   <p>Todavía no hay usuarios cargados. <a href="{{ url_for('usuarios.formulario_alta') }}">Creá el primero</a>.</p>
   {% endif %}
+  </div>
+  </div>
 </section>
+
+<script>
+  // En pantallas angostas los filtros arrancan plegados (salvo que haya alguno aplicado) para que el listado quede a la vista
+  const panelFiltros = document.getElementById("panel-filtros");
+  if (panelFiltros && panelFiltros.dataset.aplicados !== "true" && window.matchMedia("(max-width: 59.99rem)").matches) {
+    panelFiltros.open = false;
+  }
+
+  // Pide confirmacion antes de enviar cualquier formulario que tenga data-confirmar
+  document.addEventListener("submit", (e) => {
+    const mensaje = e.target.dataset.confirmar;
+    if (mensaje && !confirm(mensaje)) e.preventDefault();
+  });
+</script>
 {% endblock %}
