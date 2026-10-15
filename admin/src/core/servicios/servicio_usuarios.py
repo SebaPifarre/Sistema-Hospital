@@ -20,7 +20,7 @@ FILTROS_PERMITIDOS = {
         Usuario.correo_electronico.ilike(f"%{v}%"),
     ),
     'dni': lambda v: Usuario.dni == v,
-    'activo': lambda v: Usuario.activo == v,  
+    'activo': lambda v: Usuario.borrado_logico == (not v),  
     'rol_id': lambda v: Usuario.rol_id == v, 
     'sector_id': lambda v: Usuario.sector_id == v
     }
@@ -136,6 +136,39 @@ class servicio_usuarios:
         with db.session.begin():    
             usuario = db.session.get(Usuario,usuario_id)
             usuario.rol_id=rol_id
+  
+    def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
+
+      
+        # devuelve una máscara de bits por cada filtro
+        condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
+                    if valor is not None and campo in FILTROS_PERMITIDOS]
+
+        # Elegir criterio de orden y desempate
+        columna_orden, columna_desempate = CAMPOS_ORDEN.get(sort_by,CAMPOS_ORDEN['apellido'])
+
+        # ordenar descendiente si hace falta
+        if orden.lower() == "desc":
+            columna_orden = columna_orden.desc()
+            columna_desempate = columna_desempate.desc()
+        
+        consulta = select(Usuario).where(*condiciones).order_by(columna_orden,columna_desempate)
+
+        # Calcular el total de resultados 
+        # order_by(None) quita el ordenamiento temporalmente para hacer el count() más rápido.
+        total_resultados = db.session.scalar(
+            select(func.count()).select_from(consulta.order_by(None).subquery())
+        )
+        
+        # 3. Aplicar paginación (offset y limit).
+        offset = (pagina - 1) * por_pagina
+        usuarios_paginados = db.session.scalars(
+            consulta.offset(offset).limit(por_pagina)
+        ).all()
+        
+    # 4. Retornar la lista de usuarios y el número total.
+        return usuarios_paginados, total_resultados
+
 
 '''
     TODO: borrar cuando este chequeado todo
@@ -165,39 +198,6 @@ class servicio_usuarios:
         except Exception as e:
             raise Exception(f"Error al obtener los usuarios: {str(e)}")
 '''
-
-def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
-
-    with db.session.begin():
-
-        # devuelve una máscara de bits por cada filtro
-        condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
-                       if valor is not None and campo in FILTROS_PERMITIDOS]
-
-        # Elegir criterio de orden y desempate
-        columna_orden, columna_desempate = CAMPOS_ORDEN.get(sort_by,CAMPOS_ORDEN['apellido'])
-
-        # ordenar descendiente si hace falta
-        if orden.lower() == "desc":
-            columna_orden = columna_orden.desc()
-            columna_desempate = columna_desempate.desc()
-        
-        consulta = select(Usuario).where(*condiciones).order_by(columna_orden,columna_desempate)
-
-        # Calcular el total de resultados 
-        # order_by(None) quita el ordenamiento temporalmente para hacer el count() más rápido.
-        total_resultados = db.session.scalar(
-            select(func.count()).select_from(consulta.order_by(None).subquery())
-        )
-        
-        # 3. Aplicar paginación (offset y limit).
-        offset = (pagina - 1) * por_pagina
-        usuarios_paginados = db.session.scalars(
-            consulta.offset(offset).limit(por_pagina)
-        ).all()
-        
-    # 4. Retornar la lista de usuarios y el número total.
-        return usuarios_paginados, total_resultados
 
 
 # asociar a un sector (creo que ya no)

@@ -5,7 +5,7 @@ from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
-from src.web.handlers.roles import requiere_permiso
+from src.web.controllers.auth import requiere_permiso
 import math
 
 # endpoints de la pagina, devuelven HTML
@@ -27,13 +27,13 @@ def pagina_principal():
 
 
 @bp.get("/nuevo/")
-@requiere_permiso("user_create")
+@requiere_permiso("user_new")
 def formulario_alta():
     return render_template("usuarios/form.html", datos={}, roles=servicio_roles.obtener_roles(), accion=url_for("usuarios.dar_de_alta"))
 
 
 @bp.post("/nuevo/")
-@requiere_permiso("user_create")
+@requiere_permiso("user_new")
 def dar_de_alta():
     datos = leer_form()
     validador_usuario.validar_campos(datos,True)
@@ -47,7 +47,7 @@ def dar_de_alta():
 @bp.get("/<int:id_usuario>/")
 @requiere_permiso("user_show")
 def detalle(id_usuario):
-    validador_usuario.validar_usuario(id_usuario)
+    validador_usuario.validar_id(id_usuario)
     usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
     return render_template("usuarios/detalle.html", usuario=usuario)
 
@@ -122,7 +122,7 @@ def error_bbdd(e):
 
 @bp.errorhandler(Exception)
 def error_inesperado(e):
-    return responder_error("Error inesperado en el sistema.", 500)
+    return responder_error(f"Error inesperado en el sistema.{str(e)}", 500)
 
 
 def responder_error(mensaje, codigo):
