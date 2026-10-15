@@ -360,7 +360,7 @@ class ServicioAutorizacion:
         if user is None:
             raise ValueError(f"Usuario con id {user_id} no encontrado.")
 
-        return user.tipo_usuario.nombre.casefold() == "servicio de alimentación"
+        return user.tipo_usuario.rol.casefold() == "servicio de alimentación"
          
         
     def obtener_detalle(self, pedido_id: int) -> dict:

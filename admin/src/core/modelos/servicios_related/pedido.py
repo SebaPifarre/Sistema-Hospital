@@ -40,7 +40,7 @@ class Pedido(BaseModel):
 
 
     sector: Mapped["Sector"] = relationship("Sector")
-    estado: Mapped["Estado"] = relationship("Estado", back_populates="pedidos")
+    estado: Mapped["Estado"] = relationship("Estado")
 
     def to_dict(self):
         """

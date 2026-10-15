@@ -405,7 +405,7 @@ class ServicioPedido:
         if user is None:
             raise ValueError(f"Usuario con id {id_user} no encontrado.")
         
-        if user.tipo_usuario.nombre.casefold() != "jefe de servicio":
+        if user.tipo_usuario.rol.casefold() != "jefe de servicio":
             return False
         
         if user.sector_id != id_sector:

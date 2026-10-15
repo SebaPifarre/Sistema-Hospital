@@ -1,6 +1,6 @@
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String
+from sqlalchemy import DateTime, ForeignKey, func, String
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
@@ -11,7 +11,12 @@ class RolePermission(BaseModel):
     Almacena los identificadores del rol y del permiso
     correspondientes a cada asociación.
     """
-    
+
     __tablename__ = "role_permissions"
-    role_id: Mapped[int]  # FK a la tabla de roles.
-    permission_id: Mapped[int]   # FK a la table de permisos,
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("roles.id")
+    )
+
+    permission_id: Mapped[int] = mapped_column(
+        ForeignKey("permissions.id")
+    )

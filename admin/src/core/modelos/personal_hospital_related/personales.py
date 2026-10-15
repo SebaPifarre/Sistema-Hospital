@@ -20,7 +20,7 @@ class Personal(BaseModel):
     El sector puede ser opcional para el personal de tipo Residente,
     mientras que el Personal Fijo debe pertenecer a un sector.
     """
-    
+
     __tablename__ = "personales"
     dni: Mapped[int] = mapped_column(unique=True)
     nombre: Mapped[str] = mapped_column(String(100))
@@ -36,4 +36,3 @@ class Personal(BaseModel):
 
    # activo: Mapped[bool] = mapped_column()
     
-    tipo_personal: Mapped["TipoPersonalHospital"] = relationship()

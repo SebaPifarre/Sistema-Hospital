@@ -15,7 +15,7 @@ class Usuario(BaseModel):
     Permite asociar un sector cuando el usuario pertenece
     al rol Jefe de Servicio.
     """
-    
+
     __tablename__ = "usuarios"
     rol_id: Mapped[int] = mapped_column(ForeignKey("roles.id"))  # FK a la tabla de roles.
     correo_electronico: Mapped[str] = mapped_column(String(100))  
@@ -25,6 +25,6 @@ class Usuario(BaseModel):
     contrasenia:  Mapped[str] = mapped_column(String(100))
     #activo:  Mapped[bool] = mapped_column()
     # Chequear si esto está bien (tipo x el 'opcional')
-    sector_id: Mapped[int] = mapped_column(nullable=True)  # FK a la tabla de sectores, solo para JDS.
+    sector_id: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=True)  # FK a la tabla de sectores, solo para JDS.
 
     tipo_usuario: Mapped["Rol"] = relationship()

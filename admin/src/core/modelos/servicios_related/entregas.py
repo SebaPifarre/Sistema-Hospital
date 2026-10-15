@@ -12,8 +12,8 @@ class entregas(BaseModel):
     la entrega, la persona que recibe la comida y el tipo
     de comida entregada.
     """
-    
-    _tablename_ = "entregas"
+
+    __tablename__ = "entregas"
     id_personal_que_entrega: Mapped[int] = mapped_column() #fk al personal del sector comedor que realiza la entrega
     id_tipo_comida: Mapped[int] = mapped_column() #fk al tipo de comida que se entrega
     id_personal_que_recibe: Mapped[int] = mapped_column() #fk al personal que recibe la comida
