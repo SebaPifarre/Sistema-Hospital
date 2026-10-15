@@ -167,10 +167,14 @@ class ServicioPedido:
         
         # Para calcular cuánto cupo ocupan otros pedidos, sin contar las solicitudes del pedido actual.
         if pedido_id_excluir is not None: 
-            consulta = consulta.group_by(
-                Solicitud.fecha_para_retiro,
-                Solicitud.id_tipo_comida
+            consulta = consulta.where(
+                Pedido.id != pedido_id_excluir
             )
+
+        consulta = consulta.group_by(
+            Solicitud.fecha_para_retiro,
+            Solicitud.id_tipo_comida
+        )
 
         # dict final usa tupla como clave. Y su valor es la cantidad de solicitudes regulares existentes.
         filas = session.execute(consulta)
@@ -296,7 +300,7 @@ class ServicioPedido:
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
-            id_perioricidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
+            id_periodicidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
             id_confirmado = self._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
             id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
@@ -310,7 +314,7 @@ class ServicioPedido:
 
             # Armo pedido
             pedido = Pedido(
-                id_perioricidad = id_perioricidad,
+                id_periodicidad = id_periodicidad,
                 id_sector = sector.id,
                 id_estado = id_confirmado,
                 id_usuario = usuario.id,
@@ -507,7 +511,7 @@ class ServicioPedido:
             
 
             # Obtengo ids necesarios: 
-            id_perioricidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
+            id_periodicidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
             id_confirmado = self._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
             id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
@@ -603,7 +607,7 @@ class ServicioPedido:
 
 
             # Actualizo los datos grales del pedido.
-            pedido.id_periodicidad = id_perioricidad
+            pedido.id_periodicidad = id_periodicidad
             pedido.fecha_inicio = inicio
             pedido.fecha_fin = fin
 
@@ -693,7 +697,8 @@ class ServicioPedido:
 
             # Agarro solo los pedidos del sector.
             query = db.session.query(Pedido).filter(
-                Pedido.id_sector == sector_id
+                Pedido.id_sector == sector_id,
+                Pedido.borrado_logico.is_(False)
             )
 
 
