@@ -32,21 +32,21 @@ def actualizar_config():
     validar_cantidad_pag(paginacion)
     servicio_m.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'])
     servicio_p.actualizar_paginacion(paginacion)
-    flash("Configuraciones actualizadas")
+    flash("Configuraciones actualizadas", "success")
     return redirect(url_for("configuracion.pagina"))
 
 @bp.errorhandler(ValueError) 
 def error_inesperado(error): 
-   flash(f"error : {str(error)}")
+   flash(f"error : {str(error)}","error" )
    return pagina_principal()
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
-    flash(f"error en la base de datos : {str(error)}")
+    flash(f"error en la base de datos : {str(error)}", "error")
     return redirect(url_for("home"))
 
 @bp.errorhandler(Exception) 
 def error_interno(error): 
-    flash(f"error interno : {str(error)}")
+    flash(f"error interno : {str(error)}", "error")
     return redirect(url_for("home"))
 

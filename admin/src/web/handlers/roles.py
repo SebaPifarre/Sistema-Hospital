@@ -9,16 +9,16 @@ def requiere_permiso(nombre_permiso):
         @wraps(f)
         def funcion_decorada(*args, **kwargs):
             if 'user_id' not in session:
-                flash("debes iniciar sesión para acceder a esta sección.")
+                flash("debes iniciar sesión para acceder a esta sección.", "error")
                 return redirect(url_for('auth.login(nombre del login)'))
             #seba aca saca estas lineas de codigo y agarra el rol directamente de la sesion (no se como le pusiste al rol)
             usuario_id = session['user_id']
             usuario = servicio.obtener_usuario_id(usuario_id)
             if not usuario or not usuario.activo:
-                flash("usuario invalido o inexistente ")
+                flash("usuario invalido o inexistente ", "error")
                 return redirect(url_for('auth.login'))
             if not servicio_roles.rol_tiene_permiso(usuario.role_id, nombre_permiso):
-                 flash("no tienes permisos para realizar esta accion")
+                 flash("no tienes permisos para realizar esta accion","error")
                  return redirect("home")
 
             return f(*args, **kwargs)
