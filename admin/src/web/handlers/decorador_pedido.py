@@ -12,6 +12,7 @@ def requiere_jefe_servicio(pedido_id_param = None): # Esta fn sirve para configu
     # func es una var que contiene una funcion.
     def decorator(func): # Recibe la fn original que queremos proteger (osea al endpoint que hay que asegurarse que solo se ejecute si el yser tiene los permisos necesarios.
 
+        @wraps(func)
         def wrapper(*args, **kwargs): # Ejecuta comprobaciones antes de decidir si permite continuar.
             # *args ->  todo lo que se pasa sin nombre queda en args como tupla. Se accede por posición (args[0]).
             # **kwargs -> todo lo que se pasa con la forma nombre=valor queda en kwargs como diccionario. Se accede por clave (kwargs["nombre"]).

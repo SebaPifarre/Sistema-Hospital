@@ -1,9 +1,10 @@
 from flask import Blueprint, g, request, jsonify, session
 from src.core.servicios import servicio_autorizacion
-#from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentacion
 from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
+from datetime import date
+
 
 from src.core.servicios.paginacion_service import Paginacion_Service
 
@@ -12,7 +13,7 @@ api_autorizacion_bp = Blueprint("api_autorizacion", __name__, url_prefix="/api/a
 
 paginacion = Paginacion_Service() # paginacion es la instancia de Paginacion_Service
 
-servicio = servicio_autorizacion.ServicioAutorizacion
+servicio = servicio_autorizacion.ServicioAutorizacion()
 
 POR_PAGINA = paginacion.obtener_paginacion()
 
@@ -26,20 +27,35 @@ def listar_pedidos_pendientes_autorizados():
     # estado (confirmado/autorizado/rechazado); 
     # paginación
 
-    inicio = request.args.get('fecha_inicio')
-    fin = request.args.get('fecha_fin')
-    estado = request.args.get('estado')
-    tipo_comida = request.args.get('tipo_comida')
-    tipo_menu =  request.args.get('tipo_menu')
-    sector = request.args.get('sector')
+    inicio = request.args.get("fecha_inicio")
+    fin = request.args.get("fecha_fin")
+    estado = request.args.get("estado")
+    tipo_comida = request.args.get("tipo_comida")
+    tipo_menu =  request.args.get("tipo_menu")
+    sector = request.args.get("sector")
     
     pagina = max(request.args.get("pagina", 1, type=int), 1) # Para agarrar como base la página 1 al ppio.
     
+    # Verifico que haya al menos un filtro.
     if not any([inicio, fin, estado, tipo_comida, tipo_menu, sector]):
-        raise ValueError({"error": "Debe proporcionar al menos un parámetro de búsqueda para evitar sobrecargar el sistema."})
+        return jsonify({
+            "error": "Debe proporcionar al menos un filtro de búsqueda."
+        }), 400
 
 
     try:
+        # Validar rango de fechas
+        if inicio:
+            inicio = date.fromisoformat(inicio) # date.fromisoformat() pq los parámetros de la URL llegan como cadenas de texto.
+
+        if fin:
+            fin = date.fromisoformat(fin)
+
+        if inicio and fin and inicio > fin:
+            return jsonify({
+                "error": "La fecha de inicio no puede superar la fecha de fin."
+            }), 400
+        
         ''' 
         resultados va a tener el formato: 
         resultados = [
@@ -72,15 +88,16 @@ def listar_pedidos_pendientes_autorizados():
         #jsonificar resultados.
         return jsonify(resultados), 200
     
-    except ValueError:
+    except ValueError as e:
         return jsonify({"error": str(e)}), 400
         
+
     except Exception as e:
         current_app.logger.exception(
             "Error inesperado al listar pedidos.",
         )
         
-        return jsonify({"error": f"Ocurrió un error interno al listar los pedidos: {str(e)}"}), 500
+        return jsonify({"error": f"Ocurrió un error interno al listar los pedidos."}), 500
     
 
 
