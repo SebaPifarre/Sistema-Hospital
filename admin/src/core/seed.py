@@ -95,3 +95,56 @@ def seed_permisos_admin():
         if existente is None:
             db.session.add(RolePermission(role_id=rol_admin.id, permission_id=permiso.id))
     commit()
+
+
+
+# Estados de pedidos.
+ESTADOS = ("Confirmado", "Autorizado", "Rechazado")
+
+def seed_estados():
+    from src.core.modelos import Estado
+
+    for nombre in ESTADOS:
+        existente = db.session.scalar(
+            select(Estado).where(Estado.nombre == nombre)
+        )
+
+        if existente is None:
+            db.session.add(Estado(nombre=nombre))
+
+    commit()
+
+
+# Periodicidades
+PERIODICIDADES = ("diaria", "semanal", "mensual")
+
+def seed_periodicidades():
+    from src.core.modelos import Periodicidad
+
+    for nombre in PERIODICIDADES:
+        existente = db.session.scalar(
+            select(Periodicidad).where(Periodicidad.nombre == nombre)
+        )
+
+        if existente is None:
+            db.session.add(Periodicidad(nombre=nombre))
+
+    commit()
+
+
+
+# Tipos de solicitud
+TIPOS_SOLICITUD = ("Regular", "Excepcion")
+
+def seed_tipos_solicitud():
+    from src.core.modelos import TipoSolicitud
+
+    for nombre in TIPOS_SOLICITUD:
+        existente = db.session.scalar(
+            select(TipoSolicitud).where(TipoSolicitud.nombre == nombre)
+        )
+
+        if existente is None:
+            db.session.add(TipoSolicitud(nombre=nombre))
+
+    commit()
