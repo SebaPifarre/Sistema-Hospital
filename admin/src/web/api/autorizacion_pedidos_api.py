@@ -1,4 +1,6 @@
-from flask import Blueprint, g, request, jsonify, session
+from flask import Blueprint, g, request, jsonify
+from src.web.api.auth import requiere_permiso_api
+
 from src.core.servicios import servicio_autorizacion
 from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentacion
 from werkzeug.exceptions import NotFound, HTTPException
@@ -20,10 +22,10 @@ POR_PAGINA = paginacion.obtener_paginacion()
 
 
 @api_autorizacion_bp.route("", methods=["GET"])
-@requiere_servicio_alimentacion() 
+@requiere_permiso_api("autorizacion_index")
 def listar_pedidos_pendientes_autorizados():
     """
-    Obtiene un listado paginado de pedidos para el Servicio de Alimentación.
+    Obtiene un listado paginado de p@sebedidos para el Servicio de Alimentación.
 
     Permite filtrar por rango de fechas, estado, sector, tipo de comida
     y tipo de menú. Devuelve los pedidos con sus solicitudes nominadas
@@ -118,7 +120,7 @@ def listar_pedidos_pendientes_autorizados():
 
 
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["GET"])
-@requiere_servicio_alimentacion()
+@requiere_permiso_api("autorizacion_show")
 def obtener_detalle(pedido_id):
     """
     Obtiene el detalle completo de un pedido para su autorización.
@@ -201,7 +203,7 @@ def obtener_detalle(pedido_id):
     pass
 
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["PUT"])
-@requiere_servicio_alimentacion()
+@requiere_permiso_api("autorizacion_update")
 def autorizar_pedido(pedido_id):
     """
     Autoriza un pedido mediante la revisión de sus solicitudes nominadas.
@@ -249,7 +251,7 @@ def autorizar_pedido(pedido_id):
         }), 500
 
 @api_autorizacion_bp.route("/<int:pedido_id>/reject", methods=["POST"])
-@requiere_servicio_alimentacion()
+@requiere_permiso_api("autorizacion_reject")
 def rechazar_pedido(pedido_id):
     """
     Rechaza completamente un pedido y sus solicitudes nominadas.

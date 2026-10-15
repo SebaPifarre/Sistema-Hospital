@@ -1,12 +1,12 @@
-from flask import session, jsonify, g
+'''from flask import session, jsonify, g
 from src.core.servicios import servicio_autorizacion
 from functools import wraps # Fn que se ua para crear decoradores que preserven los metadatos de la fn original.
 from werkzeug.exceptions import NotFound
 
-'''
-Para chequear que el usuario autenticado sea del Servicio de Alimentación. 
-Y que solo se puede operar sobre pedidos que pertenezcan a su sector.
-'''
+
+#Para chequear que el usuario autenticado sea del Servicio de Alimentación. 
+#Y que solo se puede operar sobre pedidos que pertenezcan a su sector.
+
 
 servicio = servicio_autorizacion.ServicioAutorizacion()
 
@@ -63,3 +63,4 @@ def requiere_servicio_alimentacion():
         return wrapper
     
     return decorator
+'''
