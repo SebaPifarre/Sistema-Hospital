@@ -6,6 +6,7 @@ from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
 from src.web.controllers.auth import requiere_permiso
+from src.core.database import db
 import math
 
 # endpoints de la pagina, devuelven HTML
@@ -117,7 +118,7 @@ def error_http(e):
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(e):
-    return responder_error("Error al conectarse con la base de datos.", 500)
+    return responder_error(f"Error al conectarse con la base de datos.{str(e)}", 500)
 
 
 @bp.errorhandler(Exception)
@@ -127,6 +128,7 @@ def error_inesperado(e):
 
 def responder_error(mensaje, codigo):
     # UnprocessableEntity del validador de campos trae una lista de errores: un flash por cada uno
+    db.session.rollback()
     for m in (mensaje if isinstance(mensaje, list) else [mensaje]):
         flash(m, "error")
     

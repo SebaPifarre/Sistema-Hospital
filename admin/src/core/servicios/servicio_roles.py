@@ -23,17 +23,14 @@ class  servicio_roles:
   
     def existe_rol(rol_id:int)->bool:
     # devuelve True si existe un rol la id recibida, False si no existe
-        with db.session.begin():
-            return db.session.get(Rol,rol_id) is not None
+        return db.session.get(Rol,rol_id) is not None
 
     def obtener_rol(rol_id:int)->Rol:
         # devuelve Rol con la id recibida, None si no existe
-            with db.session.begin():
-                return db.session.get(Rol, rol_id)
+        return db.session.get(Rol, rol_id)
         
     def obtener_roles()->list:
         # devuelve Rol con la id recibida, None si no existe
-        with db.session.begin():
-            return db.session.select(Rol).all()
+        return db.session.select(Rol).all()
 
 
