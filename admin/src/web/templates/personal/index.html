@@ -115,19 +115,19 @@
             <td>{{ persona.created_at.strftime('%d/%m/%Y') }}</td>
             <td>
               <ul class="acciones">
-              <li>
-                <a href="{{ url_for('personal.boton_modificar', id_personal=persona.id) }}" class="btn">
+                <li>
+                  <a href="{{ url_for('personal.boton_modificar', id_personal=persona.id) }}" class="btn">
                     Modificar<span class="visually-hidden"> {{ persona.nombre }} {{ persona.apellido }}</span>
                   </a>
                 </li>
-              <li>
-                {# tojson escapa las comillas simples, por eso el atributo va entre simples aunque el nombre las tenga #}
+                <li>
+                  {# tojson escapa las comillas simples, por eso el atributo va entre simples aunque el nombre las tenga #}
                   <form method="post" action="{{ url_for('personal.eliminar', id_personal=persona.id) }}"
                         onsubmit='return confirm({{ ("¿Eliminar a " ~ persona.nombre ~ " " ~ persona.apellido ~ "? Si tiene pedidos asociados solo se desactivará.") | tojson }})'>
                     <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ persona.nombre }} {{ persona.apellido }}</span></button>
                   </form>
                 </li>
-            </ul>
+              </ul>
             </td>
           </tr>
           {% endfor %}
