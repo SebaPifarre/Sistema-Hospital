@@ -7,16 +7,15 @@
 
 {% block head %}
 {{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='usuarios.css') }}">
 {% endblock %}
 
 {% block content %}
-<section class="form-usuario" aria-labelledby="titulo-form">
+{# form-sector es la tarjeta de formulario que comparten los modulos (sectores, personal): asi se ven todos iguales.
+   Los mensajes de error los muestra el layout, arriba de la tarjeta #}
+<section class="form-sector" aria-labelledby="titulo-form">
   <h1 id="titulo-form">{{ titulo }}</h1>
-
-  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-  <p class="mensaje mensaje--{{ categoria }}" role="{{ 'alert' if categoria == 'error' else 'status' }}">{{ mensaje }}</p>
-  {% endfor %}
 
   <form method="post" action="{{ accion }}">
     <p class="campo">
@@ -57,7 +56,7 @@
       <select id="rol_id" name="rol_id" required>
         <option value="" {% if not rol_actual %}selected{% endif %}>Seleccionar rol</option>
         {% for rol in roles %}
-        <option value="{{ rol.id }}" {% if rol_actual == (rol.id | string) %}selected{% endif %}>{{ rol.nombre }}</option>
+        <option value="{{ rol.id }}" {% if rol_actual == (rol.id | string) %}selected{% endif %}>{{ rol.rol }}</option>
         {% endfor %}
       </select>
     </p>
@@ -76,8 +75,9 @@
       </span>
     </p>
 
-    <p class="form-usuario__acciones">
-      <button type="submit" class="btn btn--primario">Guardar</button>
+    {# el boton dice lo que hace, igual que el mensaje que aparece despues ("Usuario creado", "Usuario modificado") #}
+    <p class="form-sector__acciones">
+      <button type="submit" class="btn btn--primario">{{ 'Guardar cambios' if editando else 'Crear usuario' }}</button>
       <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn btn--secundario">Volver al listado</a>
     </p>
   </form>
