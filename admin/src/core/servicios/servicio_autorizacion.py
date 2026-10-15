@@ -158,6 +158,8 @@ class ServicioAutorizacion:
             solicitudes, y las cantidades autorizadas contando únicamente aquellas
             cuyo estado es 'autorizado'.
 
+            También incluye el desglose de cantidades por tipo de comida y menú.
+
             Si el pedido está pendiente de autorización (estado 'confirmado'),
             las cantidades autorizadas se representan con None.
 
@@ -192,7 +194,7 @@ class ServicioAutorizacion:
             
             tipo_comida = solicitud.tipo_comida.tipo.strip().casefold() # .strip().casefold() para normalizar un texto antes de compararlo, evitando problemas con espacios y mayúsculas.
             estado_solicitud = solicitud.estado.nombre.strip().casefold()
-
+            
             cantidades_pedidas[tipo_comida] += 1
 
             if estado_solicitud == "autorizado":
@@ -201,7 +203,12 @@ class ServicioAutorizacion:
             # Serializo cada solicitud.
             solicitudes.append({
                 "solicitud_id": solicitud.id,
+
                 "id_personal": solicitud.id_personal,
+                "nombre": solicitud.personal.nombre,
+                "apellido": solicitud.personal.apellido,
+                "dni": solicitud.personal.dni,
+
                 "fecha_para_retiro": solicitud.fecha_para_retiro.isoformat(),
                 "tipo_comida": solicitud.tipo_comida.tipo,
                 "tipo_menu": solicitud.menu.name,
@@ -209,10 +216,13 @@ class ServicioAutorizacion:
                 "estado": solicitud.estado.nombre
             })
 
-        # Compruebo el estado del pedido, para ver si todavía está pendiente de autorización.
+         # Comprobar si el pedido está pendiente de autorización
         pedido_pendiente = (
-            pedido.estado.nombre.casefold() == "confirmado"
+            pedido.estado.nombre.strip().casefold() == "confirmado"
         )
+        
+         # Calcular desglose por comida y menú
+        detalle = self._cantidades_por_comida_y_menu(pedido)
 
         return {
             "pedido_id": pedido.id,
@@ -227,6 +237,7 @@ class ServicioAutorizacion:
 
             "solicitudes": solicitudes,
 
+            # Cantidades pedidas.
             "cant_pedido_desayuno": cantidades_pedidas["desayuno"],
             "cant_pedido_almuerzo": cantidades_pedidas["almuerzo"],
             "cant_pedido_merienda": cantidades_pedidas["merienda"],
@@ -251,8 +262,67 @@ class ServicioAutorizacion:
             "cant_autorizado_cena": (
                 None if pedido_pendiente
                 else cantidades_autorizadas["cena"]
-            )
+            ),
+
+            # Cantidades discriminadas por comida y menú
+            "detalle": detalle
         }
+
+
+    def _cantidades_por_comida_y_menu(self, pedido: Pedido) -> dict:
+        """
+            Calcula las cantidades pedidas y autorizadas de un pedido,
+            agrupándolas por tipo de comida y tipo de menú.
+
+            Args:
+                pedido (Pedido): Pedido cuyas solicitudes se procesarán.
+
+            Returns:
+                dict: Cantidades pedidas y autorizadas agrupadas
+                por tipo de comida y menú.
+        """
+
+        detalle = {}
+
+        # Compruebo el estado del pedido, para ver si todavía está pendiente de autorización.
+        pedido_pendiente = (
+            pedido.estado.nombre.casefold() == "confirmado"
+        )
+
+        # Recorro las solicitudes del pedido.
+        for solicitud in pedido.solicitudes:
+            
+            tipo_comida = solicitud.tipo_comida.tipo.strip().casefold() # .strip().casefold() para normalizar un texto antes de compararlo, evitando problemas con espacios y mayúsculas.
+            estado_solicitud = solicitud.estado.nombre.strip().casefold()
+            menu = solicitud.menu.name.strip().casefold()
+
+            # Si todavía no existe la comida en el diccionario
+            if tipo_comida not in detalle:
+                detalle[tipo_comida] = {}
+
+            # same para menú.
+            if menu not in detalle[tipo_comida]:
+                detalle[tipo_comida][menu] = {
+                    "cantidad_pedida": 0,
+                    "cantidad_autorizada": 0
+                }
+
+            # Contar solicitud pedida
+            detalle[tipo_comida][menu]["cantidad_pedida"] += 1
+
+            # Contar solicitud autorizada
+            if estado_solicitud == "autorizado":
+                detalle[tipo_comida][menu]["cantidad_autorizada"] += 1
+
+
+        # Si el pedido todavía está pendiente,
+        # las cantidades autorizadas están definidas (none).
+        if pedido_pendiente:
+            for menus in detalle.values():
+                for cantidades in menus.values():
+                    cantidades["cantidad_autorizada"] = None
+
+        return detalle
 
 
     def puede_operar(self, user_id: int) -> bool:
