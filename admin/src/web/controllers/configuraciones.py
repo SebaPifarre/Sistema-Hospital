@@ -4,12 +4,13 @@ from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje
+from src.web.controllers.auth import login_requerido
 
 bp= Blueprint("configuracion", __name__, url_prefix="/configuracion")
 servicio_m = Mantenimiento_Service()
 servicio_p = Paginacion_Service()
 @bp.get('/')
-#@requiere_permiso('configuracion')
+@login_requerido
 def pagina_principal():
     try:
         datos={}
@@ -25,7 +26,7 @@ def pagina_principal():
 
 
 @bp.post('/')
-#@requiere_permiso('configuracion')
+@login_requerido
 def actualizar_config():
     try:
         datos = request.form.to_dict()
@@ -36,7 +37,7 @@ def actualizar_config():
         servicio_m.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'])
         servicio_p.actualizar_paginacion(paginacion)
         flash("Configuraciones actualizadas")
-        return redirect(url_for("configuracion.pagina"))
+        return redirect(url_for("configuracion.pagina_principal"))
     except ValueError as e:
          flash(str(e)+ " , error")
          return pagina_principal()

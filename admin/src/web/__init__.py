@@ -6,7 +6,7 @@ from src.core import database
 from src.web.controllers.controller_usuarios import bp as usuarios_bp
 from src.core.database import db
 from sqlalchemy.exc import ProgrammingError
-from src.web.controllers.auth import auth_bp, obtener_usuario_id
+from src.web.controllers.auth import auth_bp, obtener_usuario_id, login_requerido
 from src.config import config
 
 server_session = Session()
@@ -36,6 +36,7 @@ def create_app(env='development', static_folder="../../static"):
             print("AVISO: el esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
 
     @app.route('/')
+    @login_requerido
     def home():
         return render_template('home.html')
 
