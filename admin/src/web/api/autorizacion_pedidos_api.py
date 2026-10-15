@@ -4,7 +4,7 @@ from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentaci
 from werkzeug.exceptions import NotFound, HTTPException
 from flask import current_app
 from datetime import date
-from src.core.validaciones.validador_autorizacion_pedidos import validar_autorizacion
+from src.core.validaciones.validador_autorizacion_pedidos import validar_autorizacion, validar_rechazo
 
 
 from src.core.servicios.paginacion_service import Paginacion_Service
@@ -211,4 +211,33 @@ def autorizar_pedido(pedido_id):
 @api_autorizacion_bp.route("/<int:pedido_id>/reject", methods=["POST"])
 @requiere_servicio_alimentacion()
 def rechazar_pedido(pedido_id):
-    pass
+    try:
+        # Obtengo los datos del body.
+        datos = request.get_json(silent=True)
+
+        motivo_rechazo = validar_rechazo(datos)
+
+        # Rechazo el pedido.
+        resultado = servicio.rechazar_pedido(pedido_id, motivo_rechazo)
+
+        return jsonify(resultado), 200
+    
+    except ValueError as e:
+        return jsonify({
+            "error": str(e)
+        }), 400
+
+    except HTTPException as e:
+        return jsonify({
+            "error": e.description
+        }), e.code
+
+    except Exception:
+        current_app.logger.exception(
+            "Error inesperado al rechazar el pedido %s",
+            pedido_id
+        )
+
+        return jsonify({
+            "error": "Ocurrió un error interno al rechazar el pedido."
+        }), 500
