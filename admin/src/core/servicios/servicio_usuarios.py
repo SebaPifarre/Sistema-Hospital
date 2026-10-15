@@ -1,8 +1,7 @@
 from src.core.utils.hashing import hash_password, verify_password
 from src.core.database import db
-from src.core.modelos import Usuario
+from src.core.modelos import Usuario, Solicitud, Pedido, Entrega
 from sqlalchemy import exists, select, update, func, or_
-from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # todo: revisar imports
 
 # TODO: docstrings de funciones
@@ -10,6 +9,7 @@ from src.core.modelos.servicios_related import pedido, solicitudes, entregas
 # TODO: cambiar metodo de paginacion
 # TODO: revisar si hay que filtrar campos antes de crear el usuario
 # TODO: revisar otros TODOs
+# TODO: fix comparacion entre id_personal e id_usuario (NO SON LO MISMO)
 
 CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id'}
 
@@ -68,7 +68,7 @@ class servicio_usuarios:
             ).first() is not None
 
 
-    def actualizar_usuario(self, usuario_id:int, datos:dict) -> Usuario:
+    def actualizar_usuario(usuario_id:int, datos:dict) -> Usuario:
     # actualiza el usuario con la id y los datos recibidos y lo retorna
         # filtro los datos para evitar la modificación de campos sensibles
         datos_filtrados = {k: v for k, v in datos.items() if k in CAMPOS_PERMITIDOS}
@@ -101,28 +101,52 @@ class servicio_usuarios:
         db.session.commit()
 
     # bloquear: si un usuario no puede ser eliminado es bloqueado (no puede iniciar sesion)
-    def bloquear_usuario(self, id_usuario:int):
+    def bloquear_usuario(id_usuario:int):
         # bloquea el usuario recibido por id
         usuario = db.session.get(Usuario, id_usuario)
         usuario.bloqueado=True
         db.session.commit()
 
-    def tiene_pedidos(self,usuario_id:int) -> bool:
-    # devuelve True si el usuario recibido por id tiene pedidos (vigentes?), sino False
-        consulta = select(exists().where(pedido.id_jefe_de_servicio == usuario_id))
-        return db.session.execute(consulta).scalar() is not None
+    def desbloquear_usuario(id_usuario:int):
+            # bloquea el usuario recibido por id
+            usuario = db.session.get(Usuario, id_usuario)
+            usuario.bloqueado=False
+            db.session.commit()
 
-    def tiene_solicitudes(self,usuario_id:int) -> bool:
+    """
+    Personal no es lo mismo que usuario
+    Actualmente, ningun usuario tiene asociados pedidos, solicitudes o entregas, ya que son todas
+    entidades independientes de quien las crea
+    para hacer un chequeo habria que asociarlas con una fk a la id_usuario
+
+
+    def tiene_pedidos(id_usuario:int) -> bool:
+    # devuelve True si el usuario recibido por id tiene pedidos (vigentes?), sino False
+        usuario = db.session.get(Usuario,id_usuario)
+        if usuario.id_sector is None:
+            return False
+        consulta = select(exists().where(Pedido.id_sector == usuario.id_sector))
+        return db.session.execute(consulta).scalar()
+
+    def tiene_solicitudes(usuario_id:int) -> bool:
     # devuelve True si el usuario recibido por id tiene solicitudes (vigentes?), sino False
-        consulta = select(exists().where(solicitudes.id_personal == usuario_id))
-        return db.session.execute(consulta).scalar() is not None
+        consulta = select(exists().where(Solicitud.id_personal == usuario_id))
+        return db.session.execute(consulta).scalar()
     
-    def tiene_entregas(self,usuario_id:int)->bool:
+    def tiene_entregas(usuario_id:int)->bool:
     # devuelve True si el usuario recibido por id tiene entregas (vigentes?), sino False
-        consulta = select(exists().where(entregas.id_personal_que_entrega == usuario_id or entregas.id_personal_que_recibe == usuario_id))
-        return db.session.execute(consulta).scalar() is not None
-    
-    def dar_permiso(self,usuario_id:int, rol_id:int):
+        consulta = select(
+            exists().where(
+                or_(
+                    Entrega.id_personal_que_entrega == usuario_id,
+                    Entrega.id_personal_que_recibe == usuario_id,
+                )
+             )
+        )
+        return db.session.execute(consulta).scalar()
+    """
+
+    def dar_permiso(usuario_id:int, rol_id:int):
     # asigna el rol recibido por id al usuario recibido por id
         # TODO : validar usuario y rol
         usuario = db.session.get(Usuario,usuario_id)

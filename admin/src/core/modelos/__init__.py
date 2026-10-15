@@ -12,6 +12,6 @@ from .comida_menu_related.tipos_de_comida import TipoDeComida
 from .servicios_related.estados import Estado
 from .servicios_related.perioricidad import Periodicidad
 from .servicios_related.tipos_solicitud import TipoSolicitud
-from .servicios_related.entregas import entregas
+from .servicios_related.entregas import Entrega
 from .servicios_related.pedido import Pedido
 from .servicios_related.solicitudes import Solicitud

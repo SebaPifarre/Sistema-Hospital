@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
 
-class entregas(BaseModel):
+class Entrega(BaseModel):
     __tablename__ = "entregas"
     id_personal_que_entrega: Mapped[int] = mapped_column() #fk al personal del sector comedor que realiza la entrega
     id_tipo_comida: Mapped[int] = mapped_column() #fk al tipo de comida que se entrega

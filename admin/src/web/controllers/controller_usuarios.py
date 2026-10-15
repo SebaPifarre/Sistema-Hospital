@@ -9,6 +9,9 @@ from src.web.controllers.auth import requiere_permiso
 from src.core.database import db
 import math
 
+
+# TODO: definir como trabajar con el eliminar usuario, si agregar las fk o no validar ninguna asociacion
+
 # endpoints de la pagina, devuelven HTML
 
 bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
@@ -80,8 +83,7 @@ def modificar(id_usuario):
 def eliminar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     validador_usuario.validar_no_admin(id_usuario)
-    validador_usuario.validar_eliminar(id_usuario)
-
+    # validador_usuario.validar_eliminar(id_usuario)
     servicio_usuarios.eliminar_usuario(id_usuario)
     flash("Usuario eliminado correctamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))

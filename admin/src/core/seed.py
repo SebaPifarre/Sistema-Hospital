@@ -72,7 +72,7 @@ def seed_admin():
     commit()
 
 # Permisos
-PERMISOS = ("user_index", "user_new", "user_update", "user_destroy", "user_show",
+PERMISOS = ("user_index", "user_new", "user_update", "user_block", "user_destroy", "user_show",
             "sector_index", "sector_show", "sector_new", "sector_update", "sector_destroy",
             "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
             "cupo_index", "cupo_show", "cupo_index", "cupo_new", "cupo_update", "cupo_destroy")

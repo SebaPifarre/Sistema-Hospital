@@ -1,4 +1,5 @@
 from src.core.servicios.servicio_usuarios import servicio_usuarios
+from src.core.servicios.servicio_roles import servicio_roles
 from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity
 # TODO : chequear que excepciones usar
 # TODO: generar docstrings
@@ -13,13 +14,13 @@ class validador_usuario:
         if(usuario is not None and usuario.id != id_usuario):
             raise Conflict(f"Ya existe un usuario con el mail {mail}")
 
-    def validar_no_admin(self, id_usuario:int):
+    def validar_no_admin(id_usuario:int):
         usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
         # TODO : chequear si esta seedeado de la misma manera
-        if(servicio_usuarios.obtener_rol(usuario.rol_id)=="admin"):
+        if(servicio_roles.obtener_rol(usuario.rol_id)=="admin"):
             raise Conflict(f"El usuario {id_usuario} es administrador. No puede eliminarse")
 
-    def validar_eliminar(self, id_usuario:int):
+    def validar_eliminar(id_usuario:int):
         if(servicio_usuarios.tiene_solicitudes(id_usuario) or servicio_usuarios.tiene_entregas(id_usuario) or servicio_usuarios.tiene_pedidos(id_usuario)):
              raise Conflict(f"El usuario tiene pedidos, solicitudes o entregas pendientes")
         
