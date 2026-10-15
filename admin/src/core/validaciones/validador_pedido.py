@@ -31,9 +31,6 @@ def _validar_fechas(payload: dict, errores: list[str]) -> tuple[date | None, dat
 
     # fecha fin es opcional.
     valor_fin = payload.get("fecha_fin")
-    fin = _parsear_fecha(valor_fin, "Fecha de fin", errores)
-
-    valor_fin = payload.get("fecha_fin")
 
     # Si no se proporciona fecha_fin, usamos fecha_inicio.
     if valor_fin is None:
@@ -45,9 +42,13 @@ def _validar_fechas(payload: dict, errores: list[str]) -> tuple[date | None, dat
             errores
         )
 
-    if inicio < date.today():
-        errores.append("La fecha de inicio debe ser posterior a la fecha actual.")
+    if inicio is not None:
+        if inicio < date.today():
+            errores.append(
+                "La fecha de inicio no puede ser anterior a la fecha actual."
+            )
 
+   
     if inicio is not None and fin is not None:
         if inicio > fin: # Si tengo las dos fechas, me fijo que estén bien.
             errores.append("La fecha de inicio no puede ser posterior a la fecha de fin.")
@@ -68,7 +69,7 @@ def _validad_periodicidad(payload: dict, errores: list[str]) -> str | None:
 # payload: dict es el diccionario que contiene los datos enviados por el cliente.
 def _validar_solicitudes(payload: dict, errores: list[str]) -> list[dict]:
     # Cuando el jds crea un pedido, debe enviar las personas que van a recibir cada comida.
-    lista_solicitudes_ok = {}
+    lista_solicitudes_ok = []
     combinaciones_vistas = set() # Para dsp ver que no repita combinaciones de id_personal + tipo_comida.
     
     for comida in COMIDAS:
@@ -120,7 +121,7 @@ def _validar_solicitudes(payload: dict, errores: list[str]) -> list[dict]:
 def validar_datos_pedido(payload: dict):
 
     if not isinstance(payload, dict):   
-        return {}, ["El cuerpo debe ser un objeto JSON"] # Ret none si elcuerpo del json no es válido.
+        raise ValueError("El cuerpo debe ser un objeto JSON") # Ret none si elcuerpo del json no es válido.
 
     errores = []
     periodicidad = _validad_periodicidad(payload, errores)
