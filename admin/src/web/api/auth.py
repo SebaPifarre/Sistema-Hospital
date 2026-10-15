@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify, current_app, g
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.exceptions import BadRequest, Unauthorized, Forbidden
 
-from src.core.servicios.rol_service import rol_service
+from src.core.servicios.servicio_roles import servicio_roles
 from src.web.controllers.auth import check_user, obtener_usuario_id
 
 # endpoints de autenticacion de la API: el login devuelve un token y el resto de la API lo recibe en el header
@@ -60,7 +60,7 @@ def requiere_permiso_api(*nombres_permisos):
         @wraps(f)
         @requiere_token
         def decorada(*args, **kwargs):
-            if not rol_service.rol_tiene_permisos(g.usuario.rol_id, nombres_permisos):
+            if not servicio_roles.rol_tiene_permisos(g.usuario.rol_id, nombres_permisos):
                 raise Forbidden("No tiene permisos para realizar esta operación")
             return f(*args, **kwargs)
         return decorada

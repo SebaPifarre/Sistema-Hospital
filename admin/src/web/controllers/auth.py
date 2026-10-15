@@ -1,6 +1,6 @@
 from flask import Blueprint, abort, flash,request, redirect, render_template, session, url_for
 from functools import wraps
-from src.core.servicios.rol_service import rol_service
+from src.core.servicios.servicio_roles import servicio_roles
 from src.core.database import db
 from src.core.modelos import Usuario
 from sqlalchemy import select
@@ -40,7 +40,7 @@ def requiere_permiso(*nombres_permisos):
             if not usuario or usuario.borrado_logico:
                 flash("usuario invalido o inexistente ")
                 return redirect(url_for('auth.login'))
-            if not rol_service.rol_tiene_permisos(usuario.rol_id, nombres_permisos):
+            if not servicio_roles.rol_tiene_permisos(usuario.rol_id, nombres_permisos):
                 abort(403) 
 
             return f(*args, **kwargs)
