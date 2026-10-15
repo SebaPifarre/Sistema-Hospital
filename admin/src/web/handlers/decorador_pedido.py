@@ -7,12 +7,29 @@ Para chequear que el usuario autenticado sea un jds.
 Y que solo se puede operar sobre pedidos que pertenezcan a su sector.
 '''
 
-def requiere_jefe_servicio(pedido_id_param = None): # Esta fn sirve para configurar el decorador. Para que el decorador pueda utilizarse con diferentes configuraciones: para endpoints que operan sobre un sector en general y para endpoints que operan sobre un pedido específico.
+def requiere_jefe_servicio(pedido_id_param = None): 
+    """
+    Crea un decorador que restringe el acceso al Jefe de Servicio.
+
+    Verifica que el usuario esté autenticado y tenga el rol requerido
+    antes de ejecutar el endpoint protegido.
+
+    Returns:
+        callable: Decorador que protege una función de vista.
+
+    Respuestas de error:
+        401: Si el usuario no está autenticado.
+        403: Si el usuario no tiene el rol requerido.
+    """
 
     # func es una var que contiene una funcion.
-    def decorator(func): # Recibe la fn original que queremos proteger (osea al endpoint que hay que asegurarse que solo se ejecute si el yser tiene los permisos necesarios.
+    def decorator(func): 
+        """Recibe y devuelve una versión protegida de la función original."""
 
-        def wrapper(*args, **kwargs): # Ejecuta comprobaciones antes de decidir si permite continuar.
+        @wraps(func)
+        def wrapper(*args, **kwargs): 
+            """Verifica los permisos antes de ejecutar la función protegida."""
+            
             # *args ->  todo lo que se pasa sin nombre queda en args como tupla. Se accede por posición (args[0]).
             # **kwargs -> todo lo que se pasa con la forma nombre=valor queda en kwargs como diccionario. Se accede por clave (kwargs["nombre"]).
 

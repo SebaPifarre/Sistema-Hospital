@@ -11,6 +11,16 @@ if TYPE_CHECKING: # Solo para que visual no ponga Sector en amarillo
     from src.core.modelos.sector_related.sector import Sector
 
 class Personal(BaseModel):
+    """
+    Representa a una persona registrada en el sistema hospitalario.
+
+    Almacena sus datos personales, tipo de personal, sector asociado
+    y menú asignado.
+
+    El sector puede ser opcional para el personal de tipo Residente,
+    mientras que el Personal Fijo debe pertenecer a un sector.
+    """
+
     __tablename__ = "personales"
     dni: Mapped[int] = mapped_column(unique=True)
     nombre: Mapped[str] = mapped_column(String(100))

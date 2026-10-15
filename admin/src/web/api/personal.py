@@ -60,7 +60,7 @@ def modificar_persona(id_personal):
 def desactivar_persona(id_personal):
     # por ahora siempre se desactiva; no se borra de verdad porque todavia no se mira el historial de pedidos
     validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
-    persona = servicio.deactivate_personal(id_personal)
+    persona = servicio.desactivar_personal(id_personal)
     return jsonify(data=persona.to_dict(), mensaje="Persona desactivada"), 200
 
 

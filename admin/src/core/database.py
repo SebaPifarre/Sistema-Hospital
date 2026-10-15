@@ -30,25 +30,9 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
     __abstract__ = True
 
 
-def seed_Configuracion():
-    from src.core.modelos.configuracion.mantenimiento import Mantenimiento
-    from src.core.modelos.configuracion.paginacion import Paginacion
-    existe= db.session.scalar(select(Mantenimiento).where(Mantenimiento.id==1))
-    if not existe:
-        nuevo_mantenimiento = Mantenimiento(
-            mantenimiento_activo=False, 
-            mensaje_mantenimiento="El sitio está en mantenimiento."
-        )
-        db.session.add(nuevo_mantenimiento)
-    existe= db.session.scalar(select(Paginacion).where(Paginacion.id==1))
-    if not existe: 
-        nueva_paginacion = Paginacion(elementos_por_pagina=25)
-        db.session.add(nueva_paginacion)
-    db.session.commit()
-
 def reset_db():
     import src.core.modelos
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_roles, seed_admin, seed_permisos, seed_permisos_admin, seed_permisos_roles
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_Configuracion, seed_Periodicidad, seed_Estado, seed_admin, seed_permisos, seed_permisos_admin, seed_roles, seed_permisos_roles
     BaseModel.metadata.drop_all(db.engine)
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
@@ -63,7 +47,7 @@ def reset_db():
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
-    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_roles, seed_admin, seed_permisos, seed_permisos_admin, seed_permisos_roles
+    from src.core.seed import seed_tipos_personal, seed_menus, seed_tipos_de_comida, seed_Configuracion, seed_Periodicidad, seed_Estado, seed_roles, seed_permisos_admin,seed_permisos,seed_admin, seed_permisos_roles
     BaseModel.metadata.create_all(db.engine)
     seed_tipos_personal()
     seed_menus()
@@ -73,4 +57,8 @@ def init_db():
     seed_permisos()
     seed_permisos_admin()
     seed_Configuracion()
+    seed_Periodicidad()
+    seed_Estado()
+    seed_Periodicidad()
+    seed_Estado
     seed_permisos_roles()

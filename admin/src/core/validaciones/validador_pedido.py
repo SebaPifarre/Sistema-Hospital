@@ -1,15 +1,15 @@
-'''#from src.core.servicios.servicio_sectores import ServicioSector as servicio
+#from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from datetime import date, datetime
 
 
-Validar:
+'''Validar:
     - si están todos los datos  // -> estructura y tipos de datos para la creación de un pedido
     - si son del tipo correcto  // -^
     - periodicidad
     - fechas
     - estructura de solicitudes.
 
-
+'''
 
 FORMATO_FECHA = "%d-%m-%Y"
 PERIOCIDADES_VALIDAS = {"diaria", "semanal", "mensual"}
@@ -44,6 +44,9 @@ def _validar_fechas(payload: dict, errores: list[str]) -> tuple[date | None, dat
             "Fecha de fin",
             errores
         )
+
+    if inicio < date.today():
+        errores.append("La fecha de inicio debe ser posterior a la fecha actual.")
 
     if inicio is not None and fin is not None:
         if inicio > fin: # Si tengo las dos fechas, me fijo que estén bien.
@@ -109,51 +112,23 @@ def _validar_solicitudes(payload: dict, errores: list[str]) -> list[dict]:
             "El pedido debe contener al menos una persona en alguna comida."
         )
 
-    
-
-    for i, soli in enumerate(solicitudes):
-        if not isinstance(soli, dict):
-            errores.append(f"Solicitud {i} debe ser un objeto.")
-            continue
-
-        id_personal = soli.get("id_personal")
-        comida = soli.tipo_comida.tipo # Accedo a través de la relationship.
-        valida = True
-
-        if not isinstance(id_personal, int):
-            errores.append(f"Solicitud {i}: id_personal inválido.")
-            valida = False
-        if comida not in COMIDAS:
-            errores.append(f"Solicitud {i}: tipo_comida inválido.")
-            valida = False
-        if not valida:
-            continue # Para saltearme lo que me queda de este for y seguir con el sig.
-        
-        clave = (id_personal, comida)
-        if clave in combinaciones_vistas:
-            errores.append(f"Solicitud {i}: combinación de id_personal y tipo_comida repetida.")
-            continue
-
-        vistas.add(clave)
-        lista_solicitudes_ok.append(soli) # Guardo la solicitud que pasó todas las validaciones.
-
     return lista_solicitudes_ok
 
 
 # payload es un diccionario que contiene los datos del pedido a crear. Es el cuerpo de lapetición HTTP (lo que se manda en el POST).
 # Recibo el json ya convertido a diccionario.
-def validar_crear_pedido(payload: dict):
+def validar_datos_pedido(payload: dict):
 
     if not isinstance(payload, dict):   
         return {}, ["El cuerpo debe ser un objeto JSON"] # Ret none si elcuerpo del json no es válido.
 
-    errores: list[str] = []
+    errores = []
     periodicidad = _validad_periodicidad(payload, errores)
     inicio, fin = _validar_fechas(payload, errores)
     solicitudes = _validar_solicitudes(payload, errores)
 
     if errores:
-        raise Error(f"Errores de validación: {errores}")
+        raise ValueError(";".join(errores))
     
     return {
         "periodicidad": periodicidad,   
@@ -162,4 +137,4 @@ def validar_crear_pedido(payload: dict):
         "solicitudes": solicitudes,      # [{"id_personal": 12, "tipo_comida": "almuerzo"}, ...]
     }
 
-    '''
+    

@@ -135,3 +135,37 @@ def seed_permisos_roles():
             if (ya_existia is None):
                 db.session.add(RolePermission(role_id=rol_actual.id, permission_id=permiso.id))
     commit()
+
+def seed_Configuracion():
+    from src.core.modelos.configuracion.mantenimiento import Mantenimiento
+    from src.core.modelos.configuracion.paginacion import Paginacion
+    existe= db.session.scalar(select(Mantenimiento).where(Mantenimiento.id==1))
+    if not existe:
+        nuevo_mantenimiento = Mantenimiento(
+            mantenimiento_activo=False, 
+            mensaje_mantenimiento="El sitio está en mantenimiento."
+        )
+        db.session.add(nuevo_mantenimiento)
+    existe= db.session.scalar(select(Paginacion).where(Paginacion.id==1))
+    if not existe: 
+        nueva_paginacion = Paginacion(elementos_por_pagina=25)
+        db.session.add(nueva_paginacion)
+    commit()
+
+PERIODICIDAD= ("diaria", "semanal", "mensual")
+def seed_Periodicidad():
+     from src.core.modelos.servicios_related.perioricidad import Periodicidad
+     for tipo in PERIODICIDAD:
+            existente = db.session.scalar(select(Periodicidad).where(Periodicidad.nombre == tipo))
+            if existente is None:
+                db.session.add(Periodicidad(nombre=tipo))
+     commit()
+
+ESTADOS= ("confirmado", "autorizado", "rechazado")
+def seed_Estado():
+    from src.core.modelos.servicios_related.estados import Estado 
+    for estado in ESTADOS:
+        existente = db.session.scalar(select(Estado).where(Estado.nombre== estado))
+        if existente is None:
+            db.session.add(Estado(nombre=estado))
+    commit()

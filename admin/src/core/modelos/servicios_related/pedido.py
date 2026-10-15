@@ -1,5 +1,5 @@
 from src.core.modelos.servicios_related.estados import Estado
-from src.core.modelos.servicios_related.solicitudes import Solicitud
+from src.core.modelos.sector_related.sector import Sector
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
@@ -8,6 +8,17 @@ from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 from typing import TYPE_CHECKING
 
 class Pedido(BaseModel):
+    """
+    Representa un pedido de comidas realizado por un sector del hospital.
+
+    Almacena su periodicidad, período, sector y estado, junto con
+    las solicitudes nominadas que lo componen.
+
+    Permite registrar un motivo de rechazo cuando corresponda
+    y evita la existencia de más de un pedido para un mismo
+    sector y fecha de inicio.
+    """
+
     __tablename__ = "pedidos"
 
     # Restricción: No registrar más de un pedido para el mismo sector y fecha de inicio
@@ -25,9 +36,24 @@ class Pedido(BaseModel):
         back_populates="pedido", cascade="all, delete-orphan"
     )
 
+    motivo_rechazo: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+    sector: Mapped["Sector"] = relationship("Sector")
     estado: Mapped["Estado"] = relationship("Estado")
 
     def to_dict(self):
+        """
+        Convierte un pedido y sus solicitudes nominadas en un diccionario.
+
+        Incluye los identificadores del pedido, sector, estado y
+        periodicidad, las fechas del período y la lista de solicitudes
+        serializadas mediante sus respectivos métodos to_dict().
+
+        Returns:
+            dict: Diccionario con los datos del pedido y sus solicitudes.
+        """
+        
         return {
             "id": self.id,
             "id_sector": self.id_sector,

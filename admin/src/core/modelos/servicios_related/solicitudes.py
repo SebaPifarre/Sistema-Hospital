@@ -1,3 +1,8 @@
+from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
+from src.core.modelos.servicios_related.estados import Estado
+from src.core.modelos.comida_menu_related.menus import Menu
+from src.core.modelos.servicios_related.tipos_solicitud import TipoSolicitud
+from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
@@ -9,6 +14,19 @@ if TYPE_CHECKING:
     from src.core.modelos.servicios_related.pedido import Pedido
 
 class Solicitud(BaseModel):
+    """
+    Representa una solicitud nominada de comida perteneciente a un pedido.
+
+    Relaciona a una persona con el sector, fecha de retiro, tipo de
+    comida y menú solicitado.
+
+    Almacena el estado individual de autorización, la clasificación
+    de la solicitud como Regular o Excepción y su posible entrega.
+
+    Impide registrar más de una solicitud para la misma combinación
+    de persona, sector, fecha de retiro y tipo de comida.
+    """
+
     __tablename__ = "solicitudes"
 
     # Retsriccion: 
@@ -41,8 +59,23 @@ class Solicitud(BaseModel):
     # Relationships
     tipo_comida: Mapped["TipoDeComida"] = relationship()
     pedido: Mapped["Pedido"] = relationship(back_populates="solicitudes")
+    estado: Mapped["Estado"] = relationship("Estado")
+    menu: Mapped["Menu"] = relationship("Menu")
+    tipo_solicitud: Mapped["TipoSolicitud"] = relationship("TipoSolicitud")
+    personal: Mapped["Personal"] = relationship("Personal")
 
     def to_dict(self):
+        """
+        Convierte una solicitud nominada en un diccionario.
+
+        Incluye los identificadores de la solicitud, sector, estado,
+        persona, menú, tipo de comida, tipo de solicitud y entrega,
+        junto con la fecha prevista para el retiro.
+
+        Returns:
+            dict: Diccionario con los datos de la solicitud.
+        """
+        
         return {
             "id": self.id,
             "id_sector": self.id_sector,
