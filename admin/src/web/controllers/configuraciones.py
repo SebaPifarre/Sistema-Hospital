@@ -40,7 +40,7 @@ def actualizar_config():
         validar_cantidad_pag(paginacion)
         servicio_m.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'])
         servicio_p.actualizar_paginacion(paginacion)
-        flash("Configuraciones actualizadas")
+        flash("Configuraciones actualizadas", "success")
         logger.info("Configuraciones actualizadas por el usuario %s", session.get('user_id'))
         return redirect(url_for("configuracion.pagina_principal"))
     except ValueError as e:

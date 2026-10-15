@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, redirect, request, flash, url_for
+'''from flask import Blueprint, render_template, redirect, request, flash, url_for
 from src.core.validaciones.validador_pedido import validar_crear_pedido
 # from src.web.handlers.roles import requiere_permiso
 from src.core.servicios import servicio_pedidos
@@ -37,4 +37,4 @@ def crear_pedido():
         flash(str(e))
         logger.exception("Error al crear pedido")
         return redirect(url_for('pedidos.listar_usuarios'))
-
+'''

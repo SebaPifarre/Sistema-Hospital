@@ -1,12 +1,10 @@
-from flask import Blueprint, render_template, redirect, request, flash, session, url_for
+'''from flask import Blueprint, render_template, redirect, request, flash, url_for
 from src.core.validaciones.validador_usuario import validar_campos, validar_act
 from src.web.handlers.roles import requiere_permiso
 from src.core.servicios.usuario_servicio import usuario_servicio
-import logging
 
 usuarios_bp=Blueprint("usuarios",__name__, url_prefix="/usuarios")
 servicio = usuario_servicio()
-logger = logging.getLogger(__name__)
 
 @usuarios_bp.route("/", methods=['GET'])
 @requiere_permiso('user_index')
@@ -42,14 +40,12 @@ def crear_usuario():
          validar_campos(datos)   
          servicio.crear_usuario(datos)
          flash("Usuario creado exitosamente.", "success")
-         logger.info("Usuario creado exitosamente por el usuario %s", session.get('user_id'))
          return redirect(url_for('usuarios.listar_usuarios'))
  except ValueError as e:
      flash(str(e))
-     return render_template("usuarios/crear.html", datos_ingresados=datos)
+     return render_template("usuarios/crear.html", datos_ingresados=datos)   
  except Exception as e:
      flash(str(e))
-     logger.exception("Error al crear usuario")
      return redirect(url_for('usuarios.listar_usuarios'))
 
 
@@ -83,18 +79,15 @@ def actualizar_usuario(usuario_id):
              else:
                  validar_campos(datos)
              servicio.actualizar_usuario(usuario_id, datos)
-             logger.info("Usuario con id %s actualizado exitosamente por el usuario %s", usuario_id, session.get('user_id'))
              return redirect(url_for('usuarios.listar_usuarios'))
          except ValueError as e:
              flash(str(e))
              return render_template("usuarios/actualizar_usuario.html", usuario=usuario, datos_ingresados=datos)
          except Exception as e:
-                logger.exception("Error al actualizar usuario con id %s", usuario_id)
                 flash(str(e))
                 return redirect(url_for('usuarios.actualizar_usuario',usuario_id=usuario_id))
     except Exception as e:
         flash(str(e))
-        logger.exception("Error al obtener usuario con id %s", usuario_id)
         return redirect(url_for('home',))
 
 @usuarios_bp.route("/bloquear/<int:usuario_id>", methods=['POST'])
@@ -106,11 +99,9 @@ def bloquear_usuario(usuario_id):
             return redirect(url_for('usuarios.listar_usuarios'))
         usuario_servicio.bloquear_usuario(usuario_id)
         flash("usuario bloqueado exitosamente")
-        logger.info("Usuario con id %s bloqueado exitosamente por el usuario %s", usuario_id, session.get('user_id'))
         return redirect(url_for('usuarios.listar_usuarios'))
     except Exception as e:
         flash(str(e))
-        logger.exception("Error al bloquear usuario con id %s", usuario_id)
         return redirect(url_for('usuarios.listar_usuarios'))
 
 @usuarios_bp.route("detalle/<int:usuario_id>", methods=['GET'])
@@ -124,7 +115,6 @@ def detalle_usuario(usuario_id):
         return redirect(url_for('usuarios.listar_usuarios'))
     except Exception as e:
         flash(f"error en mostrar los detalles del usuario: {str(e)}")
-        logger.exception("Error al obtener detalles del usuario con id %s", usuario_id)
         return redirect(url_for('usuarios.listar_usuarios'))
 
 @usuarios_bp.route("/eliminar/<int:usuario_id>", methods=['DELETE'])
@@ -136,9 +126,7 @@ def eliminar_usuario(usuario_id):
              return redirect(url_for('usuarios.listar_usuarios'))
         usuario_servicio.eliminar_usuario(usuario_id)
         flash("")
-        logger.info("Usuario con id %s eliminado exitosamente por el usuario %s", usuario_id, session.get('user_id'))
         return redirect(url_for("usuario.listar_usuarios"))
     except Exception as e:
      flash(f"error en el servidor : {str(e)}")
-     logger.exception("Error al eliminar usuario con id %s", usuario_id)
-     return redirect(url_for('usuario.listar_usuarios'))
+     return redirect(url_for('usuario.listar_usuarios'))'''
