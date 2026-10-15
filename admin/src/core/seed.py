@@ -148,3 +148,357 @@ def seed_tipos_solicitud():
             db.session.add(TipoSolicitud(nombre=nombre))
 
     commit()
+
+# Sectores
+SECTORES_PRUEBA = {
+    "Laboratorio": {
+        "descripcion": "Sector de laboratorio para pruebas de la API.",
+        "activo": True
+    },
+    "Quirófano": {
+        "descripcion": "Sector quirúrgico para pruebas de la API.",
+        "activo": True
+    },
+    "Mantenimiento": {
+        "descripcion": "Sector inactivo para pruebas de la API.",
+        "activo": False
+    }
+}
+
+
+def seed_sectores_prueba():
+    """Carga los sectores necesarios para probar la API de pedidos."""
+
+    from src.core.modelos import Sector
+
+    for nombre, datos in SECTORES_PRUEBA.items():
+
+        existente = db.session.scalar(
+            select(Sector).where(Sector.nombre == nombre)
+        )
+
+        if existente is None:
+            db.session.add(
+                Sector(
+                    nombre=nombre,
+                    descripcion=datos["descripcion"],
+                    activo=datos["activo"]
+                )
+            )
+
+    commit()
+
+
+# Jefes de servicio
+JEFES_PRUEBA = [
+    {
+        "correo_electronico": "jefe1@test.com",
+        "contrasenia": "test1234",
+        "nombre": "Juan",
+        "apellido": "Pérez",
+        "dni": 30111222,
+        "sector": "Laboratorio de Guardia"
+    },
+    {
+        "correo_electronico": "jefe2@test.com",
+        "contrasenia": "test1234",
+        "nombre": "María",
+        "apellido": "Gómez",
+        "dni": 30222333,
+        "sector": "Laboratorio de Guardia"
+    },
+    {
+        "correo_electronico": "jefe3@test.com",
+        "contrasenia": "test1234",
+        "nombre": "Pedro",
+        "apellido": "López",
+        "dni": 30333444,
+        "sector": "Quirófano"
+    }
+]
+
+
+def seed_jefes_servicio():
+    """Carga usuarios Jefe de Servicio asociados a sectores de prueba."""
+
+    from src.core.modelos import Usuario, Rol, Sector
+
+    # Agarro el rol.
+    rol_jefe = db.session.scalar(
+        select(Rol).where(Rol.rol == "Jefe de Servicio")
+    )
+
+    if rol_jefe is None:
+        raise ValueError("No existe el rol Jefe de Servicio.")
+
+    for datos in JEFES_PRUEBA:
+        # Para cada jefe: 
+        # Verificamos que no exista otro usuario con ese correo.
+        # Recuperamos el sector correspondiente.    
+        # Hasheamos su contraseña con bcrypt.
+        # Creamos el usuario con el rol y sector correctos.
+
+        existente = db.session.scalar(
+            select(Usuario).where(
+                Usuario.correo_electronico == datos["correo_electronico"]
+            )
+        )
+
+        if existente is not None:
+            continue
+
+        sector = db.session.scalar(
+            select(Sector).where(
+                Sector.nombre == datos["sector"]
+            )
+        )
+
+        if sector is None:
+            raise ValueError(
+                f"No existe el sector {datos['sector']}"
+            )
+
+        hash_contrasenia = bcrypt.hashpw(
+            datos["contrasenia"].encode(),
+            bcrypt.gensalt()
+        ).decode()
+
+        usuario = Usuario(
+            rol_id=rol_jefe.id,
+            correo_electronico=datos["correo_electronico"],
+            nombre=datos["nombre"],
+            apellido=datos["apellido"],
+            dni=datos["dni"],
+            contrasenia=hash_contrasenia,
+            sector_id=sector.id,
+            bloqueado=False
+        )
+
+        db.session.add(usuario)
+
+    commit()
+
+
+# Personal de prueba
+PERSONAL_PRUEBA = [
+    {
+        "dni": 40111222,
+        "nombre": "Ana",
+        "apellido": "Martínez",
+        "tipo": "Personal Fijo",
+        "sector": "Laboratorio de Guardia",
+        "menu": "General",
+        "activo": True
+    },
+    {
+        "dni": 40222333,
+        "nombre": "Lucía",
+        "apellido": "Fernández",
+        "tipo": "Personal Fijo",
+        "sector": "Laboratorio de Guardia",
+        "menu": "Vegetariano",
+        "activo": True
+    },
+    {
+        "dni": 40333444,
+        "nombre": "Carlos",
+        "apellido": "Rodríguez",
+        "tipo": "Personal Fijo",
+        "sector": "Laboratorio de Guardia",
+        "menu": "Celíaco",
+        "activo": True
+    },
+    {
+        "dni": 40444555,
+        "nombre": "Sofía",
+        "apellido": "Torres",
+        "tipo": "Personal Fijo",
+        "sector": "Laboratorio de Guardia",
+        "menu": "General",
+        "activo": True
+    },
+    {
+        "dni": 40555666,
+        "nombre": "Martín",
+        "apellido": "Díaz",
+        "tipo": "Personal Fijo",
+        "sector": "Laboratorio de Guardia",
+        "menu": "General",
+        "activo": False
+    },
+    {
+        "dni": 40666777,
+        "nombre": "Laura",
+        "apellido": "Romero",
+        "tipo": "Personal Fijo",
+        "sector": "Quirófano",
+        "menu": "General",
+        "activo": True
+    },
+    {
+        "dni": 40777888,
+        "nombre": "Pablo",
+        "apellido": "Sánchez",
+        "tipo": "Residente",
+        "sector": None,
+        "menu": "Vegetariano",
+        "activo": True
+    },
+    {
+        "dni": 40888999,
+        "nombre": "Valentina",
+        "apellido": "Castro",
+        "tipo": "Residente",
+        "sector": None,
+        "menu": "General",
+        "activo": False
+    }
+]
+
+
+def seed_personal_pruebas():
+    """Carga personal activo, inactivo y residentes para probar pedidos."""
+
+    from src.core.modelos import (
+        Personal,
+        TipoPersonalHospital,
+        Sector,
+        Menu
+    )
+
+    for datos in PERSONAL_PRUEBA:
+
+        existente = db.session.scalar(
+            select(Personal).where(
+                Personal.dni == datos["dni"]
+            )
+        )
+
+        if existente is not None:
+            continue
+
+        tipo_personal = db.session.scalar(
+            select(TipoPersonalHospital).where(
+                TipoPersonalHospital.nombre == datos["tipo"]
+            )
+        )
+
+        if tipo_personal is None:
+            raise ValueError(
+                f"No existe el tipo de personal {datos['tipo']}"
+            )
+
+        menu = db.session.scalar(
+            select(Menu).where(
+                Menu.name == datos["menu"]
+            )
+        )
+
+        if menu is None:
+            raise ValueError(
+                f"No existe el menú {datos['menu']}"
+            )
+
+        sector_id = None
+
+        if datos["sector"] is not None:
+
+            sector = db.session.scalar(
+                select(Sector).where(
+                    Sector.nombre == datos["sector"]
+                )
+            )
+
+            if sector is None:
+                raise ValueError(
+                    f"No existe el sector {datos['sector']}"
+                )
+
+            sector_id = sector.id
+
+        persona = Personal(
+            dni=datos["dni"],
+            nombre=datos["nombre"],
+            apellido=datos["apellido"],
+            id_tipo_personal=tipo_personal.id,
+            sector_id=sector_id,
+            menu_id=menu.id,
+            activo=datos["activo"]
+        )
+
+        db.session.add(persona)
+
+    commit()
+
+
+# Cupos de prueba
+CUPOS_PRUEBA = {
+    "Laboratorio": {
+        "Desayuno": 2,
+        "Almuerzo": 3,
+        "Merienda": 2,
+        "Cena": 2
+    },
+    "Quirófano": {
+        "Desayuno": 3,
+        "Almuerzo": 3,
+        "Merienda": 3,
+        "Cena": 3
+    }
+}
+
+
+def seed_cupos_pruebas():
+    """Configura los cupos de comida de los sectores de prueba."""
+
+    from src.core.modelos import Cupo, Sector, TipoDeComida
+
+    for nombre_sector, comidas in CUPOS_PRUEBA.items():
+
+        sector = db.session.scalar(
+            select(Sector).where(
+                Sector.nombre == nombre_sector
+            )
+        )
+
+        if sector is None:
+            raise ValueError(
+                f"No existe el sector {nombre_sector}"
+            )
+
+        if not sector.activo:
+            raise ValueError(
+                f"No se pueden crear cupos para el sector inactivo {nombre_sector}"
+            )
+
+        for nombre_comida, cantidad in comidas.items():
+
+            tipo_comida = db.session.scalar(
+                select(TipoDeComida).where(
+                    TipoDeComida.tipo == nombre_comida
+                )
+            )
+
+            if tipo_comida is None:
+                raise ValueError(
+                    f"No existe el tipo de comida {nombre_comida}"
+                )
+
+            existente = db.session.scalar(
+                select(Cupo).where(
+                    Cupo.id_sector == sector.id,
+                    Cupo.id_tipo_comida == tipo_comida.id
+                )
+            )
+
+            if existente is None:
+
+                cupo = Cupo(
+                    id_sector=sector.id,
+                    id_tipo_comida=tipo_comida.id,
+                    cantidad_de_comensales=cantidad
+                )
+
+                db.session.add(cupo)
+
+    commit()
