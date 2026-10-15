@@ -1,4 +1,6 @@
 from flask import Blueprint, g, request, jsonify, session
+from src.web.api.auth import requiere_permiso_api
+
 from src.core.servicios import servicio_pedidos
 from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_pedido import requiere_jefe_servicio
@@ -12,6 +14,7 @@ api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
 servicio = servicio_pedidos.ServicioPedido()
 
 @api_pedido_bp.route("", methods=["GET"])
+@requiere_permiso_api("pedido_index")
 @requiere_jefe_servicio()
 def listar_pedidos():
     """
@@ -80,6 +83,7 @@ def listar_pedidos():
 
 @api_pedido_bp.route("", methods=["POST"])
 @requiere_jefe_servicio()
+@requiere_permiso_api("pedido_new")
 def crear_pedido_api():
     """
     Registra un nuevo pedido de comidas para el sector del Jefe de Servicio.
@@ -129,6 +133,7 @@ def crear_pedido_api():
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])
+@requiere_permiso_api("pedido_show")
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def obtener_pedido(pedido_id):
     """
@@ -167,6 +172,7 @@ def obtener_pedido(pedido_id):
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["DELETE"])
+@requiere_permiso_api("pedido_destroy")
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def eliminar_pedido(pedido_id):
     """
@@ -206,6 +212,7 @@ def eliminar_pedido(pedido_id):
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["PUT"])
+@requiere_permiso_api("pedido_update")
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def modificar_pedido(pedido_id):
     """

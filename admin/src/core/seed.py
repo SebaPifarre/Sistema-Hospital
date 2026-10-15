@@ -270,7 +270,7 @@ JEFES_PRUEBA = [
         "nombre": "Juan",
         "apellido": "Pérez",
         "dni": 30111222,
-        "sector": "Laboratorio de Guardia"
+        "sector": "Laboratorio"
     },
     {
         "correo_electronico": "jefe2@test.com",
@@ -278,7 +278,7 @@ JEFES_PRUEBA = [
         "nombre": "María",
         "apellido": "Gómez",
         "dni": 30222333,
-        "sector": "Laboratorio de Guardia"
+        "sector": "Laboratorio"
     },
     {
         "correo_electronico": "jefe3@test.com",
@@ -359,7 +359,7 @@ PERSONAL_PRUEBA = [
         "nombre": "Ana",
         "apellido": "Martínez",
         "tipo": "Personal Fijo",
-        "sector": "Laboratorio de Guardia",
+        "sector": "Laboratorio",
         "menu": "General",
         "activo": True
     },
@@ -368,7 +368,7 @@ PERSONAL_PRUEBA = [
         "nombre": "Lucía",
         "apellido": "Fernández",
         "tipo": "Personal Fijo",
-        "sector": "Laboratorio de Guardia",
+        "sector": "Laboratorio",
         "menu": "Vegetariano",
         "activo": True
     },
@@ -377,7 +377,7 @@ PERSONAL_PRUEBA = [
         "nombre": "Carlos",
         "apellido": "Rodríguez",
         "tipo": "Personal Fijo",
-        "sector": "Laboratorio de Guardia",
+        "sector": "Laboratorio",
         "menu": "Celíaco",
         "activo": True
     },
@@ -386,7 +386,7 @@ PERSONAL_PRUEBA = [
         "nombre": "Sofía",
         "apellido": "Torres",
         "tipo": "Personal Fijo",
-        "sector": "Laboratorio de Guardia",
+        "sector": "Laboratorio",
         "menu": "General",
         "activo": True
     },
@@ -395,7 +395,7 @@ PERSONAL_PRUEBA = [
         "nombre": "Martín",
         "apellido": "Díaz",
         "tipo": "Personal Fijo",
-        "sector": "Laboratorio de Guardia",
+        "sector": "Laboratorio",
         "menu": "General",
         "activo": False
     },
