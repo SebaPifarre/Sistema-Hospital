@@ -2,7 +2,7 @@ from functools import wraps
 from flask import Blueprint, request, jsonify, current_app, g
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.exceptions import BadRequest, Unauthorized, Forbidden
-
+from src.core.validaciones.utils import validar_JSON
 from src.core.servicios.servicio_roles import servicio_roles
 from src.web.controllers.auth import check_user, obtener_usuario_id
 
@@ -67,11 +67,24 @@ def requiere_permiso_api(*nombres_permisos):
     return decorador
 
 
+@bp.get("/me")
+@requiere_token
+def info():
+    u = g.usuario
+    return jsonify(data={
+        "id": u.id,
+        "nombre": u.nombre,
+        "apellido": u.apellido,
+        "email": u.correo_electronico,
+        "rol": u.tipo_usuario.rol,
+        "sector_id": u.sector_id
+    }), 200
+
+
 @bp.post("/login")
 def login():
     datos = request.get_json(silent=True)
-    if not isinstance(datos, dict):
-        raise BadRequest("Se esperaba un objeto JSON")
+    validar_JSON(datos)
     email, password = datos.get("email"), datos.get("password")
     if not isinstance(email, str) or not isinstance(password, str) or not email or not password:
         raise BadRequest("El email y la contraseña son obligatorios")
