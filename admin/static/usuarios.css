@@ -1,0 +1,181 @@
+/* Usuarios: listado, formulario y detalle.
+   La base (botones, campos, buscador, tabla, estado, paginacion y la tarjeta del formulario) sale de sectores.css,
+   la hoja que comparten los modulos. Aca va solo lo propio de usuarios, con las mismas medidas y colores */
+
+/*Listado -------------------------------------------*/
+
+/* relative: los textos ocultos de los botones (position absolute) se ubican dentro de la region y no estiran la pagina */
+.tabla-usuarios {
+    position: relative;
+}
+
+/* La region se puede enfocar con el teclado para desplazarla: se marca el foco como en los campos */
+.tabla-usuarios:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
+}
+
+.tabla-usuarios th,
+.tabla-usuarios td {
+    padding: 0.75rem 0.7rem;
+    vertical-align: middle;
+}
+
+/* El nombre queda fijo a la izquierda cuando la tabla se desplaza en celular. Necesita fondo para tapar lo que pasa por debajo */
+/* En una tabla, width funciona como ancho minimo: alcanza para la mayoria de los nombres en un renglon */
+.tabla-usuarios th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 9.5rem;
+    border-right: 1px solid #dbecec;
+}
+
+.tabla-usuarios tbody th {
+    background-color: white;
+}
+
+/* El nombre es el enlace al detalle: subrayado, para que no dependa solo del color (WCAG 1.4.1) */
+.tabla-usuarios tbody th a {
+    color: #1e3a5f;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
+
+.tabla-usuarios tbody th a:hover {
+    text-decoration-thickness: 2px;
+}
+
+.tabla-usuarios tbody th a:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
+}
+
+.tabla-usuarios .fila-inactiva th a {
+    color: #4a6572;
+}
+
+/* El correo no tiene espacios donde cortar: el ancho minimo evita una columna angosta y alta, y lo que sobra se corta donde haga falta */
+.tabla-usuarios__correo {
+    display: block;
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+}
+
+/* Numeros de igual ancho: DNI y fechas quedan alineados columna abajo */
+.tabla-usuarios__numero {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabla-usuarios .orden {
+    margin-left: 0.25rem;
+}
+
+/*Detalle -------------------------------------------*/
+
+/* Misma tarjeta que los formularios: mismo ancho, franja azul arriba y fondo blanco */
+.detalle-usuario {
+    max-width: 40rem;
+    margin: 0 auto;
+}
+
+.detalle-usuario__tarjeta {
+    padding: 2rem;
+    border-top: 5px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
+}
+
+/* Nombre a la izquierda y estado a la derecha; en pantallas angostas el estado baja.
+   De padding para abajo se anula la regla global de header de estilos.css (fondo violeta y letra blanca, pensada para la barra) */
+.detalle-usuario__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1.5rem;
+    padding: 0;
+    font: inherit;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+.detalle-usuario h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.25;
+    color: #1e3a5f;
+    overflow-wrap: anywhere;
+}
+
+/* Datos: cada par nombre/valor es un renglon con su linea divisoria. La columna de nombres tiene ancho fijo para que los valores queden alineados */
+.detalle-usuario__datos {
+    margin: 0;
+}
+
+.detalle-usuario__dato {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    gap: 1rem;
+    padding: 0.8rem 0;
+    border-top: 1px solid #dbecec;
+}
+
+.detalle-usuario__dato:last-child {
+    border-bottom: 1px solid #dbecec;
+}
+
+.detalle-usuario__dato dt {
+    font-size: 0.9rem;
+    font-weight: bold;
+    color: #4a6572;
+}
+
+.detalle-usuario__dato dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.detalle-usuario__vacio {
+    font-style: italic;
+    color: #4a6572;
+}
+
+.detalle-usuario__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.detalle-usuario__acciones form {
+    margin: 0;
+}
+
+/* Volver al listado va a la derecha, separado de las acciones sobre el usuario */
+.detalle-usuario__volver {
+    margin-left: auto;
+}
+
+/* En celular: el nombre del dato va arriba de su valor y la tarjeta pierde parte del relleno */
+@media (max-width: 30rem) {
+    .detalle-usuario__tarjeta {
+        padding: 1.5rem 1.25rem;
+    }
+
+    .detalle-usuario__dato {
+        grid-template-columns: 1fr;
+        gap: 0.2rem;
+    }
+
+    .detalle-usuario__volver {
+        margin-left: 0;
+    }
+}

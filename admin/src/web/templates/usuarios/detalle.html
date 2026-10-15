@@ -1,0 +1,86 @@
+{% extends "layout.html" %}
+
+{% set nombre_completo = usuario.nombre ~ ' ' ~ usuario.apellido %}
+{# el Admin no se puede bloquear ni eliminar: no se ofrecen esos botones #}
+{% set es_admin = usuario.tipo_usuario.rol == 'Admin' %}
+{% set es_jefe = usuario.tipo_usuario.rol == 'Jefe de Servicio' %}
+
+{% block title %}{{ nombre_completo }} - Usuarios{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='usuarios.css') }}">
+{% endblock %}
+
+{% block content %}
+<article class="detalle-usuario" aria-labelledby="titulo-detalle">
+  <div class="detalle-usuario__tarjeta">
+    <header class="detalle-usuario__encabezado">
+      <h1 id="titulo-detalle">{{ nombre_completo }}</h1>
+      <span class="estado{% if usuario.bloqueado %} estado--inactivo{% endif %}">{{ 'Inactivo' if usuario.bloqueado else 'Activo' }}</span>
+    </header>
+
+    {# dl: la etiqueta para pares nombre/valor. Cada par va en un div, que es valido dentro de dl y deja dibujar el renglon.
+       La contraseña no se muestra nunca (lo pide el enunciado) #}
+    <dl class="detalle-usuario__datos">
+      <div class="detalle-usuario__dato">
+        <dt>Correo electrónico</dt>
+        <dd>{{ usuario.correo_electronico }}</dd>
+      </div>
+      <div class="detalle-usuario__dato">
+        <dt>DNI</dt>
+        <dd>{{ '{:,}'.format(usuario.dni).replace(',', '.') }}</dd>
+      </div>
+      <div class="detalle-usuario__dato">
+        <dt>Rol</dt>
+        <dd>{{ usuario.tipo_usuario.rol }}</dd>
+      </div>
+      {# el sector solo corresponde a los Jefes de Servicio #}
+      {% if es_jefe %}
+      <div class="detalle-usuario__dato">
+        <dt>Sector</dt>
+        <dd>{% if sector %}{{ sector.nombre }}{% else %}<span class="detalle-usuario__vacio">Sin sector asignado</span>{% endif %}</dd>
+      </div>
+      {% endif %}
+      <div class="detalle-usuario__dato">
+        <dt>Fecha de creación</dt>
+        <dd><time datetime="{{ usuario.created_at.strftime('%Y-%m-%dT%H:%M') }}">{{ usuario.created_at.strftime('%d/%m/%Y, %H:%M') }}</time></dd>
+      </div>
+      <div class="detalle-usuario__dato">
+        <dt>Última modificación</dt>
+        <dd><time datetime="{{ usuario.updated_at.strftime('%Y-%m-%dT%H:%M') }}">{{ usuario.updated_at.strftime('%d/%m/%Y, %H:%M') }}</time></dd>
+      </div>
+    </dl>
+
+    <ul class="detalle-usuario__acciones">
+      <li>
+        <a href="{{ url_for('usuarios.boton_modificar', id_usuario=usuario.id) }}" class="btn btn--primario">Modificar</a>
+      </li>
+      {% if not es_admin %}
+      <li>
+        {% if usuario.bloqueado %}
+        <form method="post" action="{{ url_for('usuarios.activar', id_usuario=usuario.id) }}">
+          <button type="submit" class="btn">Activar</button>
+        </form>
+        {% else %}
+        <form method="post" action="{{ url_for('usuarios.desactivar', id_usuario=usuario.id) }}">
+          <button type="submit" class="btn">Desactivar</button>
+        </form>
+        {% endif %}
+      </li>
+      <li>
+        {# tojson escapa las comillas simples, por eso el atributo va entre simples aunque el nombre las tenga #}
+        <form method="post" action="{{ url_for('usuarios.eliminar', id_usuario=usuario.id) }}"
+              onsubmit='return confirm({{ ("¿Eliminar a " ~ nombre_completo ~ "?") | tojson }})'>
+          <button type="submit" class="btn btn--peligro">Eliminar</button>
+        </form>
+      </li>
+      {% endif %}
+      <li class="detalle-usuario__volver">
+        <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn">Volver al listado</a>
+      </li>
+    </ul>
+  </div>
+</article>
+{% endblock %}
