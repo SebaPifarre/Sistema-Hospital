@@ -1,6 +1,5 @@
-from core.modelos.servicios_related.estados import Estado
-from core.modelos.servicios_related.solicitudes import Solicitud
-from core.modelos.sector_related.sector import Sector
+from src.core.modelos.servicios_related.estados import Estado
+from src.core.modelos.sector_related.sector import Sector
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
