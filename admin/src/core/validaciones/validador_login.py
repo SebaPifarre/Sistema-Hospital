@@ -1,9 +1,13 @@
+import logging
+
 import bcrypt
 from sqlalchemy import select
 from werkzeug.exceptions import BadRequest, Unauthorized
 
 from src.core.database import db
 from src.core.modelos import Usuario
+
+logger = logging.getLogger(__name__)
 
 # hash de relleno: si el email no existe se verifica igual contra este, asi tarda lo mismo y no se puede saber que emails estan registrados
 HASH_RELLENO = bcrypt.hashpw(b"relleno", bcrypt.gensalt()).decode()
@@ -28,6 +32,18 @@ def validar_credenciales(email, password):
     except ValueError:    # el hash guardado no es un bcrypt valido, o la contraseña supera los 72 bytes
         coincide = False
 
-    if usuario is None or not coincide or not usuario_habilitado(usuario):
-        raise Unauthorized("Credenciales inválidas")
+    if usuario is None:
+        rechazar(f"el email {email!r} no esta registrado")    # !r: si trae saltos de linea no puede falsificar lineas del log
+    if not coincide:
+        rechazar(f"contraseña incorrecta (usuario={usuario.id})")
+    if not usuario_habilitado(usuario):
+        rechazar(f"el usuario {usuario.id} esta bloqueado, eliminado o dado de baja")
+
+    logger.info("Login correcto (usuario=%s)", usuario.id)
     return usuario
+
+
+def rechazar(motivo):
+    # el log dice el motivo real; la respuesta al usuario es siempre la misma para no revelar nada. Nunca se loguea la contraseña
+    logger.warning("Login fallido: %s", motivo)
+    raise Unauthorized("Credenciales inválidas")

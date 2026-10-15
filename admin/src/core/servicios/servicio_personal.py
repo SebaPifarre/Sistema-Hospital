@@ -4,6 +4,9 @@ from sqlalchemy import select, func, or_, update, cast, String
 from sqlalchemy.orm import joinedload
 from src.core.database import db
 from src.core.servicios.servicio_menu import ServicioMenu
+import logging
+
+logger = logging.getLogger(__name__)
 
 # como se aplica cada filtro de buscar_personal: criterio -> funcion que recibe el valor y devuelve la condicion
 FILTROS = {
@@ -25,11 +28,14 @@ ORDENES = {
 
 class ServicioPersonal:
 
-    def create_personal(**datos):
+    def create_personal(registrar_log=True, **datos):
         # datos: dni, nombre, apellido, id_tipo_personal, sector_id, menu_id (ya validados)
+        # registrar_log=False lo usa la importacion masiva, que deja un solo log al final en vez de uno por persona
         personal_nuevo = Personal(**datos)
         db.session.add(personal_nuevo)
         db.session.commit()
+        if registrar_log:
+            logger.info("Personal creado (id=%s, tipo=%s, sector=%s)", personal_nuevo.id, personal_nuevo.id_tipo_personal, personal_nuevo.sector_id)
         return personal_nuevo
 
     def listar_personal_por_sector(sector_id):
@@ -53,6 +59,8 @@ class ServicioPersonal:
             update(Personal).where(Personal.id == id).values(**datos).returning(Personal)
         )
         db.session.commit()
+        if personal_modificar is not None:
+            logger.info("Personal modificado (id=%s)", id)
         return personal_modificar    # None si no existe ese id
 
     def deactivate_personal(id):
@@ -62,6 +70,7 @@ class ServicioPersonal:
             return None
         persona.activo = False
         db.session.commit()
+        logger.info("Personal desactivado (id=%s)", id)
         return persona
 
     def get_tipos_personal():

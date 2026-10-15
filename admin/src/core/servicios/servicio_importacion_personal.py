@@ -4,6 +4,9 @@ from werkzeug.exceptions import HTTPException, BadRequest
 from src.core.database import db
 from src.core.servicios.servicio_personal import ServicioPersonal
 from src.core.validaciones import validador_csv, validador_personal
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class ServicioImportacionPersonal:
@@ -36,7 +39,7 @@ class ServicioImportacionPersonal:
                     "sector_id": ServicioImportacionPersonal.buscar_id(sectores, fila["sector"], "sector", obligatorio=False),
                 }
                 datos = validador_personal.validar_persona(form, catalogos=catalogos)
-                ServicioPersonal.create_personal(**datos)
+                ServicioPersonal.create_personal(registrar_log=False, **datos)
                 importados += 1
             except HTTPException as e:
                 rechazados.append({"fila": fila, "motivo": e.description})
@@ -45,6 +48,10 @@ class ServicioImportacionPersonal:
                 db.session.rollback()
                 rechazados.append({"fila": fila, "motivo": "Error al guardar en la base de datos"})
 
+        if importados:
+            logger.info("Importacion de personal: %d de %d filas importadas", importados, len(filas))
+        if rechazados:
+            logger.warning("Importacion de personal: %d de %d filas rechazadas", len(rechazados), len(filas))
         return {"procesados": len(filas), "importados": importados, "rechazados": rechazados}
 
     def buscar_id(opciones, valor, descripcion, obligatorio=True):
