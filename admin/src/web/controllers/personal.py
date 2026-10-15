@@ -1,7 +1,7 @@
 import math
 
 from flask import Blueprint, Response, render_template, request, redirect, url_for, flash, session, abort
-from werkzeug.exceptions import HTTPException, BadRequest, Conflict
+from werkzeug.exceptions import HTTPException, BadRequest, Conflict, NotFound
 
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_importacion_personal import ServicioImportacionPersonal as ImportacionPersonal
@@ -14,20 +14,11 @@ from src.web.controllers.auth import requiere_permiso, obtener_usuario_id
 
 bp = Blueprint("personal", __name__, url_prefix="/personal")
 
-ORDENES = ("apellido", "dni", "fecha")
-SENTIDOS = ("asc", "desc")
-COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
-
 
 @bp.get("/")
 @requiere_permiso("personal_index")
 def pagina_principal():
-    orden = request.args.get("orden", "apellido")
-    if orden not in ORDENES:
-        orden = "apellido"
-    sentido = request.args.get("sentido", "asc")
-    if sentido not in SENTIDOS:
-        sentido = "asc"
+    orden, sentido = validador.validar_orden(request.args.get("orden"), request.args.get("sentido"))
     pagina = max(request.args.get("pagina", 1, type=int), 1)
     por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
 
@@ -64,9 +55,10 @@ def dar_de_alta():
 @bp.get("<int:id_personal>/modificar/")
 @requiere_permiso("personal_update")
 def boton_modificar(id_personal):
-    persona = servicio.get_personal_by_id(id_personal)
-    if persona is None:
-        flash("Personal no encontrado", "error")
+    try:
+        persona = validador.validar_existe(id_personal)
+    except NotFound as e:
+        flash(e.description, "error")
         return redirect(url_for("personal.pagina_principal"))
 
     return render_template("personal/form.html", datos=persona,
@@ -77,8 +69,10 @@ def boton_modificar(id_personal):
 @bp.post("<int:id_personal>/modificar/")
 @requiere_permiso("personal_update")
 def modificar(id_personal):
-    if servicio.get_personal_by_id(id_personal) is None:
-        flash("Personal no encontrado", "error")
+    try:
+        validador.validar_existe(id_personal)
+    except NotFound as e:
+        flash(e.description, "error")
         return redirect(url_for("personal.pagina_principal"))
 
     try:
@@ -94,8 +88,22 @@ def modificar(id_personal):
     return redirect(url_for("personal.pagina_principal"))
 
 
-# @bp.post("<int:id_personal>/eliminar/")
-# def eliminar(id_personal):
+@bp.post("<int:id_personal>/eliminar/")
+@requiere_permiso("personal_destroy")
+def eliminar(id_personal):
+    try:
+        validador.validar_existe(id_personal)
+    except NotFound as e:
+        flash(e.description, "error")
+        return redirect(url_for("personal.pagina_principal"))
+
+    if validador.validar_para_eliminar(id_personal):
+        servicio.eliminar_personal(id_personal)
+        flash("Personal eliminado correctamente", "success")
+    else:
+        servicio.desactivar_personal(id_personal)
+        flash("El personal tenia pedidos asociados y fue desactivado", "success")
+    return redirect(url_for("personal.pagina_principal"))
 
 
 @bp.get("/importar/")
