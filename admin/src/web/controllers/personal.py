@@ -16,7 +16,6 @@ bp = Blueprint("personal", __name__, url_prefix="/personal")
 
 ORDENES = ("apellido", "dni", "fecha")
 SENTIDOS = ("asc", "desc")
-COLUMNAS_CSV = ("dni", "nombre", "apellido", "tipo", "sector", "menu")
 
 
 @bp.get("/")
@@ -94,8 +93,25 @@ def modificar(id_personal):
     return redirect(url_for("personal.pagina_principal"))
 
 
-# @bp.post("<int:id_personal>/eliminar/")
-# def eliminar(id_personal):
+@bp.post("<int:id_personal>/eliminar/")
+@requiere_permiso("personal_destroy")
+def eliminar(id_personal):
+    if servicio.get_personal_by_id(id_personal) is None:
+            flash("Personal no encontrado", "error")
+            return redirect(url_for("personal.pagina_principal"))
+    try:
+        eliminar = validador.validar_para_eliminar(id_personal)
+        if eliminar:
+            servicio.eliminar_personal(id_personal)
+            flash("Personal eliminado correctamente", "success")
+        else:
+            servicio.deactivate_personal(id_personal)
+            flash("El personal tenia pedidos asociados y fue desactivado", "success")
+    except HTTPException as e:
+        flash(e.description, "error")
+        return redirect(url_for("personal.pagina_principal")), e.code
+
+    return redirect(url_for("personal.pagina_principal"))
 
 
 @bp.get("/importar/")

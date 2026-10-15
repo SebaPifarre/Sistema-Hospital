@@ -1,6 +1,7 @@
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
-from sqlalchemy import select, func, or_, update, cast, String
+from src.core.modelos.servicios_related.solicitudes import Solicitud
+from sqlalchemy import select, func, or_, update, cast, String, exists
 from sqlalchemy.orm import joinedload
 from src.core.database import db
 from src.core.servicios.servicio_menu import ServicioMenu
@@ -61,6 +62,17 @@ class ServicioPersonal:
         if persona is None:
             return None
         persona.activo = False
+        db.session.commit()
+        return persona
+
+    def tiene_pedidos(id):
+        return db.session.scalar(select(exists().where(Solicitud.id_personal == id)))
+
+    def eliminar_personal(id):
+        persona = db.session.get(Personal, id)
+        if persona is None:
+            return None
+        persona.borrado_logico = True
         db.session.commit()
         return persona
 

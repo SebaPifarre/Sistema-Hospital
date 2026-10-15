@@ -137,6 +137,10 @@ def validar_sector_asignado(sector_id, tipo, sectores, sector_actual_id=None):
         raise BadRequest("El sector seleccionado no existe o esta inactivo")
     return sector_id
 
+def validar_para_eliminar(id_persona):
+    # True si se puede eliminar de verdad; False si tiene pedidos asociados y solo corresponde desactivarla
+    return not servicio.tiene_pedidos(id_persona)
+
 
 def a_int(valor):
     try:
