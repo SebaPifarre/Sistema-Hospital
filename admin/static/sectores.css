@@ -1,17 +1,28 @@
 /*Botones -------------------------------------------*/
 
+/* Misma altura que los campos (2.5rem): un boton al lado de un input queda alineado arriba y abajo.
+   inline-flex centra el texto en esa altura, sea un <a> o un <button> */
 .btn {
-    display: inline-block;
-    padding: 0.6rem 1.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.1rem;
     border: 1px solid #1e3a5f;
     border-radius: 6px;
     background-color: white;
     color: #1e3a5f;
     font: inherit;
-    line-height: 1;
+    line-height: 1.25;
     text-decoration: none;
     cursor: pointer;
     transition: background-color 0.2s;
+}
+
+.btn:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
 }
 
 .btn:hover {
@@ -80,6 +91,11 @@
     margin: 0;
 }
 
+/* Los select de orden no necesitan crecer como el buscador: el largo de su opcion mas larga alcanza */
+.buscador .campo--corto {
+    flex: 0 1 12rem;
+}
+
 .buscador__acciones {
     display: flex;
     gap: 0.5rem;
@@ -102,9 +118,15 @@
 }
 
 .buscador__estado label {
+    display: flex;
     flex: 1 1 auto;
-    padding: 0.6rem 1rem;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
     border: 1px solid #1e3a5f;
+    line-height: 1.25;
     background-color: white;
     color: #1e3a5f;
     text-align: center;
@@ -148,7 +170,7 @@
     }
 
     .buscador__estado label {
-        padding: 0.6rem 0.35rem;
+        padding: 0.5rem 0.35rem;
         font-size: 0.9rem;
     }
 }
@@ -190,61 +212,22 @@
     }
 }
 
-/* Entran tantas tarjetas por fila como quepan. El minimo es el ancho en el que cupos y botones comparten fila */
-.tarjetas {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(25.5rem, 100%), 1fr));
-    gap: 1.25rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.tarjeta {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    height: 100%;
-    padding: 1.25rem;
-    border-top: 5px solid #1e3a5f;
-    border-radius: 6px;
-    background-color: white;
-    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
-    overflow-wrap: anywhere;
-}
-
-/* Las inactivas llevan la franja gris */
-.tarjeta--inactiva {
-    border-top-color: #8a9ba5;
-}
-
-/* El nombre a la izquierda y la etiqueta de estado a la derecha */
-.tarjeta h2 {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin: 0 0 0.4rem;
-    font-size: 1.3rem;
-    color: #1e3a5f;
-}
-
-/* Estado: pastilla verde para activo y roja para inactivo, con los mismos fondos de los mensajes de exito y de error.
+/* Estado: pastilla con punto. Verde para activo y gris para inactivo: el rojo queda solo para eliminar y los errores.
    El texto siempre dice el estado, asi no depende solo del color */
-.tarjeta__estado {
-    display: flex;
-    flex: none;
+.estado {
+    display: inline-flex;
     align-items: center;
     gap: 0.4rem;
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
     background-color: #dff3e3;
     color: #1b5e20;
 }
 
 /* El punto toma el color del texto */
-.tarjeta__estado::before {
+.estado::before {
     content: "";
     width: 0.45rem;
     height: 0.45rem;
@@ -252,113 +235,30 @@
     background-color: currentColor;
 }
 
-.tarjeta__estado--inactivo {
-    background-color: #fbe3e1;
-    color: #b3261e;
+.estado--inactivo {
+    background-color: #e8edf0;
+    color: #4a5a64;
 }
 
-.tarjeta__descripcion {
-    margin: 0 0 1.25rem;
-    line-height: 1.5;
-    color: #4a6572;
-}
-
-/* Pie: cupos a la izquierda y acciones a la derecha. El margen automatico lo manda al fondo de la tarjeta.
-   De padding para abajo se anula la regla global de footer de estilos.css */
-.tarjeta__pie {
+/* Acciones de cada fila: los botones van en una linea; si no entran, la tabla se desplaza */
+.acciones {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem;
-    margin-top: auto;
-    padding: 1rem 0 0;
-    border-top: 1px solid #dbecec;
-    font: inherit;
-    background-color: transparent;
-    color: inherit;
-    text-align: left;
-}
-
-/* Crece mucho mas que las acciones: se queda con el espacio libre. Su base es lo que ocupan cuatro comidas en fila */
-.tarjeta__cupos {
-    flex: 999 1 15.75rem;
-}
-
-.tarjeta__cupos h3 {
-    margin: 0 0 0.3rem;
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #4a6572;
-}
-
-.tarjeta__cupos ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
-    gap: 0.5rem 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-/* En celulares muy angostos no entran las cuatro comidas en una fila: van de a dos */
-@media (max-width: 22rem) {
-    .tarjeta__cupos ul {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-/* Numero arriba y comida abajo. La letra de la comida es chica para que entre en su columna */
-.tarjeta__cupos li {
-    display: flex;
-    flex-direction: column;
-    font-size: 0.7rem;
-    color: #4a6572;
-    overflow-wrap: normal;
-}
-
-.tarjeta__cupos strong {
-    font-size: 1.6rem;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-    color: #1e3a5f;
-}
-
-/* Al lado de los cupos solo entra un boton por renglon y quedan apilados; cuando bajan a su propia fila se reparten el ancho */
-.tarjeta__acciones {
-    display: flex;
-    flex: 1 1 5.5rem;
-    flex-wrap: wrap;
     gap: 0.4rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.tarjeta__acciones li {
-    flex: 1 1 5rem;
-}
-
-.tarjeta__acciones form {
+.acciones form {
     margin: 0;
 }
 
-/* nowrap: el texto del boton no se parte en dos renglones aunque la columna sea angosta */
-.tarjeta__acciones .btn {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0.4rem 0.7rem;
-    font-size: 0.8rem;
-    text-align: center;
+/* Tamano chico de boton (2rem) para que tres entren en la fila de la tabla */
+.acciones .btn {
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8125rem;
     white-space: nowrap;
-}
-
-/* En celular los tres botones comparten una fila: se achica el relleno de los costados para que entren */
-@media (max-width: 30rem) {
-    .tarjeta__acciones .btn {
-        padding: 0.5rem 0.35rem;
-    }
 }
 
 /* Tabla: la usa el listado de personal. En pantallas chicas se desplaza hacia el costado sin romper la pagina */
@@ -394,6 +294,84 @@
     margin: 0.15rem 0;
 }
 
+/* Tabla de sectores. Todo va bajo .tabla-sectores para no cambiar la de personal, que comparte las reglas de arriba */
+
+/* relative: los textos ocultos de los botones (position absolute) se ubican dentro de la region y no estiran la pagina */
+.tabla-sectores {
+    position: relative;
+}
+
+/* La region se puede enfocar con el teclado para desplazarla: se marca el foco como en los campos */
+.tabla-sectores:focus-visible {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
+}
+
+/* Arriba y no al medio: la descripcion y la lista de jefes pueden ocupar varios renglones.
+   Menos relleno a los costados que en personal, para que las seis columnas entren en una pantalla de escritorio */
+.tabla-sectores th,
+.tabla-sectores td {
+    padding: 0.75rem 0.7rem;
+    vertical-align: top;
+}
+
+/* El nombre queda fijo a la izquierda cuando la tabla se desplaza en celular. Necesita fondo para tapar lo que pasa por debajo */
+.tabla-sectores th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 8.5rem;
+    border-right: 1px solid #dbecec;
+}
+
+.tabla-sectores tbody th {
+    background-color: white;
+    color: #1e3a5f;
+}
+
+.tabla-sectores .fila-inactiva th {
+    color: #4a6572;
+}
+
+/* Va en un parrafo y no en la celda porque las celdas ignoran min-width.
+   El minimo deja renglones de largo comodo en vez de una columna angosta y muy alta; el maximo, que no queden demasiado largos.
+   break-word y no anywhere: anywhere deja achicar la columna hasta una letra y corta las palabras por la mitad */
+.tabla-sectores__descripcion {
+    min-width: 12rem;
+    max-width: 26rem;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #4a6572;
+    overflow-wrap: break-word;
+}
+
+.tabla-sectores__jefes {
+    min-width: 9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tabla-sectores__jefes li + li {
+    margin-top: 0.25rem;
+}
+
+.tabla-sectores__vacio {
+    font-style: italic;
+    color: #4a6572;
+}
+
+/* Numeros de igual ancho: las fechas quedan alineadas columna abajo */
+.tabla-sectores__fecha {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.orden {
+    margin-left: 0.25rem;
+}
+
 /*Formulario -------------------------------------------*/
 
 /* El margen automatico a los costados lo deja centrado en la pagina */
@@ -419,13 +397,18 @@
     font-weight: bold;
 }
 
+/* min-height y line-height iguales a los de .btn: input, select y boton miden lo mismo (el textarea crece por sus renglones) */
 .campo input,
+.campo select,
 .campo textarea {
     width: 100%;
     box-sizing: border-box;
-    padding: 0.6rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.6rem;
     border: 1px solid #2f5d94;
+    line-height: 1.25;
     border-radius: 6px;
+    background-color: white;   /* el select por defecto viene gris */
     font: inherit;
     color: inherit;
 }
@@ -458,30 +441,140 @@
     text-align: right;
 }
 
-/* Los cupos se acomodan en una grilla: entran en una fila en escritorio y se apilan en celular */
-.cupos {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: 1rem;
-    min-width: 0;
-    margin: 0 0 1.25rem;
+/* Jefes de Servicio: seccion aparte del form, separada de nombre y descripcion por una linea.
+   Adentro van dos bloques distintos: los asignados (informacion, no se editan aca) y los que se pueden agregar (checkboxes) */
+.form-sector__seccion {
+    margin: 1.75rem 0 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #dbecec;
+}
+
+.form-sector__seccion h2 {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
+    color: #1e3a5f;
+}
+
+/* El correo va debajo del nombre: distingue a dos jefes que se llamen igual */
+.jefes__correo {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: normal;
+    color: #4a6572;
+    overflow-wrap: anywhere;
+}
+
+/* Asignados: panel de fondo claro y sin borde, para que no se confunda con un campo */
+.jefes-asignados {
+    margin-bottom: 1.25rem;
     padding: 1rem;
-    border: 1px solid #2f5d94;
     border-radius: 6px;
+    background-color: #f2f8f8;
 }
 
-.cupos legend {
-    padding: 0 0.4rem;
+.jefes-asignados h3,
+.jefes legend {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    font-size: 0.95rem;
     font-weight: bold;
+    color: #1e3a5f;
 }
 
-.cupos .campo,
-.cupos .campo__ayuda {
+.jefes-asignados ul {
     margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.cupos .campo__ayuda {
-    grid-column: 1 / -1;
+.jefes-asignados li {
+    padding: 0.5rem 0;
+}
+
+.jefes-asignados li + li {
+    border-top: 1px solid #dbecec;
+}
+
+.jefes-asignados__nota,
+.jefes-asignados__vacio {
+    margin: 0.6rem 0 0;
+    font-size: 0.85rem;
+    color: #4a6572;
+}
+
+.jefes-asignados__vacio {
+    margin-top: 0;
+}
+
+/* Agregar: el fieldset no lleva recuadro; cada opcion es su propia fila con borde */
+.jefes {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.jefes .campo__ayuda {
+    margin: 0 0 0.75rem;
+}
+
+.jefes__opciones {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* La fila entera es la etiqueta: se hace click en cualquier parte. El checkbox queda a la vista, encima del margen izquierdo */
+.jefes__opciones li {
+    position: relative;
+}
+
+.jefes__opciones input {
+    position: absolute;
+    top: 0.8rem;
+    left: 0.85rem;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0;
+    accent-color: #1e3a5f;
+}
+
+.jefes__opciones label {
+    display: block;
+    padding: 0.65rem 0.85rem 0.65rem 2.6rem;
+    border: 1px solid #c3d5dc;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.jefes__opciones label:hover {
+    background-color: #f2f8f8;
+}
+
+/* Tildada: borde azul de 2px (el segundo con box-shadow, asi la fila no se mueve) y fondo azul claro */
+.jefes__opciones input:checked + label {
+    border-color: #1e3a5f;
+    background-color: #eaf1f8;
+    box-shadow: inset 0 0 0 1px #1e3a5f;
+}
+
+/* El foco del teclado esta en el checkbox: se dibuja alrededor de toda la fila */
+.jefes__opciones input:focus-visible {
+    outline: none;
+}
+
+.jefes__opciones input:focus-visible + label {
+    outline: 2px solid #1e3a5f;
+    outline-offset: 2px;
+}
+
+.jefes__aviso {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    background-color: #f2f8f8;
 }
 
 .form-sector__acciones {

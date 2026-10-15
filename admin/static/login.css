@@ -1,0 +1,62 @@
+/* Login. Los campos y el boton salen de sectores.css (.campo, .btn), la hoja base que comparten los modulos:
+   asi miden y se ven igual que en el resto de la app */
+
+/* El espacio de arriba va en main y no en la tarjeta: si hay un mensaje, queda pegado a la tarjeta y no a 2.5rem.
+   Solo cambia el login, porque esta hoja no la carga ninguna otra pagina */
+main {
+    padding-top: 3rem;
+}
+
+/* Tarjeta centrada con la franja azul de arriba, igual que los formularios (la pagina de error la lleva roja) */
+.login {
+    box-sizing: border-box;
+    max-width: 24rem;
+    margin: 0 auto;
+    padding: 2rem;
+    border-top: 5px solid #1e3a5f;
+    border-radius: 6px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgba(22, 61, 80, 0.16);
+}
+
+.login h1 {
+    margin: 0 0 0.4rem;
+    font-size: 1.6rem;
+    line-height: 1.25;
+    color: #1e3a5f;
+}
+
+.login__bajada {
+    margin: 0 0 1.75rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: #4a6572;
+}
+
+.login form {
+    margin: 0;
+}
+
+/* El boton ocupa todo el ancho: es la unica accion de la pagina */
+.login__boton {
+    width: 100%;
+    margin-top: 0.5rem;
+}
+
+/* Los mensajes ("Datos incorrectos.") los pone el layout arriba de todo: se alinean con la tarjeta en vez de ocupar toda la pantalla */
+main > .mensaje {
+    box-sizing: border-box;
+    max-width: 24rem;
+    margin: 0 auto 1rem;
+}
+
+/* En celular la tarjeta usa todo el ancho y pierde parte del relleno */
+@media (max-width: 30rem) {
+    main {
+        padding-top: 1.5rem;
+    }
+
+    .login {
+        padding: 1.5rem 1.25rem;
+    }
+}

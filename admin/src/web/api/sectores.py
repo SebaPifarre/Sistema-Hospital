@@ -6,7 +6,7 @@ from werkzeug.exceptions import HTTPException
 
 # endpoints de la API, devuelven JSON
 
-bp = Blueprint("sectores", __name__, url_prefix="/sectores")
+bp = Blueprint("sectores", __name__, url_prefix="/sectors")
 
 @bp.get("/")
 def get_sectores():
@@ -20,4 +20,4 @@ def get_sectores():
 @bp.get("/<int:id_sector>")
 def get_sector(id_sector):
     validar_sector_existente(id_sector)
-    return jsonify(data=servicio.get_sector_by_id(id_sector).to_dict()), 200 # ok
+    return jsonify(data=servicio.get_sector_by_id(id_sector).to_dict_completo()), 200 # ok

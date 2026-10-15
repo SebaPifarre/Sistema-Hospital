@@ -1,12 +1,15 @@
 from flask import Blueprint, jsonify
 from src.web.api.sectores import bp as sectores
+from src.web.api.cupos_api import bp as cupos
 from src.web.api.personal import bp as personal
 from src.web.api.auth import bp as auth
 from werkzeug.exceptions import HTTPException, NotFound, Unauthorized, Forbidden # import not found/unauthorized/forbidden porque sino lo toma el error handler global (que tiene handler propio para esos codigos), y te muestra la pag de error
+
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 api_bp.register_blueprint(sectores)
 api_bp.register_blueprint(personal)
 api_bp.register_blueprint(auth)
+api_bp.register_blueprint(cupos)
 
 @api_bp.errorhandler(HTTPException)
 @api_bp.errorhandler(NotFound)
