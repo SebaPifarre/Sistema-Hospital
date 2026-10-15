@@ -3,7 +3,10 @@ from src.core.modelos.sector_related.sector import Sector
 from sqlalchemy import select, func
 from sqlalchemy.orm import joinedload
 from src.core.database import db, commit
+import logging
 import math
+
+logger = logging.getLogger(__name__)
 
 FILTROS = {
     "sector": lambda v: (Cupo.id_sector == v),
@@ -51,6 +54,7 @@ class ServicioCupo:
             cupo.cantidad_de_comensales = cantidad
             cupo.borrado_logico = False
         commit()
+        logger.info("Cupo guardado (id=%s, sector=%s, comida=%s, cantidad=%s)", cupo.id, id_sector, id_tipo_comida, cantidad)
         return cupo
 
     def modify_cupo(id, id_sector, id_tipo_comida, cantidad):
@@ -61,6 +65,7 @@ class ServicioCupo:
         cupo.id_tipo_comida = id_tipo_comida
         cupo.cantidad_de_comensales = cantidad
         commit()
+        logger.info("Cupo modificado (id=%s, cantidad=%s)", id, cantidad)
         return cupo
 
     def delete_cupo(id):
@@ -69,5 +74,6 @@ class ServicioCupo:
             return False
         cupo.borrado_logico = True
         commit()
+        logger.info("Cupo eliminado (id=%s)", id)
         return True
         

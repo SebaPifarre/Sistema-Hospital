@@ -8,6 +8,10 @@ from src.core.database import db
 from sqlalchemy.exc import ProgrammingError
 from src.web.controllers.auth import auth_bp, obtener_usuario_id, login_requerido
 from src.config import config
+from src.core.logs import configurar_logs
+import logging
+
+logger = logging.getLogger(__name__)
 
 server_session = Session()
 from src.config import config
@@ -23,17 +27,20 @@ def create_app(env='development', static_folder="../../static"):
 
     app.config.from_object(config[env])
 
+    configurar_logs()
+
     database.init_app(app)
     server_session.init_app(app)
 
     with app.app_context():   # Esto es para probar el deploy
         try:
             database.init_db()
+            logger.info("Base de datos lista (esquema y datos iniciales verificados)")
         except ProgrammingError:   # esquema de la bd desactualizado: se deja arrancar para poder correr 'flask reset-db'
             db.session.rollback()
             # Cuando pusheemos a producción vamos a tener problemas con que la db remota no respeta
             # el modelo actual, vamos a tener que hacer reset-db acá para actualizar el esquema
-            print("AVISO: el esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
+            logger.warning("El esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
 
     @app.route('/')
     @login_requerido
@@ -79,4 +86,5 @@ def create_app(env='development', static_folder="../../static"):
              return None 
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
+    logger.info("Aplicacion iniciada (entorno=%s)", env)
     return app

@@ -4,7 +4,10 @@ from src.core.modelos.usuario_related.usuarios import Usuario
 from src.core.modelos.servicios_related.pedido import Pedido
 from sqlalchemy import select, func, and_, exists
 from src.core.database import db, commit
+import logging
 import math
+
+logger = logging.getLogger(__name__)
 
 NUMERO_MAXIMO_POSTGRE = 2147483647
 
@@ -71,6 +74,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
         db.session.flush()  # gaurda sin cerrar la transaccion
         ServicioSector.asociate_jefes_de_servicio(sector_nuevo.id, jefes)
         commit()
+        logger.info("Sector creado (id=%s)", sector_nuevo.id)
         return sector_nuevo
 
     def get_jefes_by_id(ids):

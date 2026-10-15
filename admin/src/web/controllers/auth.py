@@ -4,8 +4,8 @@ from src.core.servicios.servicio_roles import servicio_roles
 from src.core.servicios.servicio_sectores import ServicioSector as servicio_sector
 from src.core.database import db
 from src.core.modelos import Usuario
-from sqlalchemy import select
-import bcrypt
+from werkzeug.exceptions import HTTPException
+from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -50,7 +50,7 @@ def requiere_permiso(*nombres_permisos):
             #seba aca saca estas lineas de codigo y agarra el rol directamente de la sesion (no se como le pusiste al rol)
             usuario_id = session['user_id']
             usuario = obtener_usuario_id(usuario_id)
-            if not usuario or usuario.borrado_logico:
+            if not usuario or not usuario_habilitado(usuario):
                 flash("Usuario inválido o inexistente.", "error")
                 return redirect(url_for('auth.login'))
             if not es_admin(usuario):    # los demas roles tienen permisos pero usan la API, no la aplicacion web
@@ -84,22 +84,10 @@ def perfil():
 
 @auth_bp.post('/authenticate')
 def authenticate():
-    email = request.form.get('email')
-    passw = request.form.get('password')
-
-    if not email or not passw:
-        flash('Complete el email y contraseña.', 'error')
-        return redirect(url_for('auth.login'))
-
-
-    user = check_user(email, passw)
-
-    if user is None:
-        flash('Datos incorrectos.', 'error')
-        return redirect(url_for('auth.login'))
-
-    if user.borrado_logico:
-        flash('Usuario inactivo.', 'error')
+    try:
+        user = validar_credenciales(request.form.get('email'), request.form.get('password'))
+    except HTTPException as e:    # faltan datos o las credenciales no sirven
+        flash(e.description, 'error')
         return redirect(url_for('auth.login'))
 
     if not es_admin(user):
@@ -123,19 +111,6 @@ def logout():
     session.clear()
     flash('Sesión cerrada correctamente.', 'success')
     return redirect(url_for('auth.login'))
-
-# hash de relleno: si el email no existe se verifica igual contra este, asi tarda lo mismo y no se puede saber que emails estan registrados
-HASH_RELLENO = bcrypt.hashpw(b"relleno", bcrypt.gensalt()).decode()
-
-def check_user(email, password):
-    # devuelve el usuario si el email existe y la contraseña coincide, sino None
-    user = db.session.scalar(select(Usuario).where(Usuario.correo_electronico == email))
-    hash_guardado = user.contrasenia if user else HASH_RELLENO
-    try:
-        coincide = bcrypt.checkpw(password.encode(), hash_guardado.encode())
-    except ValueError:    # el hash guardado no es un bcrypt valido, o la contraseña supera los 72 bytes
-        return None
-    return user if (user and coincide) else None
 
 # def permiso_requerido(permiso):
 #     def decorator(f):
