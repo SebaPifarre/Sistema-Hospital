@@ -3,6 +3,7 @@ from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje
 from sqlalchemy.exc import SQLAlchemyError
+from src.web.api.auth import requiere_permiso_api
 # Es buena práctica ponerle el prefijo /api para no chocar con las rutas web
 bp = Blueprint("api_configuracion", __name__, url_prefix="/api/configuracion")
 

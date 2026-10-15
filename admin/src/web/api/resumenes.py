@@ -3,14 +3,14 @@ from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.resumen_service import ResumenService
 from src.core.validaciones.validador_resumen import validar_parametros
 from sqlalchemy.exc import SQLAlchemyError
+from src.web.api.auth import requiere_permiso_api
 bp= Blueprint("api_resumen", __name__, url_prefix="/api/summaries")
 
 servicio=ResumenService()
 
 
 @bp.get('/requests')
-# @requiere_autenticacion
-#@requiere_permiso_api('resumen_comidas')
+@requiere_permiso_api('resumen_comidas')
 def resumen_pedidos():
     fecha_desde = request.args.get('fecha_desde')
     fecha_hasta = request.args.get('fecha_hasta')
@@ -26,8 +26,7 @@ def resumen_pedidos():
         "resumen": datos_resumen}), 200
 
 @bp.get('/authorizations')
-# @requiere_autenticacion
-#@requiere_permiso_api('resumen_autorizadas')
+@requiere_permiso_api('resumen_autorizadas')
 def resumen_autorizadas():
     fecha_desde = request.args.get('fecha_desde')
     fecha_hasta = request.args.get('fecha_hasta')
