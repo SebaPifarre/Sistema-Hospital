@@ -1,12 +1,10 @@
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.servicio_cupos import ServicioCupo as servicio
 from src.core.validaciones.validador_cupo import * 
-from src.core.validaciones.utils import validar_JSON
+from src.core.validaciones.utils import validar_JSON, NUMERO_MAXIMO_POSTGRE
 from src.web.api.auth import requiere_permiso_api
 from flask import Blueprint, request, jsonify, g
 from werkzeug.exceptions import BadRequest
-
-NUMERO_MAXIMO_POSTGRE = 2147483647
 
 bp = Blueprint("cupos", __name__, url_prefix="/quotas")
 

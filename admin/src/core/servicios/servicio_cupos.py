@@ -1,5 +1,6 @@
 from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.sector_related.sector import Sector
+from src.core.validaciones.utils import NUMERO_MAXIMO_POSTGRE
 from sqlalchemy import select, func
 from sqlalchemy.orm import joinedload
 from src.core.database import db, commit
@@ -33,6 +34,8 @@ class ServicioCupo:
         return pagina, cupos, total, paginas
 
     def get_cupo_by_id(id):
+        if (id > NUMERO_MAXIMO_POSTGRE):
+            return None
         c = db.session.get(Cupo, id)
         if (c is None or c.borrado_logico == True or c.sector.borrado_logico == True):
             return None
