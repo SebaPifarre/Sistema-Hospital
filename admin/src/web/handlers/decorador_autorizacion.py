@@ -12,12 +12,29 @@ servicio = servicio_autorizacion.ServicioAutorizacion()
 
 
 def requiere_servicio_alimentacion(): 
+    """
+    Crea un decorador que restringe el acceso al Servicio de Alimentación.
+
+    Verifica que el usuario esté autenticado y tenga el rol requerido
+    antes de ejecutar el endpoint protegido.
+
+    Returns:
+        callable: Decorador que protege una función de vista.
+
+    Respuestas de error:
+        401: Si el usuario no está autenticado.
+        403: Si el usuario no tiene el rol requerido.
+    """
 
     # func es una var que contiene una funcion.
-    def decorator(func): # Recibe la fn original que queremos proteger (osea al endpoint que hay que asegurarse que solo se ejecute si el yser tiene los permisos necesarios.
+    def decorator(func): 
+        """Recibe y devuelve una versión protegida de la función original."""
+
 
         @wraps(func)
-        def wrapper(*args, **kwargs): # Ejecuta comprobaciones antes de decidir si permite continuar.
+        def wrapper(*args, **kwargs): 
+            """Verifica los permisos antes de ejecutar la función protegida."""
+
             # *args ->  todo lo que se pasa sin nombre queda en args como tupla. Se accede por posición (args[0]).
             # **kwargs -> todo lo que se pasa con la forma nombre=valor queda en kwargs como diccionario. Se accede por clave (kwargs["nombre"]).
 

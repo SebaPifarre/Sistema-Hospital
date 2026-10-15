@@ -21,7 +21,17 @@ from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
 
 
-class ServicioPedido: # aca el modelo se comunica con la bd
+class ServicioPedido: 
+    """
+    Gestiona las operaciones relacionadas con los pedidos de comidas.
+
+    Permite crear, consultar, modificar y eliminar pedidos realizados
+    por los Jefes de Servicio, aplicando las reglas de negocio y las
+    restricciones correspondientes a cada sector.
+
+    Gestiona las solicitudes nominadas asociadas a los pedidos,
+    considerando los tipos de comida, menús, cupos y estados.
+    """
 
     # En cuanto a la session:
     # Los métodos públicos del servicio obtienen la sesión mediante db.session, 

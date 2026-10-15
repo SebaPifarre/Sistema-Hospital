@@ -22,11 +22,19 @@ POR_PAGINA = paginacion.obtener_paginacion()
 @api_autorizacion_bp.route("", methods=["GET"])
 @requiere_servicio_alimentacion() 
 def listar_pedidos_pendientes_autorizados():
-    #filtros por query — rango de fechas -> solo con datos.
-    # , sector,
-    #  tipo de comida, tipo de menú, 
-    # estado (confirmado/autorizado/rechazado); 
-    # paginación
+    """
+    Obtiene un listado paginado de pedidos para el Servicio de Alimentación.
+
+    Permite filtrar por rango de fechas, estado, sector, tipo de comida
+    y tipo de menú. Devuelve los pedidos con sus solicitudes nominadas
+    y las cantidades pedidas y autorizadas por separado.
+
+    Requiere que se proporcione al menos un filtro de búsqueda.
+
+    Returns:
+        Response: Respuesta JSON con el listado paginado de pedidos (200)
+        o un mensaje de error (400 o 500).
+    """
 
     inicio = request.args.get("fecha_inicio")
     fin = request.args.get("fecha_fin")
@@ -112,6 +120,20 @@ def listar_pedidos_pendientes_autorizados():
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["GET"])
 @requiere_servicio_alimentacion()
 def obtener_detalle(pedido_id):
+    """
+    Obtiene el detalle completo de un pedido para su autorización.
+
+    Devuelve la información del pedido, sus solicitudes nominadas
+    y las personas incluidas, junto con las cantidades pedidas y
+    autorizadas discriminadas por tipo de comida y menú.
+
+    Args:
+        pedido_id (int): Identificador del pedido que se desea consultar.
+
+    Returns:
+        Response: Respuesta JSON con el detalle del pedido (200)
+        o un mensaje de error (404 o 500).
+    """
 
     # Se comprueba que pedido_id es un int mediante el <int:pedido_id> de la ruta.
     try:
@@ -181,6 +203,24 @@ def obtener_detalle(pedido_id):
 @api_autorizacion_bp.route("/<int:pedido_id>", methods=["PUT"])
 @requiere_servicio_alimentacion()
 def autorizar_pedido(pedido_id):
+    """
+    Autoriza un pedido mediante la revisión de sus solicitudes nominadas.
+
+    Recibe un listado de solicitudes indicando cuáles quedan autorizadas
+    y cuáles rechazadas. Valida los datos recibidos y delega al servicio
+    la actualización de los estados del pedido y sus solicitudes.
+
+    Solo permite autorizar pedidos confirmados y requiere que al menos
+    una solicitud quede autorizada.
+
+    Args:
+        pedido_id (int): Identificador del pedido que se desea autorizar.
+
+    Returns:
+        Response: Respuesta JSON con el pedido actualizado (200)
+        o un mensaje de error (400, 404, 409 o 500).
+    """
+    
     try:
         datos = request.get_json(silent=True)
 
@@ -211,6 +251,20 @@ def autorizar_pedido(pedido_id):
 @api_autorizacion_bp.route("/<int:pedido_id>/reject", methods=["POST"])
 @requiere_servicio_alimentacion()
 def rechazar_pedido(pedido_id):
+    """
+    Rechaza completamente un pedido y sus solicitudes nominadas.
+
+    Permite registrar opcionalmente un motivo de rechazo.
+    La operación está restringida al Servicio de Alimentación.
+
+    Args:
+        pedido_id (int): Identificador del pedido que se desea rechazar.
+
+    Returns:
+        Response: Respuesta JSON con el pedido actualizado (200)
+        o un mensaje de error (400, 404, 409 o 500).
+    """
+    
     try:
         # Obtengo los datos del body.
         datos = request.get_json(silent=True)

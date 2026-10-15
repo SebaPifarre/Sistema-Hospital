@@ -22,6 +22,16 @@ from src.core.modelos.usuario_related.usuarios import Usuario
 
 
 class ServicioAutorizacion: 
+    """
+    Gestiona las operaciones de consulta y autorización de pedidos.
+
+    Permite listar pedidos, consultar sus detalles, autorizar o rechazar
+    pedidos y verificar los permisos de los usuarios del Servicio de
+    Alimentación.
+
+    También calcula las cantidades pedidas y autorizadas a partir de
+    las solicitudes nominadas, agrupándolas por tipo de comida y menú.
+    """
     
     # La idea es ir armando consultas dinámicas, 
     # osea -> solo agregamos un filtro cdo el user lo proporciona.

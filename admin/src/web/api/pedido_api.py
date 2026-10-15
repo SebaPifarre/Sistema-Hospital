@@ -14,6 +14,21 @@ servicio = servicio_pedidos.ServicioPedido
 @api_pedido_bp.route("", methods=["GET"])
 @requiere_jefe_servicio()
 def listar_pedidos():
+    """
+    Obtiene un listado paginado de pedidos del sector del Jefe de Servicio.
+
+    Recupera los pedidos correspondientes al sector del usuario autenticado,
+    permitiendo ordenar los resultados por un campo y sentido determinados
+    mediante parámetros de consulta.
+
+    El sector se obtiene del decorador de autorización, evitando que
+    el usuario consulte pedidos pertenecientes a otros sectores.
+
+    Returns:
+        Response: Respuesta JSON con los pedidos paginados (200)
+        o un mensaje de error (400 o 500).
+    """
+
     try:
         page = request.args.get("page", default=1, type=int) # Agarro la página que el usuario quiere ver.
         sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
@@ -66,6 +81,20 @@ def listar_pedidos():
 @api_pedido_bp.route("", methods=["POST"])
 @requiere_jefe_servicio()
 def crear_pedido_api():
+    """
+    Registra un nuevo pedido de comidas para el sector del Jefe de Servicio.
+
+    Recibe los datos del pedido en formato JSON, valida su estructura
+    y delega al servicio la creación del pedido y sus solicitudes nominadas.
+
+    El usuario y el sector se obtienen del contexto de autenticación,
+    evitando que el cliente pueda asignar pedidos a otros sectores.
+
+    Returns:
+        Response: Respuesta JSON con el ID del pedido creado (201)
+        o un mensaje de error (400, 403, 404, 409 o 500).
+    """
+
     try:
         json_data = request.get_json(silent=True)
 
@@ -102,6 +131,27 @@ def crear_pedido_api():
 @api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def obtener_pedido(pedido_id):
+    """
+    Obtiene el detalle de un pedido perteneciente al sector del usuario.
+
+    Recupera el pedido previamente validado por el decorador de
+    autorización y devuelve sus datos y solicitudes nominadas.
+
+    Solo permite consultar pedidos correspondientes al sector
+    del Jefe de Servicio autenticado.
+
+    Args:
+        pedido_id (int): Identificador del pedido que se desea consultar.
+
+    Returns:
+        Response: Respuesta JSON con los datos del pedido (200)
+        o un mensaje de error (500).
+
+    Notes:
+        El decorador gestiona los errores de autenticación,
+        permisos y existencia del pedido.
+    """
+
     try:
         pedido = g.pedido
         return jsonify(pedido.to_dict()), 200
@@ -119,6 +169,24 @@ def obtener_pedido(pedido_id):
 @api_pedido_bp.route("/<int:pedido_id>", methods=["DELETE"])
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def eliminar_pedido(pedido_id):
+    """
+    Elimina un pedido perteneciente al sector del Jefe de Servicio.
+
+    Recupera el pedido validado por el decorador y delega al servicio
+    su eliminación, aplicando las restricciones correspondientes
+    al estado del pedido.
+
+    Solo permite eliminar pedidos que todavía no hayan sido
+    autorizados o rechazados por el Servicio de Alimentación.
+
+    Args:
+        pedido_id (int): Identificador del pedido que se desea eliminar.
+
+    Returns:
+        Response: Respuesta vacía (204) si la eliminación es exitosa,
+        o un mensaje de error (403, 404, 409 o 500).
+    """
+
     try:
         pedido = g.pedido
         servicio.eliminar_log_pedido(pedido)
@@ -140,6 +208,24 @@ def eliminar_pedido(pedido_id):
 @api_pedido_bp.route("/<int:pedido_id>", methods=["PUT"])
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def modificar_pedido(pedido_id):
+    """
+    Modifica un pedido existente del sector del Jefe de Servicio.
+
+    Recibe los nuevos datos del pedido en formato JSON, valida su
+    estructura y delega al servicio la actualización del pedido
+    y sus solicitudes nominadas.
+
+    Solo permite modificar pedidos en estado confirmado.
+    La operación está restringida al sector del usuario autenticado.
+
+    Args:
+        pedido_id (int): Identificador del pedido que se desea modificar.
+
+    Returns:
+        Response: Respuesta JSON con el pedido actualizado (200)
+        o un mensaje de error (400, 403, 404, 409 o 500).
+    """
+    
     try: 
         json_data = request.get_json(silent=True)
 
