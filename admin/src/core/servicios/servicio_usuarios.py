@@ -51,7 +51,9 @@ class servicio_usuarios:
 
     def obtener_usuario_mail(usuario_email:str) -> Usuario:    
     # devuelve usuario con el mail recibido, None si no existe
-        usuario = Usuario.query.filter_by(correo_electronico = usuario_email).first()
+        usuario = db.session.scalars(
+            select(Usuario).where(Usuario.correo_electronico == usuario_email)
+            ).first()
         return usuario
     
     def existe_usuario_id(id_usuario:int) -> bool:
@@ -61,7 +63,9 @@ class servicio_usuarios:
 
     def existe_usuario_mail(correo_electronico:str) -> bool:
     # devuelve True si existe usuario con el mail recibido, sino False
-        return Usuario.query.filter_by(correo_electronico=correo_electronico).first() is not None
+        return db.session.scalars(
+            select(Usuario).where(Usuario.correo_electronico == correo_electronico)
+            ).first() is not None
 
 
     def actualizar_usuario(self, usuario_id:int, datos:dict) -> Usuario:
@@ -72,7 +76,7 @@ class servicio_usuarios:
             datos['contrasenia'] = hash_password(datos['contrasenia'])
         consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos_filtrados).returning(Usuario)
         usuario_nuevo = db.session.execute(consulta)
-        db.commit()
+        db.session.commit()
         return usuario_nuevo
             
     def crear_usuario(datos:dict) -> Usuario:
@@ -84,7 +88,7 @@ class servicio_usuarios:
         datos['contrasenia'] = hash_password(datos['contrasenia'])
         usuario = Usuario(**datos)
         db.session.add(usuario)
-        db.commit()
+        db.session.commit()
         # retornarlo hace que sqlalchemy le asigne una id en la bd
         return usuario
 
@@ -94,14 +98,14 @@ class servicio_usuarios:
         usuario = db.session.get(Usuario,id_usuario)
         # Habría que cambiar el mail para que pueda usarse en un nuevo usuario?
         usuario.borrado_logico = True
-        db.commit()
+        db.session.commit()
 
     # bloquear: si un usuario no puede ser eliminado es bloqueado (no puede iniciar sesion)
     def bloquear_usuario(self, id_usuario:int):
         # bloquea el usuario recibido por id
         usuario = db.session.get(Usuario, id_usuario)
         usuario.bloqueado=True
-        db.commit()
+        db.session.commit()
 
     def tiene_pedidos(self,usuario_id:int) -> bool:
     # devuelve True si el usuario recibido por id tiene pedidos (vigentes?), sino False
@@ -123,7 +127,7 @@ class servicio_usuarios:
         # TODO : validar usuario y rol
         usuario = db.session.get(Usuario,usuario_id)
         usuario.rol_id=rol_id
-        db.commit()
+        db.session.commit()
   
     def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
     # Obtiene la lista paginada de usuarios del stitema, con los filtros y el orden aplicados

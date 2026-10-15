@@ -9,7 +9,7 @@ class validador_usuario:
             raise NotFound(f"No existe el usuario con id {id_usuario}")
 
     def validar_mail_unico(mail:str,id_usuario:int=None):
-        usuario = servicio_usuarios.obtener_usuario_mail
+        usuario = servicio_usuarios.obtener_usuario_mail(mail)
         if(usuario is not None and usuario.id != id_usuario):
             raise Conflict(f"Ya existe un usuario con el mail {mail}")
 
@@ -25,7 +25,7 @@ class validador_usuario:
         
     def validar_campos(datos:dict,incluir_contrasenia:bool):
         errores=[]
-        if any (not datos.get(campo) in datos for campo in ['correo_electronico','nombre','apellido','dni','rol_id']) or (incluir_contrasenia and not 'contrasenia' in datos):
+        if any (not datos.get(campo) for campo in ['correo_electronico','nombre','apellido','dni','rol_id']) or (incluir_contrasenia and not 'contrasenia' in datos):
             errores.append("error: todos los campos deben ser completados")
             raise UnprocessableEntity(errores)
        # if not datos['correo_electronico'] or not datos['nombre'] or not datos['apellido'] or not datos['dni'] or not datos['role_id'] or (incluir_contrasenia and not datos['contrasenia']):

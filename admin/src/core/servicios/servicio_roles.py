@@ -30,7 +30,7 @@ class  servicio_roles:
         return db.session.get(Rol, rol_id)
         
     def obtener_roles()->list:
-        # devuelve Rol con la id recibida, None si no existe
-        return db.session.select(Rol).all()
+        # devuelve todos los roles
+        return db.session.scalars(select(Rol).order_by(Rol.rol)).all()
 
 
