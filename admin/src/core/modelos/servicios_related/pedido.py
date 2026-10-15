@@ -8,6 +8,17 @@ from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Pedido(BaseModel):
+    """
+    Representa un pedido de comidas realizado por un sector del hospital.
+
+    Almacena su periodicidad, período, sector y estado, junto con
+    las solicitudes nominadas que lo componen.
+
+    Permite registrar un motivo de rechazo cuando corresponda
+    y evita la existencia de más de un pedido para un mismo
+    sector y fecha de inicio.
+    """
+
     __tablename__ = "pedidos"
 
     # Restricción: No registrar más de un pedido para el mismo sector y fecha de inicio
@@ -32,6 +43,17 @@ class Pedido(BaseModel):
     estado: Mapped["Estado"] = relationship("Estado", back_populates="pedidos")
 
     def to_dict(self):
+        """
+        Convierte un pedido y sus solicitudes nominadas en un diccionario.
+
+        Incluye los identificadores del pedido, sector, estado y
+        periodicidad, las fechas del período y la lista de solicitudes
+        serializadas mediante sus respectivos métodos to_dict().
+
+        Returns:
+            dict: Diccionario con los datos del pedido y sus solicitudes.
+        """
+        
         return {
             "id": self.id,
             "id_sector": self.id_sector,

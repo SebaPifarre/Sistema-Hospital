@@ -6,6 +6,16 @@ from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Usuario(BaseModel):
+    """
+    Representa una cuenta de usuario de la aplicación.
+
+    Almacena los datos personales, credenciales de acceso
+    y rol asignado al usuario.
+
+    Permite asociar un sector cuando el usuario pertenece
+    al rol Jefe de Servicio.
+    """
+    
     __tablename__ = "usuarios"
     rol_id: Mapped[int] = mapped_column(ForeignKey("roles.id"))  # FK a la tabla de roles.
     correo_electronico: Mapped[str] = mapped_column(String(100))  

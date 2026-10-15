@@ -11,6 +11,19 @@ from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 
 class Solicitud(BaseModel):
+    """
+    Representa una solicitud nominada de comida perteneciente a un pedido.
+
+    Relaciona a una persona con el sector, fecha de retiro, tipo de
+    comida y menú solicitado.
+
+    Almacena el estado individual de autorización, la clasificación
+    de la solicitud como Regular o Excepción y su posible entrega.
+
+    Impide registrar más de una solicitud para la misma combinación
+    de persona, sector, fecha de retiro y tipo de comida.
+    """
+
     __tablename__ = "solicitudes"
 
     # Retsriccion: 
@@ -49,6 +62,17 @@ class Solicitud(BaseModel):
     personal: Mapped["Personal"] = relationship("Personal")
 
     def to_dict(self):
+        """
+        Convierte una solicitud nominada en un diccionario.
+
+        Incluye los identificadores de la solicitud, sector, estado,
+        persona, menú, tipo de comida, tipo de solicitud y entrega,
+        junto con la fecha prevista para el retiro.
+
+        Returns:
+            dict: Diccionario con los datos de la solicitud.
+        """
+        
         return {
             "id": self.id,
             "id_sector": self.id_sector,
