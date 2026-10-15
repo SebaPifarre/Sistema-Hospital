@@ -26,14 +26,14 @@ class  servicio_roles:
         with db.session.begin():
             return db.session.get(Rol,rol_id) is not None
 
-    async def obtener_rol(rol_id:int)->Rol:
+    def obtener_rol(rol_id:int)->Rol:
         # devuelve Rol con la id recibida, None si no existe
             with db.session.begin():
-                return await db.session.get(Rol, rol_id)
+                return db.session.get(Rol, rol_id)
         
-    async def obtener_roles()->list:
+    def obtener_roles()->list:
         # devuelve Rol con la id recibida, None si no existe
         with db.session.begin():
-            return await db.session.select(Rol).all()
+            return db.session.select(Rol).all()
 
 
