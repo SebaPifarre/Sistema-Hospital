@@ -33,13 +33,13 @@ def requiere_permiso(*nombres_permisos):
         @wraps(f)
         def funcion_decorada(*args, **kwargs):
             if 'user_id' not in session:
-                flash("debes iniciar sesión para acceder a esta sección.")
+                flash("Debe iniciar sesión para acceder a esta página.", "error")
                 return redirect(url_for('auth.login'))
             #seba aca saca estas lineas de codigo y agarra el rol directamente de la sesion (no se como le pusiste al rol)
             usuario_id = session['user_id']
             usuario = obtener_usuario_id(usuario_id)
             if not usuario or usuario.borrado_logico:
-                flash("usuario invalido o inexistente ")
+                flash("Usuario inválido o inexistente.", "error")
                 return redirect(url_for('auth.login'))
             if not servicio_roles.rol_tiene_permisos(usuario.rol_id, nombres_permisos):
                 abort(403) 
