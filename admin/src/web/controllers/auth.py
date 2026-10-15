@@ -6,8 +6,10 @@ from src.core.database import db
 from src.core.modelos import Usuario
 from werkzeug.exceptions import HTTPException
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
+import logging
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
+logger = logging.getLogger(__name__)
 
 ROL_ADMIN = "Admin"    # la aplicacion web es solo para administradores (los demas roles usan la API)
 
@@ -24,6 +26,7 @@ def login_requerido(f):
             return redirect(url_for('auth.login'))
         usuario = obtener_usuario_id(session['user_id'])
         if not usuario or usuario.borrado_logico or not es_admin(usuario):
+            logger.warning("Acceso rechazado: el usuario %s no es un administrador activo (%s %s)", session['user_id'], request.method, request.path)
             session.clear()
             flash('Solo los administradores pueden acceder a esta sección.', 'error')
             return redirect(url_for('auth.login'))
@@ -51,9 +54,11 @@ def requiere_permiso(*nombres_permisos):
             usuario_id = session['user_id']
             usuario = obtener_usuario_id(usuario_id)
             if not usuario or not usuario_habilitado(usuario):
+                logger.warning("Acceso rechazado: la sesion tiene un usuario invalido (id=%s) (%s %s)", usuario_id, request.method, request.path)
                 flash("Usuario inválido o inexistente.", "error")
                 return redirect(url_for('auth.login'))
             if not es_admin(usuario):    # los demas roles tienen permisos pero usan la API, no la aplicacion web
+                logger.warning("Acceso rechazado: el usuario %s no es administrador (%s %s)", usuario.id, request.method, request.path)
                 session.clear()
                 flash("Solo los administradores pueden acceder a esta sección.", "error")
                 return redirect(url_for('auth.login'))
@@ -91,6 +96,7 @@ def authenticate():
         return redirect(url_for('auth.login'))
 
     if not es_admin(user):
+        logger.warning("Login web rechazado: el usuario %s no es administrador", user.id)
         flash('Solo los administradores pueden iniciar sesión en esta aplicación.', 'error')
         return redirect(url_for('auth.login'))
 
@@ -108,6 +114,7 @@ def authenticate():
 @auth_bp.post('/logout')
 @login_requerido
 def logout():
+    logger.info("Sesion cerrada (usuario=%s)", session.get('user_id'))
     session.clear()
     flash('Sesión cerrada correctamente.', 'success')
     return redirect(url_for('auth.login'))

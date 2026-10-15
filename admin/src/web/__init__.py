@@ -6,7 +6,7 @@ from src.core import database
 from src.web.controllers.controller_usuarios import bp as usuarios_bp
 from src.core.database import db
 from sqlalchemy.exc import ProgrammingError
-from src.web.controllers.auth import auth_bp, obtener_usuario_id, login_requerido
+from src.web.controllers.auth import auth_bp, obtener_usuario_id, login_requerido, es_admin
 from src.config import config
 from src.core.logs import configurar_logs
 import logging
@@ -82,7 +82,7 @@ def create_app(env='development', static_folder="../../static"):
        #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
            usuario_id = session.get('user_id')
            usuario = obtener_usuario_id(usuario_id) if usuario_id else None
-           if usuario and not usuario.borrado_logico and usuario.tipo_usuario.rol == 'Admin':
+           if usuario and not usuario.borrado_logico and es_admin(usuario):
              return None 
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
