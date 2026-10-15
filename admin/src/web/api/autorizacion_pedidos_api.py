@@ -208,7 +208,7 @@ def autorizar_pedido(pedido_id):
             "error": "Ocurrió un error interno al autorizar el pedido."
         }), 500
 
-@api_autorizacion_bp.route("/<int:pedido_id>", methods=["POST"])
+@api_autorizacion_bp.route("/<int:pedido_id>/reject", methods=["POST"])
 @requiere_servicio_alimentacion()
 def rechazar_pedido(pedido_id):
     pass
