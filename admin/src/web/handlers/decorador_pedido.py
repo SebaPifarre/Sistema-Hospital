@@ -33,23 +33,15 @@ def requiere_jefe_servicio(pedido_id_param = None):
             # *args ->  todo lo que se pasa sin nombre queda en args como tupla. Se accede por posición (args[0]).
             # **kwargs -> todo lo que se pasa con la forma nombre=valor queda en kwargs como diccionario. Se accede por clave (kwargs["nombre"]).
 
-            usuario_id = session.get('user_id')
+            #usuario_id = session.get('user_id')
 
-            if usuario_id is None: 
-                return jsonify({"error": "Usuario no autenticado"}), 401
-            
             try:
+                user_actual = g.usuario
+                
                 # Obtener el sector del usuario.
-                sector_id = servicio_pedidos.obtener_sector_por_usuario(usuario_id)
+                sector_actual_id = g.usuario.sector_id
 
-                # Verifico que sea jds
-                if not servicio_pedidos.puede_operar(usuario_id, sector_id):
-                    return jsonify({"error": "No tenés permisos para realizar esta operación"}), 403
-                
-                # Giardamos los datos para utilizarlos:
-                g.usuario_id = usuario_id
-                g.sector_id = sector_id
-                
+
 
                 # Si se mandó pedido_id, verifico que el pedido pertenezca al sector del usuario.
                 if pedido_id_param is not None:
@@ -60,10 +52,9 @@ def requiere_jefe_servicio(pedido_id_param = None):
                     except NotFound as e:
                         return jsonify({"error": e.description}), 404
                    
-                    if pedido.id_sector != sector_id:
+                    if pedido.id_sector != sector_actual_id:
                         return jsonify({"error": "No tenés permisos para operar sobre este pedido"}), 403
                     
-                    g.pedido = pedido
                 
                 return func(*args, **kwargs)
                 
