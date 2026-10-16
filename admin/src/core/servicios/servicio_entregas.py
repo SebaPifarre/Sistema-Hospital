@@ -15,22 +15,63 @@ FILTROS_PERMITIDOS = {
     'id_sector': lambda v: Entrega.id_sector == v,
     }
 
-
 AUTORIZADO = "autorizado"
 
-
-
 class servicio_entregas:
+    """
+    Gestion de las operaciones relacionadas con las entregas de comidas.
+
+    Permite consultar entregas, registrar nuevas entregas realizadas
+    por el Sector Comedor y calcular el resumen de comidas autorizadas
+    contra comidas entregadas.
+
+    Al registrar una entrega, marca como entregadas las solicitudes
+    nominadas de las personas incluidas.
+    """
+
     def existe_entrega(id_entrega) -> bool:
+        """
+        Verifica si existe una entrega con el identificador del parametro.
+
+        Args:
+            id_entrega (int): Identificador de la entrega.
+
+        Returns:
+            bool: True si la entrega existe, False en caso contrario.
+        """
         return db.session.get(Entrega,id_entrega) is not None
 
     def obtener_entrega_id(id_entrega) -> Entrega:
-        # devuelve entrega con la id recibida, None si no existe
+        """
+        Obtiene una entrega a partir de su id.
+
+        Args:
+            id_entrega (int): Identificador de la entrega que se desea consultar.
+
+        Returns:
+            Entrega | None: La entrega encontrada o None si no existe.
+        """
         entrega = db.session.get(Entrega, id_entrega)
         return entrega
 
     def obtener_entregas_paginadas(filtros:dict,pagina=1, por_pagina=25):
-        # Obtiene la lista paginada de entregas del stitema, con los filtros y el orden aplicados
+        """
+        Obtiene un listado paginado de entregas, aplicando los filtros de búsqueda.
+
+        Los filtros son opcionales y permiten buscar entregas por fecha,
+        tipo de comida y sector. Los filtros con valor None o que no estén
+        permitidos se ignoran. Los resultados se ordenan por fecha de creación.
+
+        Args:
+            filtros (dict): Filtros a aplicar ('fecha', 'tipo_comida_id', 'id_sector').
+            pagina (int): Número de página solicitada.
+            por_pagina (int): Cantidad máxima de entregas por página.
+
+        Returns:
+            tupla: Una tupla que contiene:
+                - entregas (lista<Entrega>): Entregas de la página solicitada.
+                - total (int): Cantidad total de entregas que cumplen los filtros.
+        """
         # devuelve una máscara de bits por cada filtro
         condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
                     if valor is not None and campo in FILTROS_PERMITIDOS]
@@ -57,6 +98,26 @@ class servicio_entregas:
 
 
     def registrar_entrega(datos, usuario_que_entrega) -> Entrega:
+        """
+        Registra una nueva entrega de comidas y las personas que la reciben.
+
+        Crea la entrega, asocia a cada persona mediante la tabla intermedia
+        y marca su solicitud nominada como entregada, para que la
+        comida no se retire dos veces. Todo se guarda en una única transacción.
+
+        Args:
+            datos (dict): Datos validados de la entrega (personas, tipo de comida,
+                menú, responsable, sector y fecha).
+            usuario_que_entrega (int): Identificador del usuario del Sector Comedor
+                que registra la entrega.
+
+        Returns:
+            Entrega: La entrega creada.
+
+        Notes:
+            Supone que los datos ya fueron validados por validador_entrega,
+            ya que necesita que cada persona tenga una solicitud nominada.
+        """
         personas = datos["personas"]
         nueva_entrega = Entrega(
             usuario_que_entrega=usuario_que_entrega,
@@ -81,7 +142,23 @@ class servicio_entregas:
 
 
     def obtener_resumen(fecha, tipo_comida_id, id_sector) -> dict:
-        # totales autorizados vs entregados, discriminados por tipo de comida y tipo de menu
+        """
+        Calcula el resumen entre comidas autorizadas y entregadas.
+
+        Cuenta las solicitudes nominadas autorizadas y las personas que
+        retiraron su comida, separadas por tipo de comida y tipo de menú.
+        Los filtros son opcionales y se aplican sobre ambas consultas.
+
+        Args:
+            fecha (date | None): Fecha a consultar (fecha de retiro para las
+                autorizadas y fecha de creación para las entregadas).
+            tipo_comida_id (int | None): ID del tipo de comida.
+            id_sector (int | None): ID del sector.
+
+        Returns:
+            dict: Diccionario con la fecha consultada, el resumen por tipo de
+            comida y menú, y los totales de comidas autorizadas y entregadas.
+        """
 
         cond_solicitud = [Solicitud.borrado_logico == False]
         cond_entrega = []
@@ -122,7 +199,8 @@ class servicio_entregas:
 
         # nombres para mostrar
         comidas = {c.id: c.tipo for c in ServicioTipoComida.get_all_tipos_de_comida()}
-        menus = {m.id: m.nombre for m in db.session.scalars(select(Menu)).all()}
+        menus = {m.id: m.name for m in db.session.scalars(select(Menu)).all()}
+
 
         resumen = [
             {

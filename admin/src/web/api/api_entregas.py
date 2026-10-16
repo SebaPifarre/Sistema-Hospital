@@ -6,20 +6,31 @@ from src.core.database import db
 from src.core.servicios.servicio_entregas import servicio_entregas
 from src.core.validaciones.validador_entregas import validador_entrega
 from src.core.validaciones.utils import validar_JSON
-from src.web.controllers.auth import requiere_permiso
+from src.web.api.auth import requiere_permiso_api
+
 from flask import g
 
-# TODO: generar docstrings
 # TODO: agregar permisos sobre entregas a los roles 
 
-bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
+bp = Blueprint("api_deliveries", __name__, url_prefix="/deliveries")
 POR_PAGINA = 25
 
 CAMPOS_ENTREGA = ("id_tipo_comida", "id_menu", "id_responsable","usuario_que_entrega", "id_sector", "personas")
 
 @bp.get("/")
-@requiere_permiso("delivery_index")
+@requiere_permiso_api("delivery_index")
 def get_entregas():
+    """
+    Obtiene un listado paginado de entregas.
+
+    Permite filtrar por fecha, sector y tipo de comida mediante
+    parámetros de consulta. Si no se indica una fecha, se muestran
+    las entregas del día actual.
+
+    Returns:
+        Response: Respuesta JSON con las entregas paginadas (200)
+        o un mensaje de error (400).
+    """
     page = request.args.get('page', 1, type=int)
     filtros = {
         # si no se ingresa una fecha muestro el día de hoy ? muestro todas?
@@ -38,8 +49,23 @@ def get_entregas():
 
 
 @bp.post("/")
-@requiere_permiso("delivery_new")
+@requiere_permiso_api("delivery_new")
 def post_entrega():
+    """
+    Registra una nueva entrega de comidas.
+
+    Recibe los datos de la entrega en formato JSON, valida su estructura,
+    que cada persona tenga una solicitud nominada autorizada para el día
+    y que todavía no haya retirado su comida, y delega al servicio
+    la creación de la entrega.
+
+    El usuario que entrega se obtiene del contexto de autenticación,
+    evitando que el cliente pueda registrar entregas a nombre de otro usuario.
+
+    Returns:
+        Response: Respuesta JSON con los datos de la entrega creada (201)
+        o un mensaje de error (400 o 409).
+    """
     datos = request.get_json()
     validar_JSON(datos)
     datos["usuario_que_entrega"] = usuario_actual_id()
@@ -55,8 +81,20 @@ def post_entrega():
 
 
 @bp.get("/summary/")
-@requiere_permiso("delivery_summary")
+@requiere_permiso_api("delivery_summary")
 def get_resumen():
+    """
+    Obtiene el resumen entre comidas autorizadas y entregadas.
+
+    Permite filtrar por fecha, tipo de comida y sector mediante
+    parámetros de consulta. Si no se indica fecha ni tipo de comida,
+    se utiliza el día en curso.
+
+    Returns:
+        Response: Respuesta JSON con los totales de comidas autorizadas
+        y entregadas por tipo de comida y menú (200)
+        o un mensaje de error (400).
+    """
     fecha = leer_fecha("fecha")
     tipo_comida_id = request.args.get("tipo_comida_id", type=int)
     id_sector = request.args.get("id_sector", type=int)    # opcional
@@ -68,8 +106,18 @@ def get_resumen():
 
 
 @bp.get("/<int:delivery_id>/")
-@requiere_permiso("delivery_show")
+@requiere_permiso_api("delivery_show")
 def get_entrega(delivery_id):
+    """
+    Obtiene el detalle de una entrega.
+
+    Args:
+        delivery_id: Identificador de la entrega que se desea consultar.
+
+    Returns:
+        Response: Respuesta JSON con los datos de la entrega (200)
+        o un mensaje de error (404).
+    """
     validador_entrega.validar_entrega(delivery_id)   
     return jsonify(data=servicio_entregas.obtener_entrega_id(delivery_id).to_dict()), 200
 
@@ -77,26 +125,78 @@ def get_entrega(delivery_id):
 
 @bp.errorhandler(HTTPException)    # NotFound, BadRequest, UnprocessableEntity, Conflict, Forbidden, etc.
 def error_http(error):
+    """
+    Manejador de excepciones para errores HTTP.
+
+    Captura los errores lanzados por las validaciones
+    (NotFound, BadRequest, UnprocessableEntity, Conflict, Forbidden, etc.).
+
+    Args:
+        Excepción HTTP capturada con el detalle del error.
+
+    Returns:
+        Response: Respuesta JSON con el detalle del error y su código HTTP.
+    """
     return responder_error(error.description, error.code)
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
+    """
+    Manejador de excepciones para errores relacionados con la base de datos.
+
+    Args:
+        Excepción de base de datos capturada.
+
+    Returns:
+        Response: Respuesta JSON con el mensaje descriptivo del error y código HTTP 500.
+    """
     return responder_error(f"Error al conectarse con la base de datos. {str(error)}", 500)
 
 
 @bp.errorhandler(Exception)
 def error_inesperado(error):
+    """
+    Manejador global de excepciones para cualquier error inesperado en el sistema.
+
+    Args:
+        Excepción general capturada.
+
+    Returns:
+        Response: Respuesta JSON indicando el fallo del sistema y código HTTP 500.
+    """
     return responder_error(f"Error en el sistema. {str(error)}", 500)
 
 
 def responder_error(mensaje, codigo):
-    db.session.rollback()  
+    """
+    Deshace los cambios pendientes de la sesión y arma la respuesta de error.
+
+    Args:
+        mensaje (str | list): Detalle del error.
+        codigo (int): Código HTTP de la respuesta.
+
+    Returns:
+        Response: Respuesta JSON con el mensaje de error y el código indicado.
+    """
+    db.session.rollback()
     return jsonify(error=mensaje), codigo
 
 
 # metodos
 
 def leer_fecha(nombre):
+    """
+    Lee un parámetro de consulta con formato de fecha.
+
+    Args:
+        nombre (str): Nombre del parámetro en la URL.
+
+    Returns:
+        date | None: La fecha leída o None si no se envió el parámetro.
+
+    Raises:
+        BadRequest: Si la fecha no cumple con el formato 'YYYY-MM-DD'.
+    """
     # lee un parametro de fecha en formato AAAA-MM-DD; devuelve None si no viene
     valor = request.args.get(nombre)
     if not valor:
@@ -107,8 +207,24 @@ def leer_fecha(nombre):
         raise BadRequest(f"El parámetro '{nombre}' debe tener formato AAAA-MM-DD.")
 
 def usuario_actual_id():
+    """
+    Obtiene el identificador del usuario autenticado.
+
+    Returns:
+        int: ID del usuario guardado en g por el decorador de autenticación.
+    """
     return g.usuario.id
 
 def ve_todas_las_entregas():
+    """
+    Verifica si el usuario autenticado puede consultar todas las entregas.
+
+    El Servicio de Alimentación puede ver todas las entregas para sus
+    reportes, mientras que el Sector Comedor solo ve las propias.
+
+    Returns:
+        booleano: True si el rol guardado en la sesión es Servicio de Alimentación,
+        False en caso contrario.
+    """
     # Servicio de Alimentacion (reportes) ve todas; Sector Comedor solo las propias
     return session.get("rol") == "Servicio de Alimentación"
