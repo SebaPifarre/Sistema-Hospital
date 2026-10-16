@@ -8,8 +8,32 @@ from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 
 class ComidasService:
-  
+    """
+    Servicio encargado de gestionar y consultar las comidas autorizadas
+    y las solicitudes asociadas al personal del hospital.
+    """
     def buscar_autorizadas(self, fecha, dni, nya, sector, tipo_comida, pagina:int, por_page:int ):
+        """
+        Obtiene un listado paginado de solicitudes de comidas autorizadas según diversos filtros.
+
+        Permite filtrar los resultados por fecha de retiro, documento (DNI), 
+        nombre o apellido de la persona, sector o tipo de comida y aplica
+        paginación sobre los resultados obtenidos.
+
+        Args:
+            fecha (str | date, optional): Fecha de retiro para filtrar las solicitudes.
+            dni (int , optional): Número de documento de la persona.
+            nya (str, optional): Nombre o apellido para búsqueda parcial e insensible a mayúsculas.
+            sector (int , optional): Identificador del sector para filtrar.
+            tipo_comida (int , optional): Identificador de tipo de comida.
+            pagina (int): Número de la página actual que se desea consultar.
+            por_page (int): Cantidad máxima de registros por página.
+
+        Returns:
+            tuple: Una tupla que contiene:
+                - resultados (list): Lista de tuplas con las solicitudes y el personal correspondiente.
+                - total (int): Cantidad total de registros que coinciden con los filtros.
+        """
         query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Personal.sector_id == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
 
         if fecha:
