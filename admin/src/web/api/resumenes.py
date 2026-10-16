@@ -29,6 +29,15 @@ def resumen_autorizadas():
             "resumen": datos_resumen
         }), 200
 
+@bp.get('/authorizations')
+@requiere_permiso_api('resumen_entrega')
+def resumen_entregas():
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por = _obtener_y_validar_parametros()
+    datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por)
+    return jsonify({
+                "filtro_aplicado_agrupacion": agrupar_por,
+                "resumen": datos_resumen
+            }), 200
 
 def _obtener_y_validar_parametros():
     fecha_desde = request.args.get('fecha_desde')
@@ -41,6 +50,8 @@ def _obtener_y_validar_parametros():
     validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por)
     
     return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por
+
+
 
 @bp.errorhandler(ValueError) 
 def error_datos(error):
