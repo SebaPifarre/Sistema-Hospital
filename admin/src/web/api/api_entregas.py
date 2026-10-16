@@ -39,7 +39,7 @@ def get_entregas():
 
 # listo
 @bp.post("/")
-@requiere_permiso("delivery_create")
+@requiere_permiso("delivery_new")
 def post_entrega():
     datos = request.get_json()
     validar_JSON(datos)
