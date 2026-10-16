@@ -29,7 +29,7 @@ def resumen_autorizadas():
             "resumen": datos_resumen
         }), 200
 
-@bp.get('/authorizations')
+@bp.get('/deliveries')
 @requiere_permiso_api('resumen_entrega')
 def resumen_entregas():
     fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por = _obtener_y_validar_parametros()

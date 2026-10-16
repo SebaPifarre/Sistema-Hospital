@@ -13,6 +13,7 @@ def es_fecha_valida(fecha_str):
     Raises:
         ValueError: Si la cadena está vacía, es nula o no cumple con el formato 'YYYY-MM-DD'.
     """
+    
     if not fecha_str:
         raise ValueError("No se ingreso rango de fecha valido")
     try:
@@ -40,11 +41,12 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por):
         (fecha_desde posterior a fecha_hasta), o si el criterio de agrupación 
         o tipo de comida no están permitidos.
     """
-    es_fecha_valida(fecha_desde)
-    es_fecha_valida(fecha_hasta)
-
-    if fecha_desde > fecha_hasta:
-        raise ValueError("El rango de fecha ingresado es incoherente")
+    
+    if not fecha_hasta is None and not fecha_desde is None:
+        es_fecha_valida(fecha_desde)
+        es_fecha_valida(fecha_hasta)
+        if fecha_desde > fecha_hasta:
+         raise ValueError("El rango de fecha ingresado es incoherente")
     
     opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida']
     opciones_comidas = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena']
