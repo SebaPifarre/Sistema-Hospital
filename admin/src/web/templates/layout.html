@@ -28,9 +28,11 @@
         {# los botones de la cuenta solo con la sesion iniciada: sin sesion el nombre salia "None None" y cerrar sesion no tiene sentido #}
         {% if session.get('user_id') %}
         <ul class="nav-links">
+
+            
             <!-- Esta parte es todo para el loguito que va con los mensajes. -->
             <!-- va dentro de un li como los otros: un a suelto dentro de ul no es valido para el W3C -->
-            <li>
+            <!--<li>
               <a href="#" class="nav-btn">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
                      fill="none" stroke="currentColor" stroke-width="2"
@@ -40,7 +42,8 @@
                 </svg>
                 Mensajes
               </a>
-            </li>
+            </li> -->
+
 
             <li><a href="{{ url_for('auth.perfil') }}" class="nav-btn">{{ session.get('nombre') }} {{ session.get('apellido') }}</a></li>
 
