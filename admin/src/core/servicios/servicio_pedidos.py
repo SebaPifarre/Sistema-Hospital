@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
 
@@ -21,7 +21,12 @@ from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
 
 
-class ServicioPedido: 
+def _a_fecha(valor) -> date:
+    """Normaliza a date un valor que la base devuelve como datetime (fecha_para_retiro es DateTime)."""
+    return valor.date() if isinstance(valor, datetime) else valor
+
+
+class ServicioPedido:
     """
     Gestiona las operaciones relacionadas con los pedidos de comidas.
 
@@ -180,7 +185,7 @@ class ServicioPedido:
         filas = session.execute(consulta)
 
         return {
-            (fecha, comida): cantidad
+            (_a_fecha(fecha), comida): cantidad
             for fecha, comida, cantidad in filas
         }
         
@@ -317,7 +322,6 @@ class ServicioPedido:
                 id_periodicidad = id_periodicidad,
                 id_sector = sector.id,
                 id_estado = id_confirmado,
-                id_usuario = usuario.id,
                 fecha_inicio = inicio,
                 fecha_fin = fin,
                 borrado_logico = False
@@ -555,7 +559,7 @@ class ServicioPedido:
             # Obtengo las solis originales.
             originales = {
                 (
-                    soli.fecha_para_retiro,
+                    _a_fecha(soli.fecha_para_retiro),
                     soli.id_personal,
                     soli.id_tipo_comida
                 ): soli
@@ -593,7 +597,7 @@ class ServicioPedido:
                     id_sector=sector_id,
                     id_personal=id_personal,
                     id_tipo_comida=id_comida,
-                    id_menu=personas[id_personal].id_menu,
+                    id_menu=personas[id_personal].menu_id,
                     id_estado=id_confirmado,
                     id_tipo_solicitud=id_excepcion,
                     fecha_para_retiro=fecha,
@@ -705,7 +709,7 @@ class ServicioPedido:
             campos_ordenables = {
                 "fecha_inicio": Pedido.fecha_inicio,
                 "fecha_fin": Pedido.fecha_fin,
-                "estado": Pedido.estado,
+                "estado": Estado.nombre,
                 "id": Pedido.id
             }
 
@@ -717,7 +721,11 @@ class ServicioPedido:
                 raise ValueError("El orden debe ser 'asc' o 'desc'")
             
             campo = campos_ordenables[sort_by] # agarro el ordenamiento que voy a usar.
-            
+
+            # Para ordenar por estado hay que unir con la tabla de estados (Pedido.estado es una relación, no una columna).
+            if sort_by == "estado":
+                query = query.join(Estado, Pedido.id_estado == Estado.id)
+
             if order == "asc":
                 query = query.order_by(campo.asc())
             else: 
@@ -809,6 +817,8 @@ class ServicioPedido:
                 raise Conflict("Solo se pueden eliminar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
             
             pedido.borrado_logico = True
+            for solicitud in pedido.solicitudes:    # asi liberan la restriccion de unicidad de solicitudes
+                solicitud.borrado_logico = True
             db.session.commit()
 
             current_app.logger.info(

@@ -5,7 +5,7 @@ from src.core.modelos.servicios_related.tipos_solicitud import TipoSolicitud
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
+from sqlalchemy import DateTime, func, String, Index, ForeignKey, text
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 from typing import TYPE_CHECKING
@@ -31,10 +31,12 @@ class Solicitud(BaseModel):
 
     # Retsriccion: 
     # No registra más de una vez una solicitud para persona-sector-fecha-tipo_comida
+    # Es un índice único parcial: las solicitudes borradas lógicamente (al borrar su pedido) no cuentan.
     __table_args__ = ( #__table_args__ es donde pongo configuración a nivel tabla (como restricciones, por ej).
-        UniqueConstraint(
+        Index(
+            "uq_solicitud_personal_sector_fecha_tipo_comida",
             "id_personal", "id_sector", "fecha_para_retiro", "id_tipo_comida",
-            name="uq_solicitud_personal_sector_fecha_tipo_comida",
+            unique=True, postgresql_where=text("borrado_logico = false"),
         ),
     )
 

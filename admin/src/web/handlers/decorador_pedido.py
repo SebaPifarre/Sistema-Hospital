@@ -3,9 +3,11 @@ from src.core.servicios import servicio_pedidos
 from functools import wraps # Fn que se ua para crear decoradores que preserven los metadatos de la fn original.
 from werkzeug.exceptions import NotFound
 '''
-Para chequear que el usuario autenticado sea un jds. 
+Para chequear que el usuario autenticado sea un jds.
 Y que solo se puede operar sobre pedidos que pertenezcan a su sector.
 '''
+
+servicio = servicio_pedidos.ServicioPedido()
 
 def requiere_jefe_servicio(pedido_id_param = None): 
     """
@@ -36,10 +38,14 @@ def requiere_jefe_servicio(pedido_id_param = None):
             #usuario_id = session.get('user_id')
 
             try:
-                user_actual = g.usuario
-                
-                # Obtener el sector del usuario.
-                sector_actual_id = g.usuario.sector_id
+                # g.usuario lo deja requiere_permiso_api (tiene que ir por fuera de este decorador).
+                # Guardamos los datos para que los use la vista:
+                g.usuario_id = g.usuario.id
+                g.sector_id = g.usuario.sector_id
+
+                # Tiene que ser Jefe de Servicio y pertenecer a un sector.
+                if not servicio.puede_operar(g.usuario_id, g.sector_id):
+                    return jsonify({"error": "No tenés permisos para realizar esta operación"}), 403
 
 
 
@@ -48,14 +54,15 @@ def requiere_jefe_servicio(pedido_id_param = None):
                     pedido_id = kwargs.get('pedido_id') or args[0]  # Obtengo el pedido_id de los argumentos de la función.
 
                     try:
-                        pedido = servicio_pedidos.obtener_pedido_por_id(pedido_id) 
+                        pedido = servicio.obtener_pedido_por_id(pedido_id)
                     except NotFound as e:
                         return jsonify({"error": e.description}), 404
-                   
-                    if pedido.id_sector != sector_actual_id:
+
+                    if pedido.id_sector != g.sector_id:
                         return jsonify({"error": "No tenés permisos para operar sobre este pedido"}), 403
-                    
-                
+
+                    g.pedido = pedido
+
                 return func(*args, **kwargs)
                 
             except ValueError:

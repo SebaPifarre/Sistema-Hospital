@@ -9,7 +9,7 @@ from flask import current_app
 
 
 
-api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
+api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 
 servicio = servicio_pedidos.ServicioPedido()
 
@@ -82,8 +82,8 @@ def listar_pedidos():
 
 
 @api_pedido_bp.route("", methods=["POST"])
-@requiere_jefe_servicio()
 @requiere_permiso_api("pedido_new")
+@requiere_jefe_servicio()
 def crear_pedido_api():
     """
     Registra un nuevo pedido de comidas para el sector del Jefe de Servicio.
