@@ -18,7 +18,7 @@ import math
 bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
 
 POR_PAGINA = 25
-CAMPOS_ORDENABLES = ("apellido", "nombre", "correo_electronico")
+CAMPOS_ORDENABLES = ("apellido", "email", "fecha")
 
 # endpoints que muestran el formulario: si fallan, se vuelve a mostrar el formulario con los datos cargados
 ENDPOINTS_FORMULARIO = ("usuarios.dar_de_alta", "usuarios.modificar")

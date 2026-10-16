@@ -5,13 +5,12 @@ from sqlalchemy import exists, select, update, func, or_
 # todo: revisar imports
 
 # TODO: docstrings de funciones
-# TODO: estandarizar excepciones 
-# TODO: cambiar metodo de paginacion
-# TODO: revisar si hay que filtrar campos antes de crear el usuario
 # TODO: revisar otros TODOs
 # TODO: fix comparacion entre id_personal e id_usuario (NO SON LO MISMO)
+# TODO: al momento de crear un jefe de servicio, hay que crear su tabla en personal -> conectar ids?
+# TODO: asociar a un sector (?)
 
-CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id'}
+CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id', 'rol_id'}
 
 FILTROS_PERMITIDOS = {
     'dni': lambda v: Usuario.dni == v,
@@ -25,7 +24,7 @@ FILTROS_PERMITIDOS = {
 
 CAMPOS_ORDEN = {
     "id": (Usuario.id,),
-    "email": (Usuario.correo_electronico,Usuario.id),
+    "correo": (Usuario.correo_electronico,Usuario.id),
     "apellido": (Usuario.apellido,Usuario.nombre),
     "fecha": (Usuario.created_at, Usuario.id)
 }
@@ -78,7 +77,6 @@ class servicio_usuarios:
             
     def crear_usuario(datos:dict) -> Usuario:
     # crea un usuario con los datos recibidos y lo retorna
-        # TODO: validar rol 
         # el doble asterisco desempaqueta los datos del dict y los convierte en atributos del modelo
         # cambio: al momento de crear un usuario no hace falta poner un sector
         # solo los jefes de servicio tienen sector
@@ -179,39 +177,3 @@ class servicio_usuarios:
         
     # 4. Retornar la lista de usuarios y el número total.
         return usuarios_paginados, total_resultados
-
-
-'''
-    TODO: borrar cuando este chequeado todo
-     def obtener_usuarios_paginados(self, page: int):
-        query = db.session.query(Usuario)
-        try:
-            # paginacion de 25 como pedia el enunciado
-            per_page = 25
-            total = query.count()
-            items = query.offset((page - 1) * per_page).limit(per_page).all()
-            # dejar clase o mover afuera?
-            class Paginador:
-                def __init__(self, items, page, total, per_page):
-                    self.items = items
-                    self.page = page
-                    self.total = total
-                    self.pages = (total + per_page - 1) // per_page
-                    self.has_prev = page > 1
-                    self.has_next = page < self.pages
-                    self.prev_num = page - 1
-                    self.next_num = page + 1    
-                def iter_pages(self):
-                    return range(1, self.pages + 1)
-                
-            return Paginador(items, page, total, per_page)
-        except Exception as e:
-            raise Exception(f"Error al obtener los usuarios: {str(e)}")
-'''
-
-
-# asociar a un sector (creo que ya no)
-
-# busqueda por correo, nombre, apellido, dni, activo, rol, sector o servicio
-# combinables
-# resultados ordenables por fecha, apellido y nombre, correo, asc y esc
