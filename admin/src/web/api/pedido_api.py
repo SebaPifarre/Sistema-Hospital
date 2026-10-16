@@ -33,7 +33,11 @@ def listar_pedidos():
     """
 
     try:
-        page = request.args.get("page", default=1, type=int) # Agarro la página que el usuario quiere ver.
+        page = request.args.get("page", default=1) # Agarro la página que el usuario quiere ver.
+        try:
+            page = int(page)
+        except (ValueError, TypeError):
+            raise ValueError("El número de página debe ser un entero válido.")
         sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
         order = request.args.get('order', 'asc')
         pedidos = servicio.obtener_pedidos_paginados(page, sort_by, order, g.sector_id) # g.sector_id sale del decorador.

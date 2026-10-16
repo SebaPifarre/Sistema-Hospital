@@ -504,7 +504,7 @@ class ServicioPedido:
                 raise ValueError("El pedido tiene un estado inválido")
             
             if estado_pedido.nombre.lower() != 'confirmado':
-                raise Conflict("Solo se pueden eliminar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
+                raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
             
 
             # Valido personal + chequeo que no haya más pedidos en las fechas nuevas.
@@ -564,6 +564,7 @@ class ServicioPedido:
                     soli.id_tipo_comida
                 ): soli
                 for soli in pedido.solicitudes
+                if not soli.borrado_logico
             }
 
             # Creo las nuevas:
@@ -587,7 +588,7 @@ class ServicioPedido:
 
             # Elimino las solicitudes que ya no van.
             for clave in a_eliminar:
-                session.delete(originales[clave])
+                originales[clave].borrado_logico = True
 
             # Creo las solicitudes que se agregaron.
             agregadas = {}

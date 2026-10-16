@@ -67,6 +67,8 @@ class Pedido(BaseModel):
             "fecha_fin": self.fecha_fin,
 
             "solicitudes": [
-                solicitud.to_dict() for solicitud in self.solicitudes
+                solicitud.to_dict() 
+                for solicitud in self.solicitudes
+                if not solicitud.borrado_logico
             ]
         }
