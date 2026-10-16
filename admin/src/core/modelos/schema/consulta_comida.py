@@ -19,4 +19,4 @@ class PaginatedComidasSchema(Schema):
     pagina_actual = fields.Int()
     por_pagina = fields.Int()
     total_paginas = fields.Int()
-    items = fields.List(fields.Nested(ComidaAutorizadaSchema))
+    comidas = fields.List(fields.Nested(ComidaAutorizadaSchema))

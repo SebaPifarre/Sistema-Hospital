@@ -2,7 +2,7 @@ from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.sector_related.sector import Sector
 from src.core.database import BaseModel
 from flask_sqlalchemy_lite import SQLAlchemy
-from sqlalchemy import DateTime, func, String, UniqueConstraint, ForeignKey
+from sqlalchemy import DateTime, func, String, Index, ForeignKey, text
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 from typing import TYPE_CHECKING
@@ -21,9 +21,13 @@ class Pedido(BaseModel):
 
     __tablename__ = "pedidos"
 
-    # Restricción: No registrar más de un pedido para el mismo sector y fecha de inicio
+    # Restricción: No registrar más de un pedido activo para el mismo sector y fecha de inicio.
+    # Es un índice único parcial para que los pedidos borrados lógicamente no la bloqueen.
     __table_args__ = (
-        UniqueConstraint("id_sector", "fecha_inicio", name="uq_pedido_sector_fecha"),
+        Index(
+            "uq_pedido_sector_fecha", "id_sector", "fecha_inicio",
+            unique=True, postgresql_where=text("borrado_logico = false"),
+        ),
     )
 
     id_periodicidad: Mapped[int] = mapped_column(ForeignKey("periodicidades.id")) #fk a la perioricidad 
@@ -63,6 +67,8 @@ class Pedido(BaseModel):
             "fecha_fin": self.fecha_fin,
 
             "solicitudes": [
-                solicitud.to_dict() for solicitud in self.solicitudes
+                solicitud.to_dict() 
+                for solicitud in self.solicitudes
+                if not solicitud.borrado_logico
             ]
         }

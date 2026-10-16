@@ -1,6 +1,6 @@
 from collections import defaultdict
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
 
@@ -21,9 +21,13 @@ from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
 
-logger = logging.getLogger(__name__)
 
-class ServicioPedido: 
+def _a_fecha(valor) -> date:
+    """Normaliza a date un valor que la base devuelve como datetime (fecha_para_retiro es DateTime)."""
+    return valor.date() if isinstance(valor, datetime) else valor
+
+
+class ServicioPedido:
     """
     Gestiona las operaciones relacionadas con los pedidos de comidas.
 
@@ -42,7 +46,7 @@ class ServicioPedido:
     def _es_residente(self, persona: Personal) -> bool:
         """Verifica si una persona pertenece al tipo de personal Residente."""
 
-        if persona.tipo_personal == "Residente":
+        if persona.tipo_personal.nombre.casefold() == "residente":
             return True
         return False
         
@@ -79,7 +83,7 @@ class ServicioPedido:
             elif not p.activo:
                 errores.append(f"El personal con id {id_personal} está inactivo.")
 
-            elif ((not ServicioPedido._es_residente(p)) and (p.sector_id != sector.id)):
+            elif ((not self._es_residente(p)) and (p.sector_id != sector.id)):
                 errores.append(f"El personal con id {id_personal} no pertenece al sector {sector.nombre}.")
 
         if errores: 
@@ -169,16 +173,20 @@ class ServicioPedido:
         
         # Para calcular cuánto cupo ocupan otros pedidos, sin contar las solicitudes del pedido actual.
         if pedido_id_excluir is not None: 
-            consulta = consulta.group_by(
-                Solicitud.fecha_para_retiro,
-                Solicitud.id_tipo_comida
+            consulta = consulta.where(
+                Pedido.id != pedido_id_excluir
             )
+
+        consulta = consulta.group_by(
+            Solicitud.fecha_para_retiro,
+            Solicitud.id_tipo_comida
+        )
 
         # dict final usa tupla como clave. Y su valor es la cantidad de solicitudes regulares existentes.
         filas = session.execute(consulta)
 
         return {
-            (fecha, comida): cantidad
+            (_a_fecha(fecha), comida): cantidad
             for fecha, comida, cantidad in filas
         }
         
@@ -298,7 +306,7 @@ class ServicioPedido:
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
-            id_perioricidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
+            id_periodicidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
             id_confirmado = self._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
             id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
@@ -312,10 +320,9 @@ class ServicioPedido:
 
             # Armo pedido
             pedido = Pedido(
-                id_perioricidad = id_perioricidad,
+                id_periodicidad = id_periodicidad,
                 id_sector = sector.id,
                 id_estado = id_confirmado,
-                id_usuario = usuario.id,
                 fecha_inicio = inicio,
                 fecha_fin = fin,
                 borrado_logico = False
@@ -347,7 +354,7 @@ class ServicioPedido:
                                 id_sector = sector.id,
                                 id_personal = persona_id,
                                 id_tipo_comida = id_comida,
-                                id_menu = personas[persona_id].id_menu, 
+                                id_menu = personas[persona_id].menu_id, 
                                 id_estado = id_confirmado,
                                 id_tipo_solicitud = id_regular if es_regular else id_excepcion,
                                 fecha_para_retiro = fecha,
@@ -498,7 +505,7 @@ class ServicioPedido:
                 raise ValueError("El pedido tiene un estado inválido")
             
             if estado_pedido.nombre.lower() != 'confirmado':
-                raise Conflict("Solo se pueden eliminar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
+                raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
             
 
             # Valido personal + chequeo que no haya más pedidos en las fechas nuevas.
@@ -509,7 +516,7 @@ class ServicioPedido:
             
 
             # Obtengo ids necesarios: 
-            id_perioricidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
+            id_periodicidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
             id_confirmado = self._id_por_nombre(session, Estado, Estado.nombre, "confirmado")
             id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
@@ -553,11 +560,12 @@ class ServicioPedido:
             # Obtengo las solis originales.
             originales = {
                 (
-                    soli.fecha_para_retiro,
+                    _a_fecha(soli.fecha_para_retiro),
                     soli.id_personal,
                     soli.id_tipo_comida
                 ): soli
                 for soli in pedido.solicitudes
+                if not soli.borrado_logico
             }
 
             # Creo las nuevas:
@@ -581,7 +589,7 @@ class ServicioPedido:
 
             # Elimino las solicitudes que ya no van.
             for clave in a_eliminar:
-                session.delete(originales[clave])
+                originales[clave].borrado_logico = True
 
             # Creo las solicitudes que se agregaron.
             agregadas = {}
@@ -591,7 +599,7 @@ class ServicioPedido:
                     id_sector=sector_id,
                     id_personal=id_personal,
                     id_tipo_comida=id_comida,
-                    id_menu=personas[id_personal].id_menu,
+                    id_menu=personas[id_personal].menu_id,
                     id_estado=id_confirmado,
                     id_tipo_solicitud=id_excepcion,
                     fecha_para_retiro=fecha,
@@ -605,7 +613,7 @@ class ServicioPedido:
 
 
             # Actualizo los datos grales del pedido.
-            pedido.id_periodicidad = id_perioricidad
+            pedido.id_periodicidad = id_periodicidad
             pedido.fecha_inicio = inicio
             pedido.fecha_fin = fin
 
@@ -632,7 +640,7 @@ class ServicioPedido:
                         restantes -= 1
 
                     else: 
-                        solicitud.id_tipo_solicitud = id_excepcion
+                        soli_com.id_tipo_solicitud = id_excepcion
 
 
             session.flush() # Ejecuta los INSERT;
@@ -695,14 +703,15 @@ class ServicioPedido:
 
             # Agarro solo los pedidos del sector.
             query = db.session.query(Pedido).filter(
-                Pedido.id_sector == sector_id
+                Pedido.id_sector == sector_id,
+                Pedido.borrado_logico.is_(False)
             )
 
 
             campos_ordenables = {
                 "fecha_inicio": Pedido.fecha_inicio,
                 "fecha_fin": Pedido.fecha_fin,
-                "estado": Pedido.estado,
+                "estado": Estado.nombre,
                 "id": Pedido.id
             }
 
@@ -714,7 +723,11 @@ class ServicioPedido:
                 raise ValueError("El orden debe ser 'asc' o 'desc'")
             
             campo = campos_ordenables[sort_by] # agarro el ordenamiento que voy a usar.
-            
+
+            # Para ordenar por estado hay que unir con la tabla de estados (Pedido.estado es una relación, no una columna).
+            if sort_by == "estado":
+                query = query.join(Estado, Pedido.id_estado == Estado.id)
+
             if order == "asc":
                 query = query.order_by(campo.asc())
             else: 
@@ -806,6 +819,8 @@ class ServicioPedido:
                 raise Conflict("Solo se pueden eliminar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
             
             pedido.borrado_logico = True
+            for solicitud in pedido.solicitudes:    # asi liberan la restriccion de unicidad de solicitudes
+                solicitud.borrado_logico = True
             db.session.commit()
 
             current_app.logger.info(

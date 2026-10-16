@@ -1,178 +1,225 @@
 from src.core.utils.hashing import hash_password, verify_password
 from src.core.database import db
-from src.core.modelos import Usuario
+from src.core.modelos import Usuario, Solicitud, Pedido, Entrega
 from sqlalchemy import exists, select, update, func, or_
-from src.core.modelos.servicios_related import pedido, solicitudes, entregas
+from src.core.servicios.servicio_personal import ServicioPersonal
+from src.core.servicios.servicio_roles import servicio_roles
+from src.core.modelos import TipoPersonalHospital
+from src.core.modelos import Menu
+from src.core.servicios.servicio_menu import ServicioMenu
+from src.core.servicios.servicio_tipo_personal  import servicio_tipo_personal
+
 # todo: revisar imports
 
 # TODO: docstrings de funciones
-# TODO: estandarizar excepciones 
-# TODO: cambiar metodo de paginacion
-# TODO: revisar si hay que filtrar campos antes de crear el usuario
-# TODO: revisar otros TODOs
+# TODO: al momento de crear un jefe de servicio, hay que crear su tabla en personal -> Agregar fk (no conectar ids pq, la id de usuario podria ya existir en personal.) 
+# TODO: implementar asociar a un sector (fijarse que no esté hecho)
 
-CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id'}
+CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id', 'rol_id'}
 
 FILTROS_PERMITIDOS = {
-    'texto': lambda v: or_(
-        Usuario.nombre.ilike(f"%{v}%"), 
-        Usuario.apellido.ilike(f"%{v}%"), 
-        Usuario.correo_electronico.ilike(f"%{v}%"),
-    ),
     'dni': lambda v: Usuario.dni == v,
-    'activo': lambda v: Usuario.activo == v,  
+    'nombre': lambda v: or_(Usuario.nombre.ilike(f"%{v}%"), Usuario.apellido.ilike(f"%{v}%")),
+    'correo': lambda v: Usuario.correo_electronico.ilike(f"%{v}%"),
+    'estado': lambda v: Usuario.bloqueado == (not v),  
     'rol_id': lambda v: Usuario.rol_id == v, 
-    'sector_id': lambda v: Usuario.sector_id == v
+    'sector_id': lambda v: Usuario.sector_id == v,
+    'eliminado': lambda v: Usuario.borrado_logico == v,
     }
-
 
 CAMPOS_ORDEN = {
     "id": (Usuario.id,),
-    "email": (Usuario.correo_electronico,Usuario.id),
+    "correo": (Usuario.correo_electronico,Usuario.id),
     "apellido": (Usuario.apellido,Usuario.nombre),
     "fecha": (Usuario.created_at, Usuario.id)
 }
 
+JEFE_DE_SERVICIO = 'jefe de servicio'
 
 class servicio_usuarios:
-    async def obtener_usuarios_todos() -> list:
+    def obtener_usuarios_todos() -> list:
     # devuelve listado de usuarios como lista de python
-        # el manejador de contexto de python permite trabajar con la sesión de la BBDD,
-        # si todo sale bien hace commit de los cambios al final. Si falla algo, hace un rollback
-        # de las transacciones y propaga la excepción
-        with db.session.begin():
-            # prepara la consulta
-            consulta = db.select(Usuario)
-            # execute la ejecuta, scalars transforma las tuplas individuales en objetos de tipo Usuario, all junta la lista
-            lista = await db.session.execute(consulta).scalars.all()
+        # prepara la consulta
+        consulta = db.select(Usuario)
+        # execute la ejecuta, scalars transforma las tuplas individuales en objetos de tipo Usuario, all junta la lista
+        lista = db.session.execute(consulta).scalars.all()
         return lista
-
     
-    async def obtener_usuario_id(id_usuario) -> Usuario:
+    def obtener_usuario_id(id_usuario) -> Usuario:
     # devuelve usuario con la id recibida, None si no existe
-        with db.session.begin():
-            usuario = await db.session.get(Usuario, id_usuario)
+        usuario = db.session.get(Usuario, id_usuario)
         return usuario
 
-    async def obtener_usuario_mail(usuario_email:str) -> Usuario:    
+    def obtener_usuario_mail(usuario_email:str) -> Usuario:    
     # devuelve usuario con el mail recibido, None si no existe
-        with db.session.begin():
-            usuario = await Usuario.query.filter_by(correo_electronico = usuario_email).first()
+        usuario = db.session.scalars(
+            select(Usuario).where(Usuario.correo_electronico == usuario_email)
+            ).first()
+        return usuario
+
+    def obtener_usuario_dni(dni:int) -> Usuario:    
+        # devuelve usuario con el mail recibido, None si no existe
+            usuario = db.session.scalars(
+                select(Usuario).where(Usuario.dni == dni)
+                ).first()
             return usuario
     
-    async def existe_usuario_id(id_usuario:int) -> bool:
+    def existe_usuario_id(id_usuario:int) -> bool:
     # devuelve True si existe usuario con la id recibida, sino False
-        with db.session.begin():
-            return await db.session.get(Usuario,id_usuario) is not None
+        return db.session.get(Usuario,id_usuario) is not None
          
 
-    async def existe_usuario_mail(correo_electronico:str) -> bool:
+    def existe_usuario_mail(correo_electronico:str) -> bool:
     # devuelve True si existe usuario con el mail recibido, sino False
-        with db.session.begin():
-            return await Usuario.query.filter_by(correo_electronico=correo_electronico).first() is not None
+        return db.session.scalars(
+            select(Usuario).where(Usuario.correo_electronico == correo_electronico)
+            ).first() is not None
 
+    # TODO
 
-    async def actualizar_usuario(self, usuario_id:int, datos:dict) -> Usuario:
+    @classmethod
+    def actualizar_usuario(cls,usuario_id:int, datos:dict) -> Usuario:
     # actualiza el usuario con la id y los datos recibidos y lo retorna
+        usuario = db.session.get(Usuario,usuario_id)
+        
         # filtro los datos para evitar la modificación de campos sensibles
         datos_filtrados = {k: v for k, v in datos.items() if k in CAMPOS_PERMITIDOS}
-        if 'contrasenia' in datos:
-            datos['contrasenia'] = hash_password(datos['contrasenia'])
-        with db.session.begin():
-            consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos_filtrados).returning(Usuario)
-            usuario_nuevo = db.session.execute(consulta)
-        return usuario_nuevo
-            
-    async def crear_usuario(datos:dict) -> Usuario:
+        
+        if 'contrasenia' in datos_filtrados:
+            datos_filtrados['contrasenia'] = hash_password(datos_filtrados['contrasenia'])
+
+        # si cambio de rol, evalúo los casos donde voy desde / hacia JDS
+        pasa_a_jds = False
+        deja_de_ser_jds = False
+
+        if datos_filtrados.get('rol_id') is not None:
+            rol_actual = usuario.tipo_usuario.rol
+            rol_nuevo = servicio_roles.obtener_rol(datos_filtrados.get('rol_id')).rol
+            if rol_actual != rol_nuevo:
+                if rol_actual.lower() == 'JEFE_DE_SERVICIO':
+                    deja_de_ser_jds = True
+                elif rol_nuevo.lower() == 'JEFE_DE_SERVICIO':
+                    pasa_a_jds = True
+
+        # actualizo usuario con los nuevos datos
+        for k, v in datos_filtrados.items():
+            setattr(usuario,k,v)
+
+        if deja_de_ser_jds:
+            # si no es JDS, elimino asociacion al sector
+            #  deberia eliminar el perfil si existe? asumo que no, lo chequearan manualmente ellos
+            usuario.sector_id = None
+
+        if pasa_a_jds:
+            # si es JDS, crear perfil en personal, si no existe
+            cls.crear_perfil_personal(usuario)
+
+        db.session.commit()
+        return usuario
+
+    @staticmethod
+    def crear_perfil_personal(usuario:Usuario):
+        datos = { 
+            'nombre':usuario.nombre,
+            'apellido':usuario.apellido,
+            'dni':usuario.dni,
+            'sector_id':usuario.sector_id,
+            'id_tipo_personal': servicio_tipo_personal.get_tipo_nombre('Personal Fijo').id,
+            'menu_id': ServicioMenu.get_menu_nombre('General').id,
+            }
+        # me fijo que no exista ya el perfil   
+        if ServicioPersonal.get_personal_by_dni(datos.get('dni')) is None:
+            # los datos ya estan validados: se validaron para modificar, y los nuevos son tomados de la bbdd
+            ServicioPersonal.create_personal(**datos)
+
+    @classmethod
+    def crear_usuario(cls,datos:dict) -> Usuario:
     # crea un usuario con los datos recibidos y lo retorna
-        # TODO: validar rol 
         # el doble asterisco desempaqueta los datos del dict y los convierte en atributos del modelo
         # cambio: al momento de crear un usuario no hace falta poner un sector
         # solo los jefes de servicio tienen sector
         datos['contrasenia'] = hash_password(datos['contrasenia'])
+
         usuario = Usuario(**datos)
-        with db.session.begin():
-            await db.session.add(usuario)
+
+        # si es JDS, creo su perfil como personal, si todavía no existe
+        rol = servicio_roles.obtener_rol(datos['rol_id']).rol
+        if(rol.lower() == JEFE_DE_SERVICIO):
+            cls.crear_perfil_personal(usuario)
+
+        db.session.add(usuario)
+        db.session.commit()
         # retornarlo hace que sqlalchemy le asigne una id en la bd
         return usuario
 
 
-    async def eliminar_usuario(id_usuario):
+    def eliminar_usuario(id_usuario):
     # elimina lógicamente el usuario recibido por id
-        with db.session.begin():
-            usuario = await db.session.get(Usuario,id_usuario)
-            # Habría que cambiar el mail para que pueda usarse en un nuevo usuario?
-            usuario.borrado_logico = True
-        
+        usuario = db.session.get(Usuario,id_usuario)
+        # Habría que cambiar el mail para que pueda usarse en un nuevo usuario?
+        usuario.borrado_logico = True
+        usuario.correo_electronico = "#" + usuario.correo_electronico
+        usuario.dni = -1*usuario.dni
+        db.session.commit()
+
     # bloquear: si un usuario no puede ser eliminado es bloqueado (no puede iniciar sesion)
-    async def bloquear_usuario(self, id_usuario:int):
+    def bloquear_usuario(id_usuario:int):
         # bloquea el usuario recibido por id
-        with db.session.begin():
-            usuario = await db.session.get(Usuario, id_usuario)
-            usuario.bloqueado=True
+        usuario = db.session.get(Usuario, id_usuario)
+        usuario.bloqueado=True
+        db.session.commit()
+
+    def desbloquear_usuario(id_usuario:int):
+            # bloquea el usuario recibido por id
+            usuario = db.session.get(Usuario, id_usuario)
+            usuario.bloqueado=False
+            db.session.commit()
+
+    """
+    Personal no es lo mismo que usuario
+    Actualmente, ningun usuario tiene asociados pedidos, solicitudes o entregas, ya que son todas
+    entidades independientes de quien las crea
+    para hacer un chequeo habria que asociarlas con una fk a la id_usuario
 
 
-    async def tiene_pedidos(self,usuario_id:int) -> bool:
+    def tiene_pedidos(id_usuario:int) -> bool:
     # devuelve True si el usuario recibido por id tiene pedidos (vigentes?), sino False
-        with db.session.begin():
-            consulta = select(exists().where(pedido.id_jefe_de_servicio == usuario_id))
-            return await db.session.execute(consulta).scalar() is not None
+        usuario = db.session.get(Usuario,id_usuario)
+        if usuario.id_sector is None:
+            return False
+        consulta = select(exists().where(Pedido.id_sector == usuario.id_sector))
+        return db.session.execute(consulta).scalar()
 
-    async def tiene_solicitudes(self,usuario_id:int) -> bool:
+    def tiene_solicitudes(usuario_id:int) -> bool:
     # devuelve True si el usuario recibido por id tiene solicitudes (vigentes?), sino False
-        with db.session.begin():
-            consulta = select(exists().where(solicitudes.id_personal == usuario_id))
-            return await db.session.execute(consulta).scalar() is not None
+        consulta = select(exists().where(Solicitud.id_personal == usuario_id))
+        return db.session.execute(consulta).scalar()
     
-    async def tiene_entregas(self,usuario_id:int)->bool:
+    def tiene_entregas(usuario_id:int)->bool:
     # devuelve True si el usuario recibido por id tiene entregas (vigentes?), sino False
-        with db.session.begin():
-            consulta = select(exists().where(entregas.id_personal_que_entrega == usuario_id or entregas.id_personal_que_recibe == usuario_id))
-            return await db.session.execute(consulta).scalar() is not None
-    
-    async def dar_permiso(self,usuario_id:int, rol_id:int):
+        consulta = select(
+            exists().where(
+                or_(
+                    Entrega.id_personal_que_entrega == usuario_id,
+                    Entrega.id_personal_que_recibe == usuario_id,
+                )
+             )
+        )
+        return db.session.execute(consulta).scalar()
+    """
+
+    def dar_permiso(usuario_id:int, rol_id:int):
     # asigna el rol recibido por id al usuario recibido por id
         # TODO : validar usuario y rol
-        with db.session.begin():    
-            usuario = db.session.get(Usuario,usuario_id)
-            usuario.rol_id=rol_id
-
-'''
-    TODO: borrar cuando este chequeado todo
-    async def obtener_usuarios_paginados(self, page: int):
-        with db.session.begin():
-            query = await db.session.query(Usuario)
-        try:
-            # paginacion de 25 como pedia el enunciado
-            per_page = 25
-            total = query.count()
-            items = query.offset((page - 1) * per_page).limit(per_page).all()
-            # dejar clase o mover afuera?
-            class Paginador:
-                def __init__(self, items, page, total, per_page):
-                    self.items = items
-                    self.page = page
-                    self.total = total
-                    self.pages = (total + per_page - 1) // per_page
-                    self.has_prev = page > 1
-                    self.has_next = page < self.pages
-                    self.prev_num = page - 1
-                    self.next_num = page + 1    
-                def iter_pages(self):
-                    return range(1, self.pages + 1)
-                
-            return Paginador(items, page, total, per_page)
-        except Exception as e:
-            raise Exception(f"Error al obtener los usuarios: {str(e)}")
-'''
-
-def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
-
-    with db.session.begin():
-
+        usuario = db.session.get(Usuario,usuario_id)
+        usuario.rol_id=rol_id
+        db.session.commit()
+  
+    def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
+    # Obtiene la lista paginada de usuarios del stitema, con los filtros y el orden aplicados
         # devuelve una máscara de bits por cada filtro
         condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
-                       if valor is not None and campo in FILTROS_PERMITIDOS]
+                    if valor is not None and campo in FILTROS_PERMITIDOS]
 
         # Elegir criterio de orden y desempate
         columna_orden, columna_desempate = CAMPOS_ORDEN.get(sort_by,CAMPOS_ORDEN['apellido'])
@@ -181,27 +228,19 @@ def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_
         if orden.lower() == "desc":
             columna_orden = columna_orden.desc()
             columna_desempate = columna_desempate.desc()
-        
         consulta = select(Usuario).where(*condiciones).order_by(columna_orden,columna_desempate)
 
         # Calcular el total de resultados 
-        # order_by(None) quita el ordenamiento temporalmente para hacer el count() más rápido.
+            # order_by(None) quita el ordenamiento temporalmente para hacer el count() más rápido.
         total_resultados = db.session.scalar(
             select(func.count()).select_from(consulta.order_by(None).subquery())
         )
-        
+
         # 3. Aplicar paginación (offset y limit).
         offset = (pagina - 1) * por_pagina
         usuarios_paginados = db.session.scalars(
             consulta.offset(offset).limit(por_pagina)
-        ).all()
+            ).all()
         
     # 4. Retornar la lista de usuarios y el número total.
         return usuarios_paginados, total_resultados
-
-
-# asociar a un sector (creo que ya no)
-
-# busqueda por correo, nombre, apellido, dni, activo, rol, sector o servicio
-# combinables
-# resultados ordenables por fecha, apellido y nombre, correo, asc y esc

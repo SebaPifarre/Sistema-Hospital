@@ -1,4 +1,6 @@
 from flask import Blueprint, g, request, jsonify, session
+from src.web.api.auth import requiere_permiso_api
+
 from src.core.servicios import servicio_pedidos
 from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_pedido import requiere_jefe_servicio
@@ -7,11 +9,12 @@ from flask import current_app
 
 
 
-api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/api/requests")
+api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 
 servicio = servicio_pedidos.ServicioPedido()
 
 @api_pedido_bp.route("", methods=["GET"])
+@requiere_permiso_api("pedido_index")
 @requiere_jefe_servicio()
 def listar_pedidos():
     """
@@ -30,7 +33,11 @@ def listar_pedidos():
     """
 
     try:
-        page = request.args.get("page", default=1, type=int) # Agarro la página que el usuario quiere ver.
+        page = request.args.get("page", default=1) # Agarro la página que el usuario quiere ver.
+        try:
+            page = int(page)
+        except (ValueError, TypeError):
+            raise ValueError("El número de página debe ser un entero válido.")
         sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
         order = request.args.get('order', 'asc')
         pedidos = servicio.obtener_pedidos_paginados(page, sort_by, order, g.sector_id) # g.sector_id sale del decorador.
@@ -79,6 +86,7 @@ def listar_pedidos():
 
 
 @api_pedido_bp.route("", methods=["POST"])
+@requiere_permiso_api("pedido_new")
 @requiere_jefe_servicio()
 def crear_pedido_api():
     """
@@ -129,6 +137,7 @@ def crear_pedido_api():
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["GET"])
+@requiere_permiso_api("pedido_show")
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def obtener_pedido(pedido_id):
     """
@@ -167,6 +176,7 @@ def obtener_pedido(pedido_id):
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["DELETE"])
+@requiere_permiso_api("pedido_destroy")
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def eliminar_pedido(pedido_id):
     """
@@ -206,6 +216,7 @@ def eliminar_pedido(pedido_id):
 
 
 @api_pedido_bp.route("/<int:pedido_id>", methods=["PUT"])
+@requiere_permiso_api("pedido_update")
 @requiere_jefe_servicio(pedido_id_param = "pedido_id")
 def modificar_pedido(pedido_id):
     """

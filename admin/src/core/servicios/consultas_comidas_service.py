@@ -1,4 +1,5 @@
 from src.core.database import db
+from datetime import datetime
 from sqlalchemy import select, or_, func 
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.servicios_related.solicitudes import Solicitud
@@ -7,11 +8,37 @@ from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 
 class ComidasService:
-  
+    """
+    Servicio encargado de gestionar y consultar las comidas autorizadas
+    y las solicitudes asociadas al personal del hospital.
+    """
     def buscar_autorizadas(self, fecha, dni, nya, sector, tipo_comida, pagina:int, por_page:int ):
+        """
+        Obtiene un listado paginado de solicitudes de comidas autorizadas según diversos filtros.
+
+        Permite filtrar los resultados por fecha de retiro, documento (DNI), 
+        nombre o apellido de la persona, sector o tipo de comida y aplica
+        paginación sobre los resultados obtenidos.
+
+        Args:
+            fecha (str | date, optional): Fecha de retiro para filtrar las solicitudes.
+            dni (int , optional): Número de documento de la persona.
+            nya (str, optional): Nombre o apellido para búsqueda parcial e insensible a mayúsculas.
+            sector (int , optional): Identificador del sector para filtrar.
+            tipo_comida (int , optional): Identificador de tipo de comida.
+            pagina (int): Número de la página actual que se desea consultar.
+            por_page (int): Cantidad máxima de registros por página.
+
+        Returns:
+            tuple: Una tupla que contiene:
+                - resultados (list): Lista de tuplas con las solicitudes y el personal correspondiente.
+                - total (int): Cantidad total de registros que coinciden con los filtros.
+        """
         query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Personal.sector_id == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
 
         if fecha:
+            if isinstance(fecha, str):
+                fecha = datetime.strptime(fecha, '%Y-%m-%d').date()
             query = query.where(Solicitud.fecha_para_retiro == fecha)
         if dni:
             query = query.where(Personal.dni == dni)
@@ -19,23 +46,41 @@ class ComidasService:
             # ilike para búsqueda insensible a mayúsculas y parcial
             query = query.where(or_(Personal.nombre.ilike(f"%{nya}%"), Personal.apellido.ilike(f"%{nya}%")))
         if sector:
-            query = query.where(Sector.nombre == sector)
+            query = query.where(Solicitud.id_sector == sector)
         if tipo_comida:
-            query = query.join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id).where(TipoDeComida.tipo == tipo_comida)
+            query = query.where(Solicitud.id_tipo_comida == tipo_comida)
 
         # Convierto la consulta en una subconsulta para contar cuántas filas devuelve en total        
         subquery = query.subquery()
         count_stmt = select(func.count()).select_from(subquery)
         total = db.session.scalar(count_stmt) or 0
-        items = query.offset((pagina - 1) * por_page).limit(por_page).all()
-        #  Ejecutar la consulta
-        # db.session.execute devuelve tuplas (Pedido, Persona) por el select
-        resultados = db.session.execute(items).all()
+        query_paginada = query.offset((pagina - 1) * por_page).limit(por_page)
+        resultados = db.session.execute(query_paginada).all()
         return resultados, total
-   
+    
     def listar_comida_por_id_fecha(self,id, fecha):
-        return db.session.scalars(select(Solicitud).join(Personal, Solicitud.id_personal == Personal.id).where(Personal.id == id and Solicitud.fecha_para_retiro == fecha and Solicitud.borrado_logico == False))
+        """
+        Obtiene el detalle de las comidas asociadas a una persona específica en una fecha dada.
+
+        Recupera las solicitudes activas de un personal en base a su identificador 
+        y a la fecha de retiro seleccionada, devolviendo una estructura 
+        serializable con los datos clave de la comida.
+
+        Args:
+            id (int): Identificador del personal 
+            fecha (date | str): Fecha de retiro para las comidas.
+
+        Returns:
+            list[dict]: Lista de diccionarios con el detalle de cada comida encontrada,
+            incluyendo fecha de retiro, tipo de comida, menú y estado.
+        """
+        solicitudes= db.session.scalars(select(Solicitud).join(Personal, Solicitud.id_personal == Personal.id).where(Personal.id == id , Solicitud.fecha_para_retiro == fecha , Solicitud.borrado_logico == False,Personal.borrado_logico == False)).all()
+        return [{
+        "fecha_retiro": str(s.fecha_para_retiro),
+        "tipo_comida": s.tipo_comida.tipo,  
+        "menu": s.menu.name,              
+        "estado": s.estado.nombre,
+    } for s in solicitudes]
         
 
-    
 

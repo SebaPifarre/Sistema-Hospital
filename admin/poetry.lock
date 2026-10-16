@@ -451,6 +451,18 @@ files = [
 ]
 
 [[package]]
+name = "marshmallow"
+version = "4.3.1"
+description = "A lightweight library for converting complex datatypes to and from native Python datatypes."
+optional = false
+python-versions = ">=3.10"
+groups = ["main"]
+files = [
+    {file = "marshmallow-4.3.1-py3-none-any.whl", hash = "sha256:e65accfbe277546df92ed7996a678c90e063e9a7c2a2f5e03f7d0b90e3768c42"},
+    {file = "marshmallow-4.3.1.tar.gz", hash = "sha256:fb6b8048af08d4ab061610d5b7d3696a7e4c95337dbda880edb9f95812cabc20"},
+]
+
+[[package]]
 name = "msgspec"
 version = "0.22.0"
 description = "A fast serialization and validation library, with builtin support for JSON, MessagePack, YAML, and TOML."
@@ -888,4 +900,4 @@ watchdog = ["watchdog (>=2.3)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12"
-content-hash = "d5c482912151cce084eeee5888d5ac9d0acef21ab1a542bb34059ac9d3e7982e"
+content-hash = "3ac355c0c62ce90c5ee88580e65055e6eccb6d487bc3d2d9f53e458750de0674"

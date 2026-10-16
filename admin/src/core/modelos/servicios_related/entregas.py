@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase
 
 
-class entregas(BaseModel):
+class Entrega(BaseModel):
     """
     Representa una entrega de comida registrada en el sistema.
 
