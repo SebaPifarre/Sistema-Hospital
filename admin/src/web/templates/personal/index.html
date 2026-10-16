@@ -153,19 +153,4 @@
   </div>
 </section>
 
-<script>
-  // buscar recarga la pagina y volveria arriba de todo: se guarda el scroll al buscar y se restaura al cargar
-  var filtros = document.querySelector(".filtros");
-  filtros.addEventListener("submit", function () {
-    sessionStorage.setItem("scrollPersonal", window.scrollY);
-  });
-  // se espera a "load" para que las imagenes ya tengan su tamaño y la pagina tenga su alto final
-  window.addEventListener("load", function () {
-    var scroll = sessionStorage.getItem("scrollPersonal");
-    if (scroll !== null) {
-      window.scrollTo(0, scroll);
-      sessionStorage.removeItem("scrollPersonal");
-    }
-  });
-</script>
 {% endblock %}
