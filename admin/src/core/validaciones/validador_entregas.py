@@ -12,13 +12,40 @@ CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "id_menu", "id_responsable", 
 AUTORIZADO = "autorizado"
 
 class validador_entrega:
+    """
+    Agrupa las validaciones para consultar y registrar entregas.
+    """
+
     def validar_entrega(id_entrega):
+        """
+        Valida que exista la entrega solicitada.
+
+        Args:
+            id_entrega (int): Identificador de la entrega.
+
+        Raises:
+            NotFound: Si no existe una entrega con ese identificador.
+        """
         if not servicio_entregas.existe_entrega(id_entrega):
             raise NotFound(f"No existe la entrega con id {id_entrega}")
 
     # def validar_filtros(filtros:dict):
 
     def validar_campos(datos:dict):
+        """
+        Valida los campos recibidos para registrar una entrega.
+
+        Comprueba que estén todos los campos obligatorios, que las personas
+        sean una lista sin identificadores repetidos y que existan el personal,
+        el responsable, el usuario, el tipo de comida, el menú y el sector indicados.
+
+        Args:
+            datos (dict): Datos de la entrega recibidos en el cuerpo JSON.
+
+        Raises:
+            UnprocessableEntity: Si falta algún campo, las personas tienen un
+            formato inválido o alguno de los identificadores no existe.
+        """
         errores=[]
         if (any(not datos.get(campo) for campo in CAMPOS_NECESARIOS)):
             errores.append("error: todos los campos deben ser completaos")
@@ -48,6 +75,18 @@ class validador_entrega:
             raise UnprocessableEntity(errores)
 
     def validar_autorizaciones(datos):
+        """
+        Valida que cada persona de la entrega tenga una solicitud nominada autorizada.
+
+        Busca la solicitud de cada persona que coincida con la fecha, el tipo
+        de comida, el menú y el sector de la entrega.
+
+        Args:
+            datos (dict): Datos de la entrega ya validados por validar_campos.
+
+        Raises:
+            BadRequest: Si alguna persona no tiene una solicitud autorizada.
+        """
         personas = datos["personas"]
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
@@ -59,6 +98,19 @@ class validador_entrega:
                     )
 
     def validar_no_entregadas(datos):
+        """
+        Valida que ninguna persona de la entrega haya retirado ya su comida.
+
+        Args:
+            datos (dict): Datos de la entrega ya validados por validar_autorizaciones.
+
+        Raises:
+            Conflict: Si la solicitud de alguna persona ya tiene una entrega asociada.
+
+        Notes:
+            Debe llamarse después de validar_autorizaciones, ya que supone
+            que cada persona tiene una solicitud nominada.
+        """
         personas = datos["personas"]
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
