@@ -84,6 +84,9 @@ class ServicioSector: # aca el modelo se comunica con la bd
         return db.session.scalars(select(Usuario).where(Usuario.id.in_(ids), Usuario.borrado_logico == False)).all()
         
     def asociate_jefes_de_servicio(id_sector, ids_jefes):
+        for jefe in ServicioSector.get_jefes_del_sector(id_sector):
+            if (jefe.id not in ids_jefes):
+                jefe.sector_id = None
         for jefe in ServicioSector.get_jefes_by_id(ids_jefes):
             jefe.sector_id = id_sector
 
