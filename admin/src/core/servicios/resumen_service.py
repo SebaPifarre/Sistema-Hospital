@@ -8,6 +8,10 @@ from src.core.servicios.servicio_roles import servicio_roles
 from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.servicios_related.entregas import Entrega
 from datetime import datetime, date
+import logging
+
+logger = logger = logging.getLogger(__name__)
+
 
 class ResumenService:
     """
@@ -34,6 +38,7 @@ class ResumenService:
         if usuario_id:
             usuario = servicio_roles.obtener_usuario_si_es_jefe(usuario_id)
             if usuario is not None:
+                logger.info(f"Usuario {usuario_id} detectado como Jefe de Servicio. Sector filtrado forzado a ID: {usuario.sector_id}")
                 return usuario.sector_id
         return sector_id
 
@@ -142,6 +147,7 @@ class ResumenService:
         query = query.group_by(criterio_group).order_by(columna_conteo.desc())
 
         resultados = db.session.execute(query).all()
+        logger.info(f"Resumen de solicitudes generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
 
         return [
             {
@@ -190,7 +196,7 @@ class ResumenService:
         query = query.group_by(criterio_group).order_by(criterio_group)
 
         resultados = db.session.execute(query).all()
-
+        logger.info(f"Resumen de autorizaciones generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
         resumen_final = []
         for fila in resultados:
             comidas = fila.comidas or 0
@@ -248,7 +254,7 @@ class ResumenService:
         query = query.group_by(criterio_group).order_by(criterio_group)
 
         resultados = db.session.execute(query).all()
-
+        logger.info(f"Resumen de entregas generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
         resumen_final = []
         for fila in resultados:
             autorizados = fila.autorizados or 0
