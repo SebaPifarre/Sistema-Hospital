@@ -52,7 +52,10 @@ class ServicioImportacionPersonal:
         return {"procesados": len(filas), "importados": importados, "rechazados": rechazados}
 
     def buscar_id(opciones, valor, descripcion, obligatorio=True):
-        # devuelve el id como texto, que es como lo espera validar_persona (igual que viene de un formulario)
+        """
+        Busca el ID correspondiente a un valor dado en un diccionario de opciones normalizadas.
+        devuelve el id como texto, que es como lo espera validar_persona (igual que viene de un formulario)
+        """
         if not valor:
             if obligatorio:
                 raise BadRequest(f"Falta el {descripcion}")
