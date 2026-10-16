@@ -7,10 +7,16 @@ from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
 from src.web.controllers.auth import obtener_usuario_id
 
-# endpoints de autenticacion de la API: el login devuelve un token y el resto de la API lo recibe en el header
-#   Authorization: Bearer <token>
-# el token esta firmado con SECRET_KEY (itsdangerous, ya viene con Flask) y lleva su fecha, asi que expira solo
-# se registra dentro de api_bp para que los errores salgan como JSON: api_bp.register_blueprint(auth)
+"""Autenticación de la API por token.
+
+El login devuelve un token y el resto de la API lo recibe en el header
+``Authorization: Bearer <token>``. El token se firma con SECRET_KEY 
+e incluye su fecha, así que expira solo.
+
+Se registra dentro de api_bp para que los errores salgan como JSON:
+api_bp.register_blueprint(auth.bp)
+"""
+
 
 bp = Blueprint("api_auth", __name__, url_prefix="/auth")
 
@@ -18,15 +24,30 @@ TOKEN_EXPIRA_SEGUNDOS = 3600    # igual que la duracion de la sesion de la app w
 
 
 def serializador():
+    """
+    Crea el objeto que firma y verifica los tokens de la API configurado con
+    secret_key.
+
+    salt="api-auth" separa los tokens de la API de cualquier otra cosa
+    firmada con la misma secret_key
+    """
     return URLSafeTimedSerializer(current_app.secret_key, salt="api-auth")
 
 
 def crear_token(usuario):
+    """
+    Devuleve un token firmado que identifica al usuario y expira solo
+    """
     return serializador().dumps({"user_id": usuario.id})
 
 
 def usuario_del_token():
-    # 401 si falta el header, el token esta mal formado, la firma no coincide, expiro, o el usuario ya no existe
+    """
+    Convierte el header de la request en un usuario autenticado.
+    Lanza 401 si falta el header, el token esta mal formado, la firma no coincide,
+    expiro, o el usuario ya no existe.
+    """
+    
     encabezado = request.headers.get("Authorization", "")
     esquema, _, token = encabezado.partition(" ")
     if esquema.lower() != "bearer" or not token.strip():
@@ -37,6 +58,8 @@ def usuario_del_token():
         raise Unauthorized("El token expiró")
     except BadSignature:
         raise Unauthorized("Token inválido")
+    
+    # busca en la base con user_id y se fija que devuelva un dict, sino None
     usuario = obtener_usuario_id(contenido.get("user_id")) if isinstance(contenido, dict) else None
     if usuario is None or not usuario_habilitado(usuario):
         raise Unauthorized("Token inválido")
@@ -44,7 +67,10 @@ def usuario_del_token():
 
 
 def requiere_token(f):
-    # deja al usuario autenticado en g.usuario; el 401 sale antes de evaluar cualquier otra regla
+    """
+    Deja al usuario autenticado en g.usuario;
+    Lanza 401 si se levanta alguna de las excepciones de usuario_del_token.
+    """
     @wraps(f)
     def decorada(*args, **kwargs):
         g.usuario = usuario_del_token()
@@ -54,6 +80,12 @@ def requiere_token(f):
 
 def requiere_permiso_api(*nombres_permisos):
     # igual que requiere_permiso de la app web (hay que tener TODOS los permisos), pero con token y errores JSON: 401 / 403
+    """
+    Hace lo mismo que requiere_permiso de la app privada pero usando el token
+    Value error por error del programador si hay un decorador sin permisos.
+    Tiene dentro el decorador de requiere_token y le agrega la verificación de permisos.
+    Lanza 401 si el token no es valido, 403 si el usuario no tiene los permisos.
+    """
     if not nombres_permisos:
         raise ValueError("requiere_permiso_api necesita al menos un permiso")
 
@@ -71,6 +103,9 @@ def requiere_permiso_api(*nombres_permisos):
 @bp.get("/me")
 @requiere_token
 def info():
+    """
+    Devuleve los datos del usuario autenticado en el token.
+    """
     u = g.usuario
     return jsonify(data={
         "id": u.id,
@@ -84,6 +119,11 @@ def info():
 
 @bp.post("/login")
 def login():
+    """
+    Recibe request con email y password, valida las credenciales y
+    crea el token de acceso.
+    Devuelve 400 si faltan datos, 401 si las credenciales no sirven.
+    """
     datos = request.get_json(silent=True)
     validar_JSON(datos)
     usuario = validar_credenciales(datos.get("email"), datos.get("password"))    # 400 si faltan datos, 401 si no sirven
@@ -94,7 +134,10 @@ def login():
 @bp.post("/logout")
 @requiere_token
 def logout():
-    # el token es sin estado: el servidor no guarda nada, asi que "cerrar sesion" lo hace el cliente descartando el token
-    # TODO: para invalidarlo de verdad antes de que expire hace falta una lista de tokens revocados
+    """
+    Cierra la sesión del usuario actual.
+    Medio que no hace nada porque el token expira solo.
+    Para esta etapa se deja así.
+    """
     return jsonify(mensaje="Sesión cerrada"), 200
 
