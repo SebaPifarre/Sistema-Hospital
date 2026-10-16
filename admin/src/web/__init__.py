@@ -38,6 +38,7 @@ def create_app(env='development', static_folder="../../static"):
             logger.info("Base de datos lista (esquema y datos iniciales verificados)")
         except ProgrammingError:   # esquema de la bd desactualizado: se deja arrancar para poder correr 'flask reset-db'
             db.session.rollback()
+            reset_db()
             # Cuando pusheemos a producción vamos a tener problemas con que la db remota no respeta
             # el modelo actual, vamos a tener que hacer reset-db acá para actualizar el esquema
             logger.warning("El esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
