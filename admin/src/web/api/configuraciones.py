@@ -14,6 +14,16 @@ servicio_p = Paginacion_Service()
 @bp.get('/')
 @requiere_permiso_api('configuracion') # Usa tu decorador de permisos para APIs
 def obtener_configuracion():
+    """
+    Obtiene la configuración general actual del sistema.
+
+    Recupera el estado actual del modo mantenimiento, su mensaje asociado 
+    y el límite de elementos por página configurados, devolviéndolos en formato JSON.
+
+    Returns:
+        Response: Respuesta JSON con los datos de configuración (200) 
+        o un mensaje de error (400 o 500).
+    """
     mantenimiento = servicio_m.obtener_config()
     paginacion = servicio_p.obtener_paginacion()
     datos = {
@@ -28,6 +38,17 @@ def obtener_configuracion():
 @bp.put('/')
 @requiere_permiso_api('configuracion')
 def actualizar_configuracion():
+    """
+    Actualiza la configuración general del sistema.
+
+    Recibe un cuerpo JSON con los nuevos parámetros para el modo mantenimiento 
+    (estado de activación y mensaje) y el límite de elementos por página, 
+    validando la información y aplicando los cambios en los servicios correspondientes.
+
+    Returns:
+        Response: Respuesta JSON de éxito con mensaje confirmatorio (200) 
+        o un mensaje de error (400 o 500).
+    """
 
     datos = request.get_json()
         
@@ -49,14 +70,41 @@ def actualizar_configuracion():
 
 @bp.errorhandler(ValueError) 
 def error_datos(error):
+    """
+    Manejador de excepciones para errores de validación de datos .
+
+    Args:
+         Excepción capturada con el detalle del error.
+
+    Returns:
+        Response: Respuesta JSON con el detalle del error y código HTTP 400.
+    """
     return jsonify({"error": str(error)}), 400
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
+    """
+    Manejador de excepciones para errores relacionados con la base de datos 
+
+    Args:
+         Excepción de base de datos capturada.
+
+    Returns:
+        Response: Respuesta JSON con el mensaje descriptivo del error y código HTTP 500.
+    """
     return jsonify(error=f"Error al conectarse con la base de datos: {str(error)}"), 500
 
 @bp.errorhandler(Exception) 
 def error_inesperado(error): 
+    """
+    Manejador global de excepciones para cualquier error inesperado en el sistema.
+
+    Args:
+        Excepción general capturada.
+
+    Returns:
+        Response: Respuesta JSON indicando el fallo del sistema y código HTTP 500.
+    """
     return jsonify(error=f"Error en el sistema: {str(error)}"), 500
 
 
