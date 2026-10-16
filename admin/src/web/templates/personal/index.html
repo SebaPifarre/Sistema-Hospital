@@ -111,7 +111,7 @@
             <td>{{ persona.tipo_personal.nombre }}</td>
             <td>{{ persona.sector.nombre if persona.sector else 'Sin sector' }}</td>
             <td>{{ nombre_menu.get(persona.menu_id, '') }}</td>
-            <td>{{ 'Activo' if persona.activo else 'Inactivo' }}</td>
+            <td><span class="estado{% if not persona.activo %} estado--inactivo{% endif %}">{{ 'Activo' if persona.activo else 'Inactivo' }}</span></td>
             <td>{{ persona.created_at.strftime('%d/%m/%Y') }}</td>
             <td>
               <ul class="acciones">
