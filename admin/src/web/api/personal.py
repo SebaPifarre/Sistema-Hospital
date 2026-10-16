@@ -9,21 +9,47 @@ from src.core.validaciones.validador_sector import validar_sector_existente
 from src.web.controllers.personal import leer_criterios
 from src.web.api.auth import requiere_permiso_api
 
-# endpoints de la API de personal, devuelven JSON
-# TODO(auth): las reglas del Jefe de Servicio (solo su sector, no tocar Residentes) van en el servicio (buscar_personal y demas)
+"""
+Endpoints de la API para gestionar el personal
 
+Todos requieren token Bearer y el permiso indicado en cada endpoint.
+Un Jefe de Servicio solo puede ver y gestionar personal de su sector.
+"""
 bp = Blueprint("api_personal", __name__)
+
+
+def listar(criterios):
+    """
+    Usa los criterios para filtrar dependiendo los campos de la solicitud.
+    También maneja la paginación.
+    Cree una función aparte porque lo usan varios de los endpoints
+    """
+
+    # igual que el listado de la app web: misma cantidad por pagina (configuracion del sistema)
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+    por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
+    personal, total = servicio.buscar_personal(criterios, pagina=pagina, por_pagina=por_pagina)
+    paginas = max(math.ceil(total / por_pagina), 1)
+    return jsonify(data=[p.to_dict() for p in personal], pagina=pagina, paginas=paginas, total=total), 200
 
 
 @bp.get("/personal")
 @requiere_permiso_api("personal_index")
 def get_personal():
+    """
+    Usa listar para armar el listado en base a los criterios de filtrado que
+    se reciben. 
+    """
     return listar(validador.validar_consulta(g.usuario, leer_criterios()))
 
 
 @bp.get("/personal/<int:id_personal>")
 @requiere_permiso_api("personal_show")
 def get_persona(id_personal):
+    """
+    Devuelve la información de un personal específico.
+    Tiene que validar que el personal sea del sector del usuario del token.
+    """
     persona = obtener_persona(id_personal)
     validador.validar_acceso_persona(g.usuario, persona)
     return jsonify(data=persona.to_dict()), 200
@@ -32,6 +58,12 @@ def get_persona(id_personal):
 @bp.get("/sectores/<int:id_sector>/personal")
 @requiere_permiso_api("personal_index")
 def get_personal_de_sector(id_sector):
+    """
+    Lista el personal activo de un sector, paginado.
+    Errores:
+        403 si el usuario del token es un Jefe de Servicio de otro sector
+        404 si el sector no existe
+    """
     validador.validar_sector_del_usuario(g.usuario, id_sector)    # 403 si es un Jefe de Servicio de otro sector
     validar_sector_existente(id_sector)
     return listar({"sector_id": id_sector, "activo": True})
@@ -40,6 +72,10 @@ def get_personal_de_sector(id_sector):
 @bp.post("/personal")
 @requiere_permiso_api("personal_new")
 def crear_persona():
+    """
+    Crea un nuevo personal.
+    De nuevo valida que el personal sea del sector del usuario del token.
+    """
     datos = validador.validar_persona(validador.validar_datos_del_usuario(g.usuario, leer_cuerpo()))
     persona = servicio.create_personal(**datos)
     return jsonify(data=persona.to_dict()), 201
@@ -48,6 +84,10 @@ def crear_persona():
 @bp.put("/personal/<int:id_personal>")
 @requiere_permiso_api("personal_update")
 def modificar_persona(id_personal):
+    """
+    Modifica la información de un personal específico.
+    Tiene que validar que el personal sea del sector del usuario del token.
+    """
     validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
     cuerpo = validador.validar_datos_del_usuario(g.usuario, leer_cuerpo())
     datos = validador.validar_persona(cuerpo, id_personal)   # se comporta igual que modificar en la app web
@@ -57,11 +97,19 @@ def modificar_persona(id_personal):
 
 @bp.delete("/personal/<int:id_personal>")
 @requiere_permiso_api("personal_destroy")
-def desactivar_persona(id_personal):
-    # por ahora siempre se desactiva; no se borra de verdad porque todavia no se mira el historial de pedidos
+def eliminar_persona(id_personal):
+    """
+    Elimina un personal específico, o lo desactiva si tiene pedidos asociados (igual que la app web).
+    Tiene que validar que el personal sea del sector del usuario del token.
+    """
     validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
-    persona = servicio.desactivar_personal(id_personal)
-    return jsonify(data=persona.to_dict(), mensaje="Persona desactivada"), 200
+    if validador.validar_para_eliminar(id_personal):
+        persona = servicio.eliminar_personal(id_personal)
+        mensaje = "Persona eliminada"
+    else:
+        persona = servicio.desactivar_personal(id_personal)
+        mensaje = "La persona tenía pedidos asociados y fue desactivada"
+    return jsonify(data=persona.to_dict(), mensaje=mensaje), 200
 
 
 @bp.get("/personal/tipos")
@@ -91,10 +139,3 @@ def leer_cuerpo():
     return {clave: "" if valor is None else str(valor) for clave, valor in cuerpo.items()}
 
 
-def listar(criterios):
-    # igual que el listado de la app web: misma cantidad por pagina (configuracion del sistema)
-    pagina = max(request.args.get("pagina", 1, type=int), 1)
-    por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
-    personal, total = servicio.buscar_personal(criterios, pagina=pagina, por_pagina=por_pagina)
-    paginas = max(math.ceil(total / por_pagina), 1)
-    return jsonify(data=[p.to_dict() for p in personal], pagina=pagina, paginas=paginas, total=total), 200

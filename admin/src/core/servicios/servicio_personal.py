@@ -40,11 +40,11 @@ class ServicioPersonal:
         return personal_nuevo
 
     def listar_personal_por_sector(sector_id):
-        return db.session.scalars(select(Personal).where(Personal.sector_id == sector_id)).all()
+        return db.session.scalars(select(Personal).where(Personal.sector_id == sector_id, Personal.borrado_logico == False)).all()
 
     def get_personal_by_id(id):
         aux = db.session.get(Personal, id)
-        if (aux is None):
+        if (aux is None or aux.borrado_logico):
             return None
         return aux
 
@@ -91,8 +91,9 @@ class ServicioPersonal:
 
     def buscar_personal(criterios, orden="apellido", sentido="asc", pagina=1, por_pagina=25):
         # solo se aplican los filtros cargados;
-        condiciones = [FILTROS[campo](valor) for campo, valor in criterios.items()
-                       if valor is not None and campo in FILTROS]
+        condiciones = [Personal.borrado_logico == False]
+        condiciones += [FILTROS[campo](valor) for campo, valor in criterios.items()
+                        if valor is not None and campo in FILTROS]
         
         
         # criterios: dni, texto, sector_id, tipo_id, activo (None = no filtrar por ese campo)
