@@ -31,13 +31,6 @@
         <dt>Rol</dt>
         <dd>{{ usuario.tipo_usuario.rol }}</dd>
       </div>
-      {# el sector solo corresponde a los Jefes de Servicio #}
-      {% if usuario.tipo_usuario.rol == 'Jefe de Servicio' %}
-      <div class="detalle-usuario__dato">
-        <dt>Sector</dt>
-        <dd>{% if sector %}{{ sector.nombre }}{% else %}<span class="detalle-usuario__vacio">Sin sector asignado</span>{% endif %}</dd>
-      </div>
-      {% endif %}
       <div class="detalle-usuario__dato">
         <dt>Usuario desde</dt>
         <dd><time datetime="{{ usuario.created_at.strftime('%Y-%m-%d') }}">{{ usuario.created_at.strftime('%d/%m/%Y') }}</time></dd>
