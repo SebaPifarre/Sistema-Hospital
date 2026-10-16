@@ -46,7 +46,8 @@ def reset_db():
         seed_sectores_prueba,
         seed_jefes_servicio, 
         seed_personal_pruebas,
-        seed_cupos_pruebas
+        seed_cupos_pruebas,
+        seed_usuario_servicio_alimentacion
     ) 
 
     BaseModel.metadata.drop_all(db.engine)
@@ -72,6 +73,7 @@ def reset_db():
     seed_jefes_servicio()
     seed_personal_pruebas()
     seed_cupos_pruebas()
+    seed_usuario_servicio_alimentacion()
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas
@@ -90,7 +92,8 @@ def init_db():
         seed_sectores_prueba,
         seed_jefes_servicio, 
         seed_personal_pruebas,
-        seed_cupos_pruebas
+        seed_cupos_pruebas,
+        seed_usuario_servicio_alimentacion
     )
 
     BaseModel.metadata.create_all(db.engine)
@@ -117,3 +120,4 @@ def init_db():
     seed_jefes_servicio()
     seed_personal_pruebas()
     seed_cupos_pruebas()
+    seed_usuario_servicio_alimentacion()

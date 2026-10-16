@@ -2,7 +2,6 @@ from flask import Blueprint, g, request, jsonify
 from src.web.api.auth import requiere_permiso_api
 
 from src.core.servicios import servicio_autorizacion
-from src.web.handlers.decorador_autorizacion import requiere_servicio_alimentacion
 from werkzeug.exceptions import NotFound, HTTPException
 from flask import current_app
 from datetime import date
@@ -12,13 +11,11 @@ from src.core.validaciones.validador_autorizacion_pedidos import validar_autoriz
 from src.core.servicios.paginacion_service import Paginacion_Service
 
 
-api_autorizacion_bp = Blueprint("api_autorizacion", __name__, url_prefix="/api/authorizations")
+api_autorizacion_bp = Blueprint("api_autorizacion", __name__, url_prefix="/authorizations")
 
 paginacion = Paginacion_Service() # paginacion es la instancia de Paginacion_Service
 
 servicio = servicio_autorizacion.ServicioAutorizacion()
-
-POR_PAGINA = paginacion.obtener_paginacion()
 
 
 @api_autorizacion_bp.route("", methods=["GET"])
@@ -94,8 +91,35 @@ def listar_pedidos_pendientes_autorizados():
             }
         ]
         '''
+        por_pagina = paginacion.obtener_paginacion().elementos_por_pagina
 
-        resultados = servicio.listar_pedidos(inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, POR_PAGINA)
+        # Validar y convertir los filtros numéricos.
+        for nombre, valor in [
+            ("sector", sector),
+            ("tipo_comida", tipo_comida),
+            ("tipo_menu", tipo_menu),
+        ]:
+            if valor is not None:
+                try:
+                    numero = int(valor)
+                except (ValueError, TypeError):
+                    raise ValueError(
+                        f"El parámetro '{nombre}' debe ser un número entero válido."
+                    )
+
+                if numero <= 0:
+                    raise ValueError(
+                        f"El parámetro '{nombre}' debe ser un entero positivo."
+                    )
+
+                if nombre == "sector":
+                    sector = numero
+                elif nombre == "tipo_comida":
+                    tipo_comida = numero
+                else:
+                    tipo_menu = numero
+
+        resultados = servicio.listar_pedidos(inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, por_pagina)
 
         '''if resultados.pedidos.length == 0:
 
@@ -114,6 +138,7 @@ def listar_pedidos_pendientes_autorizados():
         current_app.logger.exception(
             "Error inesperado al listar pedidos.",
         )
+        
         
         return jsonify({"error": f"Ocurrió un error interno al listar los pedidos."}), 500
     

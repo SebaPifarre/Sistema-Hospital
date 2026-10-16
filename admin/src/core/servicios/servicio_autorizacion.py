@@ -62,7 +62,9 @@ class ServicioAutorizacion:
 
 
         # 1ra consulta -> me traigo el pedido.
-        query = db.session.query(Pedido)
+        query = db.session.query(Pedido).filter(
+            Pedido.borrado_logico.is_(False)
+        )
 
         # Filtro x estado, si se proporcionó.
 
@@ -114,7 +116,9 @@ class ServicioAutorizacion:
         # Filtro x tipo de comida y menú.
         if tipo_comida is not None or tipo_menu is not None:
 
-            subquery = db.session.query(Solicitud.id_pedido)
+            subquery = db.session.query(Solicitud.id_pedido).filter(
+                Solicitud.borrado_logico.is_(False)
+            )
 
             if tipo_comida is not None: 
                 subquery = subquery.filter(
@@ -201,6 +205,9 @@ class ServicioAutorizacion:
 
         # Recorro las solicitudes del pedido.
         for solicitud in pedido.solicitudes:
+
+            if solicitud.borrado_logico:
+                continue
             
             tipo_comida = solicitud.tipo_comida.tipo.strip().casefold() # .strip().casefold() para normalizar un texto antes de compararlo, evitando problemas con espacios y mayúsculas.
             estado_solicitud = solicitud.estado.nombre.strip().casefold()
@@ -303,6 +310,9 @@ class ServicioAutorizacion:
 
         # Recorro las solicitudes del pedido.
         for solicitud in pedido.solicitudes:
+
+            if solicitud.borrado_logico:
+                continue
             
             tipo_comida = solicitud.tipo_comida.tipo.strip().casefold() # .strip().casefold() para normalizar un texto antes de compararlo, evitando problemas con espacios y mayúsculas.
             estado_solicitud = solicitud.estado.nombre.strip().casefold()
@@ -360,7 +370,7 @@ class ServicioAutorizacion:
         if user is None:
             raise ValueError(f"Usuario con id {user_id} no encontrado.")
 
-        return user.tipo_usuario.rol.casefold() == "servicio de alimentación"
+        return user.tipo_usuario.rol.casefold() == "servicio alimentación"
          
         
     def obtener_detalle(self, pedido_id: int) -> dict:
@@ -413,7 +423,7 @@ class ServicioAutorizacion:
                 .with_for_update()
             ).scalar_one_or_none()
 
-        if pedido is None: 
+        if pedido is None or pedido.borrado_logico:
             raise NotFound("El pedido solicitado no existe.")
         
         if pedido.estado.nombre.casefold() != "confirmado":
@@ -444,6 +454,7 @@ class ServicioAutorizacion:
         solicitudes_originales = {
             solicitud.id: solicitud
             for solicitud in pedido.solicitudes
+            if not solicitud.borrado_logico
         }
 
         ids_originales = set(solicitudes_originales.keys())
@@ -478,6 +489,7 @@ class ServicioAutorizacion:
 
         except Exception:
             db.session.rollback()
+            raise
 
         # Retorno el pedido actualizado.
         return self.obtener_detalle(pedido_id)
@@ -529,6 +541,9 @@ class ServicioAutorizacion:
             
             # Rechazo todas las solicitudes: 
             for solicitud in pedido.solicitudes:
+                if solicitud.borrado_logico:
+                    continue
+
                 solicitud.id_estado = estado_rechazado.id
 
             # Rechazo el pedido: 

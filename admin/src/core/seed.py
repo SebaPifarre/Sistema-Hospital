@@ -575,3 +575,64 @@ def seed_cupos_pruebas():
                 db.session.add(cupo)
 
     commit()
+
+
+# Usuario de prueba para el Servicio de Alimentación.
+SERVICIO_ALIMENTACION_PRUEBA = {
+    "correo_electronico": "alimentacion@test.com",
+    "contrasenia": "test1234",
+    "nombre": "María",
+    "apellido": "Alimentación",
+    "dni": 30999888,
+}
+
+
+def seed_usuario_servicio_alimentacion():
+    """
+    Crea un usuario de prueba con el rol Servicio Alimentación.
+
+    Si el usuario ya existe, no vuelve a crearlo.
+    """
+
+    from src.core.modelos import Usuario, Rol
+
+    # Busco el rol.
+    rol = db.session.scalar(
+        select(Rol).where(Rol.rol == "Servicio Alimentación")
+    )
+
+    if rol is None:
+        raise ValueError("No existe el rol Servicio Alimentación.")
+
+    # Verifico que no exista el usuario.
+    existente = db.session.scalar(
+        select(Usuario).where(
+            Usuario.correo_electronico ==
+            SERVICIO_ALIMENTACION_PRUEBA["correo_electronico"]
+        )
+    )
+
+    if existente is not None:
+        return
+
+    # Hasheo la contraseña.
+    hash_contrasenia = bcrypt.hashpw(
+        SERVICIO_ALIMENTACION_PRUEBA["contrasenia"].encode(),
+        bcrypt.gensalt()
+    ).decode()
+
+    # Creo el usuario.
+    usuario = Usuario(
+        rol_id=rol.id,
+        correo_electronico=SERVICIO_ALIMENTACION_PRUEBA["correo_electronico"],
+        nombre=SERVICIO_ALIMENTACION_PRUEBA["nombre"],
+        apellido=SERVICIO_ALIMENTACION_PRUEBA["apellido"],
+        dni=SERVICIO_ALIMENTACION_PRUEBA["dni"],
+        contrasenia=hash_contrasenia,
+        sector_id=None,
+        bloqueado=False
+    )
+
+    db.session.add(usuario)
+
+    commit()

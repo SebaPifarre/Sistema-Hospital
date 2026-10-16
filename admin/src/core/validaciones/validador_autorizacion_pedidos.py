@@ -1,15 +1,19 @@
 def validar_autorizacion(datos):
     """
-        Valida el formato de los datos enviados para autorizar un pedido.
+    Valida el formato de las solicitudes recibidas para autorizar un pedido.
 
-        Args:
-            datos (dict): Cuerpo JSON de la solicitud.
+    Comprueba que los identificadores sean enteros positivos,
+    que no existan solicitudes duplicadas y que cada decisión
+    sea un booleano. Exige que al menos una solicitud sea autorizada.
 
-        Returns:
-            list: Lista de solicitudes con sus decisiones de autorización.
+    Args:
+        datos (dict): Cuerpo JSON de la petición.
 
-        Raises:
-            ValueError: Si los datos tienen un formato inválido.
+    Returns:
+        list: Solicitudes validadas con sus decisiones de autorización.
+
+    Raises:
+        ValueError: Si los datos tienen un formato inválido.
     """
 
     if not isinstance(datos, dict):
@@ -20,29 +24,43 @@ def validar_autorizacion(datos):
     if not isinstance(solicitudes, list) or not solicitudes:
         raise ValueError("Debe proporcionar una lista no vacía de solicitudes.")
     
-    # Verificar que al menos una solicitud sea autorizada.
-    if not any(solicitud["autorizada"] for solicitud in solicitudes):
-        raise ValueError(
-            "Debe autorizar al menos una solicitud para aprobar el pedido."
-        )
 
     ids_recibidos = set()
+    hay_autorizada = False
 
     for solicitud in solicitudes:
+
+        # Primero valido que cada elemento sea un diccionario.
         if not isinstance(solicitud, dict):
             raise ValueError("El formato de las solicitudes es inválido.")
-        
+
         solicitud_id = solicitud.get("solicitud_id")
         autorizada = solicitud.get("autorizada")
 
-        if type(solicitud_id) is not int or solicitud_id < 0:
+        # Valido el identificador.
+        if type(solicitud_id) is not int or solicitud_id <= 0:
             raise ValueError("El id de una solicitud no es válido.")
-        
+
+        # Valido que la decisión sea un booleano.
+        if type(autorizada) is not bool:
+            raise ValueError(
+                f"La decisión de autorización de la solicitud {solicitud_id} debe ser un booleano."
+            )
+
+        # Verifico que el ID no se repita.
         if solicitud_id in ids_recibidos:
-            raise ValueError( f"La solicitud {solicitud_id} está duplicada.")
-        
+            raise ValueError(f"La solicitud {solicitud_id} está duplicada.")
 
         ids_recibidos.add(solicitud_id)
+
+        # Registro si al menos una solicitud fue autorizada.
+        if autorizada:
+            hay_autorizada = True
+
+    if not hay_autorizada:
+        raise ValueError(
+            "Debe autorizar al menos una solicitud para aprobar el pedido."
+        )
 
     return solicitudes
 
