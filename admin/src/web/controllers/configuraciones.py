@@ -17,6 +17,20 @@ logger = logging.getLogger(__name__)
 @bp.get('/')
 @login_requerido
 def pagina_principal():
+    """Renderiza la vista principal de configuraciones del sistema.
+
+    Consulta los servicios de mantenimiento y paginación para obtener el estado 
+    actual de la plataforma (si el modo mantenimiento está activo, su mensaje 
+    asociado y la cantidad de elementos a mostrar por página) y compila estos 
+    datos para presentarlos en la plantilla de administración.
+
+    Args:
+        None (requiere sesión autenticada mediante el decorador @login_requerido).
+
+    Returns:
+         HTML renderizado de la plantilla 'configuraciones/index.html' 
+        con el diccionario 'datos' cargado con los valores del sistema.
+    """
     datos={}
     mantenimiento= servicio_m.obtener_config()
     datos['mensaje_mantenimiento']= mantenimiento.mensaje_mantenimiento
@@ -30,6 +44,16 @@ def pagina_principal():
 @bp.post('/')
 @login_requerido
 def actualizar_config():
+    """
+        Actualiza la configuración general del sistema.
+    
+        Recibe un form con los nuevos parámetros para el modo mantenimiento 
+        (estado de activación y mensaje) y el límite de elementos por página, 
+        validando la información y aplicando los cambios en los servicios correspondientes.
+    
+        Returns:
+            Response: redirige a la pagina principal donde se carga de nuevo la pagina configuraciones con los valores actualizados
+    """
     datos = request.form.to_dict()
     paginacion = int(datos['elementos_por_pagina'])
     datos['mantenimiento_activo'] = 'mantenimiento_activo' in request.form
@@ -37,20 +61,47 @@ def actualizar_config():
     validar_cantidad_pag(paginacion)
     servicio_m.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'])
     servicio_p.actualizar_paginacion(paginacion)
-    flash("Configuraciones actualizadas")
+    flash("Configuraciones actualizadas", "sucess")
     return redirect(url_for("configuracion.pagina_principal"))
 
 @bp.errorhandler(ValueError) 
-def error_inesperado(error): 
-   flash(f"error : {str(error)}")
+def error_inesperado(error):
+   """
+       Manejador de excepciones para errores de validación de datos .
+   
+       Args:
+            Excepción capturada con el detalle del error.
+   
+       Returns:
+           Response: mensaje flash con el mensaje de error
+   """ 
+   flash(f"error : {str(error)}", "error")
    return pagina_principal()
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
-    flash(f"error en la base de datos : {str(error)}")
+    """
+        Manejador de excepciones para errores relacionados con la base de datos 
+    
+        Args:
+             Excepción de base de datos capturada.
+    
+        Returns:
+            Response: mensaje flash con el mensaje de error
+    """
+    flash(f"error en la base de datos : {str(error)}", "error")
     return redirect(url_for("home"))
 
 @bp.errorhandler(Exception) 
 def error_interno(error): 
-    flash(f"error interno : {str(error)}")
+    """
+        Manejador global de excepciones para cualquier error inesperado en el sistema.
+    
+        Args:
+            Excepción general capturada.
+    
+        Returns:
+            Response: mensaje flash con el mensaje de erro
+   """
+    flash(f"error interno : {str(error)}", "error")
     return redirect(url_for("home"))

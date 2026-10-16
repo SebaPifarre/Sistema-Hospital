@@ -159,8 +159,8 @@ class ResumenService:
         en estado 'autorizado', calculando además la diferencia entre ambas métricas.
 
         Args:
-            fecha_desde (str | date | None): Fecha inicial para el filtrado.
-            fecha_hasta (str | date | None): Fecha final para el filtrado.
+            fecha_desde (str  | None): Fecha inicial para el filtrado.
+            fecha_hasta (str  | None): Fecha final para el filtrado.
             sector_id (int | None): Identificador del sector.
             tipo_comida (str | None): Tipo de comida seleccionado.
             tipo_menu (int | None): Identificador del menú.
