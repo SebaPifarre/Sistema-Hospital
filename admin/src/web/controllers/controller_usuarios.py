@@ -3,9 +3,11 @@ from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_roles import servicio_roles
+from src.core.servicios.servicio_sectores import ServicioSector
+from src.core.servicios.servicio_personal import ServicioPersonal
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
-from src.core.servicios.servicio_sectores import ServicioSector
+
 from src.web.controllers.auth import requiere_permiso
 from src.core.database import db
 import math
@@ -17,8 +19,9 @@ import math
 
 bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
 
+JEFE_DE_SERVICIO = "Jefe de servicio"
 POR_PAGINA = 25
-CAMPOS_ORDENABLES = ("apellido", "email", "fecha")
+CAMPOS_ORDENABLES = ("apellido", "correo", "fecha")
 
 # endpoints que muestran el formulario: si fallan, se vuelve a mostrar el formulario con los datos cargados
 ENDPOINTS_FORMULARIO = ("usuarios.dar_de_alta", "usuarios.modificar")
@@ -46,7 +49,11 @@ def dar_de_alta():
     validador_usuario.validar_campos(datos,True)
     validador_usuario.validar_mail_unico(datos["correo_electronico"])
     validador_rol.validar_rol(datos.get("rol_id"))    # si no hay rol, es None
-
+    #  si es jefe de servicio, hay que crearle un perfil personal también
+    if servicio_roles.obtener_rol(datos.get("rol_id")).rol.lower() == JEFE_DE_SERVICIO:
+       # solo crear si todavía no existe el perfil de personal de esa persona
+        if ServicioPersonal.get_personal_by_dni(datos.get("dni")) is None:
+            ServicioPersonal.create_personal(datos)
     servicio_usuarios.crear_usuario(datos)
     flash("Usuario creado exitosamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))
@@ -74,8 +81,8 @@ def modificar(id_usuario):
     # la contraseña solo se valida si se completó el campo
     validador_usuario.validar_campos(datos, "contrasenia" in datos)
     validador_rol.validar_rol(datos.get("rol_id"))
-    # TODO: validar mail repetido ignorando al propio usuario (validar_mail_unico(correo, id_usuario))
-
+    if 'correo_electronico' in datos:
+        validador_usuario.validar_mail_unico(datos['correo_electronico'], id_usuario)
     servicio_usuarios.actualizar_usuario(id_usuario, datos)
     flash("Usuario modificado correctamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))

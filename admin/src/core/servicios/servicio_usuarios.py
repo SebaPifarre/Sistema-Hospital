@@ -2,13 +2,18 @@ from src.core.utils.hashing import hash_password, verify_password
 from src.core.database import db
 from src.core.modelos import Usuario, Solicitud, Pedido, Entrega
 from sqlalchemy import exists, select, update, func, or_
+from src.core.servicios.servicio_personal import ServicioPersonal
+from src.core.servicios.servicio_roles import servicio_roles
+from src.core.modelos import TipoPersonalHospital
+from src.core.modelos import Menu
+from src.core.servicios.servicio_menu import ServicioMenu
+from src.core.servicios.servicio_tipo_personal  import servicio_tipo_personal
+
 # todo: revisar imports
 
 # TODO: docstrings de funciones
-# TODO: revisar otros TODOs
-# TODO: fix comparacion entre id_personal e id_usuario (NO SON LO MISMO)
-# TODO: al momento de crear un jefe de servicio, hay que crear su tabla en personal -> conectar ids?
-# TODO: asociar a un sector (?)
+# TODO: al momento de crear un jefe de servicio, hay que crear su tabla en personal -> Agregar fk (no conectar ids pq, la id de usuario podria ya existir en personal.) 
+# TODO: implementar asociar a un sector (fijarse que no esté hecho)
 
 CAMPOS_PERMITIDOS = {'correo_electronico', 'nombre', 'apellido', 'dni', 'contrasenia', 'sector_id', 'rol_id'}
 
@@ -21,7 +26,6 @@ FILTROS_PERMITIDOS = {
     'sector_id': lambda v: Usuario.sector_id == v
     }
 
-
 CAMPOS_ORDEN = {
     "id": (Usuario.id,),
     "correo": (Usuario.correo_electronico,Usuario.id),
@@ -29,6 +33,7 @@ CAMPOS_ORDEN = {
     "fecha": (Usuario.created_at, Usuario.id)
 }
 
+JEFE_DE_SERVICIO = 'jefe de servicio'
 
 class servicio_usuarios:
     def obtener_usuarios_todos() -> list:
@@ -63,25 +68,78 @@ class servicio_usuarios:
             select(Usuario).where(Usuario.correo_electronico == correo_electronico)
             ).first() is not None
 
+    # TODO
 
-    def actualizar_usuario(usuario_id:int, datos:dict) -> Usuario:
+    @classmethod
+    def actualizar_usuario(cls,usuario_id:int, datos:dict) -> Usuario:
     # actualiza el usuario con la id y los datos recibidos y lo retorna
+        usuario = db.session.get(Usuario,usuario_id)
+        
         # filtro los datos para evitar la modificación de campos sensibles
         datos_filtrados = {k: v for k, v in datos.items() if k in CAMPOS_PERMITIDOS}
-        if 'contrasenia' in datos:
-            datos['contrasenia'] = hash_password(datos['contrasenia'])
-        consulta = update(Usuario).where(Usuario.id==usuario_id).values(datos_filtrados).returning(Usuario)
-        usuario_nuevo = db.session.execute(consulta)
+        
+        if 'contrasenia' in datos_filtrados:
+            datos_filtrados['contrasenia'] = hash_password(datos_filtrados['contrasenia'])
+
+        # si cambio de rol, evalúo los casos donde voy desde / hacia JDS
+        pasa_a_jds = False
+        deja_de_ser_jds = False
+
+        if datos_filtrados.get('rol_id') is not None:
+            rol_actual = usuario.tipo_usuario.rol
+            rol_nuevo = servicio_roles.obtener_rol(datos_filtrados.get('rol_id')).rol
+            if rol_actual != rol_nuevo:
+                if rol_actual.lower() == 'JEFE_DE_SERVICIO':
+                    deja_de_ser_jds = True
+                elif rol_nuevo.lower() == 'JEFE_DE_SERVICIO':
+                    pasa_a_jds = True
+
+        # actualizo usuario con los nuevos datos
+        for k, v in datos_filtrados.items():
+            setattr(usuario,k,v)
+
+        if deja_de_ser_jds:
+            # si no es JDS, elimino asociacion al sector
+            #  deberia eliminar el perfil si existe? asumo que no, lo chequearan manualmente ellos
+            usuario.sector_id = None
+
+        if pasa_a_jds:
+            # si es JDS, crear perfil en personal, si no existe
+            cls.crear_perfil_personal(usuario)
+
         db.session.commit()
-        return usuario_nuevo
-            
-    def crear_usuario(datos:dict) -> Usuario:
+        return usuario
+
+    @staticmethod
+    def crear_perfil_personal(usuario:Usuario):
+        datos = { 
+            'nombre':usuario.nombre,
+            'apellido':usuario.apellido,
+            'dni':usuario.dni,
+            'sector_id':usuario.sector_id,
+            'id_tipo_personal': servicio_tipo_personal.get_tipo_nombre('Personal Fijo').id,
+            'menu_id': ServicioMenu.get_menu_nombre('General').id,
+            }
+        # me fijo que no exista ya el perfil   
+        if ServicioPersonal.get_personal_by_dni(datos.get('dni')) is None:
+            # los datos ya estan validados: se validaron para modificar, y los nuevos son tomados de la bbdd
+            ServicioPersonal.create_personal(**datos)
+
+    @classmethod
+    def crear_usuario(cls,datos:dict) -> Usuario:
     # crea un usuario con los datos recibidos y lo retorna
         # el doble asterisco desempaqueta los datos del dict y los convierte en atributos del modelo
         # cambio: al momento de crear un usuario no hace falta poner un sector
         # solo los jefes de servicio tienen sector
         datos['contrasenia'] = hash_password(datos['contrasenia'])
+
         usuario = Usuario(**datos)
+
+        # si es JDS, creo su perfil como personal, si todavía no existe
+        rol = servicio_roles.obtener_rol(datos['rol_id']).rol
+        if(rol.lower() == JEFE_DE_SERVICIO):
+            cls.crear_perfil_personal(usuario)
+
         db.session.add(usuario)
         db.session.commit()
         # retornarlo hace que sqlalchemy le asigne una id en la bd

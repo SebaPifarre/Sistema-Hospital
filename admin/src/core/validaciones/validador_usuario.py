@@ -1,8 +1,11 @@
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_roles import servicio_roles
 from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity
-# TODO : chequear que excepciones usar
+
 # TODO: generar docstrings
+
+CAMPOS_NECESARIOS = ['correo_electronico','nombre','apellido','dni','rol_id']
+ADMIN = 'admin'
 
 class validador_usuario:         
     def validar_id(id_usuario:int):
@@ -17,7 +20,7 @@ class validador_usuario:
     def validar_no_admin(id_usuario:int):
         usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
         # TODO : chequear si esta seedeado de la misma manera
-        if(servicio_roles.obtener_rol(usuario.rol_id)=="admin"):
+        if(servicio_roles.obtener_rol(usuario.rol_id).rol.lower()==ADMIN):
             raise Conflict(f"El usuario {id_usuario} es administrador. No puede eliminarse")
 
     def validar_eliminar(id_usuario:int):
@@ -26,10 +29,9 @@ class validador_usuario:
         
     def validar_campos(datos:dict,incluir_contrasenia:bool):
         errores=[]
-        if any (not datos.get(campo) for campo in ['correo_electronico','nombre','apellido','dni','rol_id']) or (incluir_contrasenia and not 'contrasenia' in datos):
+        if any (not datos.get(campo) for campo in CAMPOS_NECESARIOS) or (incluir_contrasenia and not 'contrasenia' in datos):
             errores.append("error: todos los campos deben ser completados")
             raise UnprocessableEntity(errores)
-       # if not datos['correo_electronico'] or not datos['nombre'] or not datos['apellido'] or not datos['dni'] or not datos['role_id'] or (incluir_contrasenia and not datos['contrasenia']):
         if '@' not in datos['correo_electronico']:
                     errores.append("Error: El correo debe contener al menos un '@'")
         if len(datos['nombre'])>100:
