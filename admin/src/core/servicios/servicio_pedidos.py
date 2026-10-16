@@ -1,4 +1,5 @@
 from collections import defaultdict
+import logging
 from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db

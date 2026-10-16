@@ -4,7 +4,8 @@ from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from werkzeug.exceptions import BadRequest, Unauthorized, Forbidden
 from src.core.validaciones.utils import validar_JSON
 from src.core.servicios.servicio_roles import servicio_roles
-from src.web.controllers.auth import check_user, obtener_usuario_id
+from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
+from src.web.controllers.auth import obtener_usuario_id
 
 # endpoints de autenticacion de la API: el login devuelve un token y el resto de la API lo recibe en el header
 #   Authorization: Bearer <token>
@@ -37,7 +38,7 @@ def usuario_del_token():
     except BadSignature:
         raise Unauthorized("Token inválido")
     usuario = obtener_usuario_id(contenido.get("user_id")) if isinstance(contenido, dict) else None
-    if usuario is None or usuario.borrado_logico:
+    if usuario is None or not usuario_habilitado(usuario):
         raise Unauthorized("Token inválido")
     return usuario
 
@@ -85,13 +86,7 @@ def info():
 def login():
     datos = request.get_json(silent=True)
     validar_JSON(datos)
-    email, password = datos.get("email"), datos.get("password")
-    if not isinstance(email, str) or not isinstance(password, str) or not email or not password:
-        raise BadRequest("El email y la contraseña son obligatorios")
-
-    usuario = check_user(email, password)
-    if usuario is None or usuario.borrado_logico:    # el mismo mensaje en ambos casos, para no revelar si el email existe
-        raise Unauthorized("Credenciales inválidas")
+    usuario = validar_credenciales(datos.get("email"), datos.get("password"))    # 400 si faltan datos, 401 si no sirven
 
     return jsonify(data={"token": crear_token(usuario), "tipo": "Bearer", "expira_en": TOKEN_EXPIRA_SEGUNDOS}), 200
 

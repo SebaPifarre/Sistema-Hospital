@@ -1,4 +1,5 @@
-from flask import Blueprint, jsonify
+import logging
+from flask import Blueprint, jsonify, request
 from src.web.api.sectores import bp as sectores
 from src.web.api.cupos_api import bp as cupos
 from src.web.api.personal import bp as personal
@@ -6,6 +7,8 @@ from src.web.api.auth import bp as auth
 from src.web.api.pedido_api import api_pedido_bp as pedidos
 from src.web.api.autorizacion_pedidos_api import api_autorizacion_bp as autorizacion
 from werkzeug.exceptions import HTTPException, NotFound, Unauthorized, Forbidden # import not found/unauthorized/forbidden porque sino lo toma el error handler global (que tiene handler propio para esos codigos), y te muestra la pag de error
+
+logger = logging.getLogger(__name__)
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 api_bp.register_blueprint(sectores)
@@ -20,4 +23,5 @@ api_bp.register_blueprint(autorizacion)
 @api_bp.errorhandler(Unauthorized)
 @api_bp.errorhandler(Forbidden)
 def error_HTTP(e):
+    logger.warning("%s %s %s motivo=%s", e.code, request.method, request.path, e.description)
     return jsonify(error=e.name, detalle=e.description), e.code

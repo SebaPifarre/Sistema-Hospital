@@ -5,7 +5,10 @@ from src.core.modelos.servicios_related.pedido import Pedido
 from src.core.validaciones.utils import NUMERO_MAXIMO_POSTGRE
 from sqlalchemy import select, func, and_, exists, false
 from src.core.database import db, commit
+import logging
 import math
+
+logger = logging.getLogger(__name__)
 
 FILTROS = {
     "nombre": lambda v: (Sector.nombre.icontains(v, autoescape=True)),
@@ -73,6 +76,7 @@ class ServicioSector: # aca el modelo se comunica con la bd
         db.session.flush()  # gaurda sin cerrar la transaccion
         ServicioSector.asociate_jefes_de_servicio(sector_nuevo.id, jefes)
         commit()
+        logger.info("Sector creado (id=%s)", sector_nuevo.id)
         return sector_nuevo
 
     def get_jefes_by_id(ids):

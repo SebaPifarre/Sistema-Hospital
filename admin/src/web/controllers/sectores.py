@@ -2,12 +2,14 @@ from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from src.web.controllers.auth import requiere_permiso
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_personal_asociado, validar_pedidos_asociados, validar_usuarios_asociados, validar_jefes
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, session, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
+import logging
 
 # endpoints de la pagina, devuelven HTML
 
 bp = Blueprint("sectores", __name__, url_prefix="/sectores")
+logger = logging.getLogger(__name__)
 
 @bp.get("/")
 @requiere_permiso("sector_index")
@@ -64,6 +66,7 @@ def modificar(id_sector):
         return render_template("sectores/form.html", datos=request.form, jefes_actuales=servicio.get_jefes_del_sector(id_sector), jefes_disponibles=servicio.get_jefes_disponibles(), jefes_elegidos=jefes, accion=url_for("sectores.modificar", id_sector=id_sector)), e.code
     
     servicio.modify_sector(id_sector, nom, desc, jefes)
+    logger.info("Sector modificado correctamente con id %s por el usuario %s", id_sector, session.get('user_id'))
     flash("Sector modificado correctamente", "success")
     return redirect(url_for("sectores.pagina_principal"))
 
@@ -77,6 +80,7 @@ def eliminar(id_sector):
     validar_pedidos_asociados(id_sector)
     servicio.delete_sector(id_sector)
     flash("Sector eliminado correctamente", "success")
+    logger.info("Sector eliminado correctamente con id %s por el usuario %s", id_sector, session.get('user_id'))
     return redirect(url_for("sectores.pagina_principal"))
 
 @bp.post("<int:id_sector>/activar")
@@ -85,6 +89,7 @@ def activar(id_sector):
     validar_sector_existente(id_sector)
     servicio.activate_sector(id_sector)
     flash("Sector activado correctamente", "success")
+    logger.info("Sector activado correctamente con id %s por el usuario %s", id_sector, session.get('user_id'))
     return redirect(url_for("sectores.pagina_principal"))
 
 @bp.post("<int:id_sector>/desactivar")
@@ -94,6 +99,7 @@ def desactivar(id_sector):
     validar_usuarios_asociados(id_sector)
     servicio.deactivate_sector(id_sector)
     flash("Sector desactivado correctamente", "success")
+    logger.info("Sector desactivado correctamente con id %s por el usuario %s", id_sector, session.get('user_id'))
     return redirect(url_for("sectores.pagina_principal"))
 
 
@@ -103,6 +109,7 @@ def desactivar(id_sector):
 @bp.errorhandler(NotFound)
 def error_HTTP(e):
     flash(e.description, "error")
+    logger.warning("Error HTTP %s: %s", e.code, e.description)
     return redirect(url_for("sectores.pagina_principal"))
 
 
