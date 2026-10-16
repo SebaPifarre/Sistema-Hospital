@@ -11,6 +11,18 @@ bp = Blueprint("sectores", __name__, url_prefix="/sectors")
 @bp.get("/")
 @requiere_permiso_api("sector_index")
 def get_sectores():
+    """
+    GET /api/sectors/: lista todos los sectores no eliminados
+
+    requiere el permiso sector_index
+
+    Query params:
+        estado(str, opcional): "todos" devuelve los inactivos, otro parametro devuelve solo los activos
+
+    Returns:
+        Responde JSON con la lista de todos los sectores (200)
+
+    """
     if (request.args.get("estado", "activo") == "todos"):
         aux = servicio.get_all_sectores()
     else:
@@ -21,5 +33,20 @@ def get_sectores():
 @bp.get("/<int:id_sector>")
 @requiere_permiso_api("sector_show")
 def get_sector(id_sector):
+    """
+    GET /api/sectors/<id_sector>: obtiene un sector con todos sus datos.
+
+    Requiere el permiso sector_show. Incluye
+    la fecha de creación y la de última modificación.
+
+    Args:
+        id_sector (int): Id del sector a buscar.
+
+    Returns:
+        Response: JSON con los datos completos del sector (200).
+
+    Raises:
+        NotFound: Si el sector no existe o fue eliminado (404).
+    """
     validar_sector_existente(id_sector)
     return jsonify(data=servicio.get_sector_by_id(id_sector).to_dict_completo()), 200 # ok
