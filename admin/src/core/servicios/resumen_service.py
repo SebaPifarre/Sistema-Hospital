@@ -247,7 +247,7 @@ class ResumenService:
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
             .join(Estado, Solicitud.id_estado == Estado.id)
             .outerjoin(Entrega, Solicitud.id_entrega == Entrega.id)  # Outerjoin para no perder solicitudes sin entregar
-            .where(Solicitud.borrado_logico == False)
+            .where(Solicitud.borrado_logico == False, func.lower(Estado.nombre) == 'autorizado')
         )
 
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
