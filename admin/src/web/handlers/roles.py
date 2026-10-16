@@ -1,4 +1,4 @@
-from functools import wraps
+'''from functools import wraps
 from flask import session, abort, flash, redirect, url_for
 from src.core.servicios.servicio_usuarios import servicio_usuarios as servicio
 from src.core.servicios.servicio_roles import servicio_roles
@@ -20,8 +20,8 @@ def requiere_permiso(nombre_permiso):
             if not servicio_roles.rol_tiene_permiso(usuario.role_id, nombre_permiso):
                  flash("no tienes permisos para realizar esta accion","error")
                  return redirect("home")
-
+              
             return f(*args, **kwargs)
             
         return funcion_decorada
-    return decorador
+    return decorador'''
