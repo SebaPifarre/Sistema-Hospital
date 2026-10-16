@@ -1,11 +1,11 @@
-/* --- Contenedor Principal --- */
+
 .contenedor.prin {
     width: 100%;
     max-width: 800px; 
     margin: 3rem auto;
     padding: 0 15px; 
+    box-sizing: border-box;
 }
-
 
 .card.head {
     background-color: #212529; 
@@ -21,7 +21,6 @@
     font-weight: 600;
 }
 
-
 .card.body {
     background-color: #ffffff;
     padding: 2rem;
@@ -34,7 +33,6 @@
     overflow-x: hidden;
 }
 
-
 .paginacion {
     margin-bottom: 1.5rem;
 }
@@ -45,30 +43,10 @@ hr {
     margin: 0.5rem 0;
 }
 
-/* --- Responsividad (Celulares) --- */
-@media (max-width: 768px) {
-    .contenedor.prin {
-        margin: 1.5rem auto; /* Menos margen superior en móviles */
-    }
-    
-    .card.body {
-        padding: 1.25rem; /* Menos espacio interno en pantallas pequeñas */
-    }
 
-    /* Hace que los botones ocupen todo el ancho en celulares */
-    .d-flex.justify-content-end.gap-2 {
-        flex-direction: column;
-    }
-    
-    .btn {
-        width: 100%;
-    }
-
-}
-
-/*Campos de Entrada (Inputs y Textarea)*/ 
 .form-control {
     width: 100%;
+    max-width: 100%; 
     padding: 0.75rem 1rem;
     font-size: 1rem;
     color: #495057;
@@ -76,13 +54,11 @@ hr {
     border: 1px solid #ced4da;
     border-radius: 8px; 
     transition: all 0.2s ease-in-out;
-    margin: 2rem;
-    width: 100%;
-    max-width: 100%; 
+    margin: 0.75rem 0; 
     box-sizing: border-box;
 }
 
-/* Efecto al hacer clic en el campo (Foco) */
+
 .form-control:focus {
     background-color: #ffffff;
     border-color: #86b7fe;
@@ -93,6 +69,7 @@ hr {
 .form-label {
     margin-bottom: 0.5rem;
     color: #343a40;
+    display: block;
 }
 
 .form-text {
@@ -100,7 +77,6 @@ hr {
     font-size: 0.85rem;
     color: #6c757d;
 }
-
 
 .form-check-input:checked {
     background-color: #dc3545 !important;
@@ -117,7 +93,8 @@ hr {
     border-radius: 8px;
     transition: all 0.2s ease-in-out;
     border: 1px solid transparent;
-    margin: 2rem;
+    margin: 0.75rem 0;
+    box-sizing: border-box; 
 }
 
 .btn-primary {
@@ -147,22 +124,61 @@ hr {
     box-shadow: 0 4px 8px rgba(108, 117, 125, 0.2);
 }
 
-/*  Ocultar las flechas del input numérico  */
 
-/* Para Chrome, Safari, Edge y Opera */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
     margin: 0;
 }
 
-/* Para Firefox */
 input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
 }
 
-/* Evitar que el textarea cambie de tamaño */
+
 textarea.form-control {
-    resize: none; /* Esto oculta la esquinita arrastrable */
+    resize: none; 
+}
+
+
+
+@media (min-width: 768px) and (max-width: 1024px) {
+    .contenedor.prin {
+        max-width: 90%;
+        margin: 2rem auto;
+    }
+
+    .card.body {
+        padding: 1.5rem;
+    }
+}
+
+
+@media (max-width: 767px) {
+    .contenedor.prin {
+        margin: 1rem auto; 
+        padding: 0 10px;
+        box-sizing: border-box; 
+    }
+    
+    .card.body {
+        padding: 1rem; 
+        box-sizing: border-box;
+    }
+
+    
+    .d-flex.justify-content-end.gap-2 {
+        display: flex;
+        flex-direction: column !important;
+        gap: 0.5rem !important;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    
+    .btn {
+        width: 100% !important;
+        margin: 0.25rem 0 !important; 
+        box-sizing: border-box !important;
+    }
 }

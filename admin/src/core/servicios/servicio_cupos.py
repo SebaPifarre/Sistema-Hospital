@@ -15,8 +15,25 @@ FILTROS = {
 }
 
 class ServicioCupo:
+    """
+    Agrupa las consultas y modificaciones de cupos en la bd
+    """
 
     def buscar_cupos(criterios, sentido="asc", pagina=1, por_pagina=25):
+        """
+        Busca cupos con filtros, orden y paginacion. Excluye los eliminados logicamente
+        y los de sectores eliminados
+
+        Args:
+            criterios: dict con sector y comida (ids). Un valor None no filtra por ese campo
+            sentido: "asc" o "desc", ordena por nombre del sector y despues por tipo de comida
+            pagina: numero de pagina, desde 1. Si se pasa de la ultima devuelve la ultima
+            por_pagina: cantidad de resultados por pagina
+
+        Returns:
+            Una tupla (pagina, cupos, total, paginas) con la pagina devuelta, los cupos de esa pagina,
+            el total de resultados y la cantidad de paginas
+        """
         condiciones = [Sector.borrado_logico == False, Cupo.borrado_logico == False]
         for crit, valor in criterios.items():
             if (valor is not None and crit in FILTROS):
@@ -37,6 +54,16 @@ class ServicioCupo:
         return pagina, cupos, total, paginas
 
     def get_cupo_by_id(id):
+        """
+        Obtiene un cupo a partir de su ID
+
+        Args:
+            id: ID del cupo que se desea consultar
+
+        Returns:
+            El cupo, o None si no existe, fue eliminado logicamente, su sector fue eliminado
+            o el ID se pasa del maximo de postgres
+        """
         if (id > NUMERO_MAXIMO_POSTGRE):
             return None
         c = db.session.get(Cupo, id)
@@ -45,10 +72,36 @@ class ServicioCupo:
         return c
 
     def get_cupo(id_sector, id_tipo_comida):
+        """
+        Devuelve el cupo de un sector y tipo de comida, o None
+
+        Incluye a los eliminados logicamente, porque la combinacion sector y tipo de comida
+        es unica en la base de datos
+
+        Args:
+            id_sector: ID del sector
+            id_tipo_comida: ID del tipo de comida
+
+        Returns:
+            El cupo, o None si no existe
+        """
         return db.session.scalar(select(Cupo).where(Cupo.id_sector == id_sector, Cupo.id_tipo_comida == id_tipo_comida))
 
     def create_cupo(id_sector, id_tipo_comida, cantidad):
-        # Como hago borrado logico, tengo que fijarme si no exisita ya, en ese caso lo restauro
+        """
+        Crea un cupo con datos ya validados
+
+        Si ya existia un cupo eliminado logicamente para ese sector y tipo de comida, se reutiliza
+        su fila con la cantidad nueva, porque la combinacion es unica
+
+        Args:
+            id_sector: ID del sector
+            id_tipo_comida: ID del tipo de comida
+            cantidad: cantidad de comensales
+
+        Returns:
+            El cupo creado
+        """
         cupo = ServicioCupo.get_cupo(id_sector=id_sector, id_tipo_comida=id_tipo_comida)
         if (cupo is None):
             cupo = Cupo(id_sector=id_sector, id_tipo_comida=id_tipo_comida, cantidad_de_comensales=cantidad)
@@ -61,6 +114,18 @@ class ServicioCupo:
         return cupo
 
     def modify_cupo(id, id_sector, id_tipo_comida, cantidad):
+        """
+        Actualiza los datos de un cupo
+
+        Args:
+            id: ID del cupo que se desea modificar
+            id_sector: ID del sector
+            id_tipo_comida: ID del tipo de comida
+            cantidad: cantidad de comensales
+
+        Returns:
+            El cupo actualizado, o None si no existe
+        """
         cupo = ServicioCupo.get_cupo_by_id(id)
         if (cupo is None):
             return None
@@ -72,6 +137,15 @@ class ServicioCupo:
         return cupo
 
     def delete_cupo(id):
+        """
+        Da de baja logica al cupo
+
+        Args:
+            id: ID del cupo que se desea eliminar
+
+        Returns:
+            True si se elimino, False en caso contrario (no existe o ya estaba eliminado)
+        """
         cupo = ServicioCupo.get_cupo_by_id(id)
         if (cupo is None):
             return False

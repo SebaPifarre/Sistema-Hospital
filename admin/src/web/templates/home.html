@@ -3,7 +3,43 @@
 {% block title %}Inicio{% endblock %}
 
 {% block content %}
-<h1>Inicio</h1>
-<p>hola </p>
-<p>Grupo 27</p>
+<link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+
+<div class="home-container">
+    <section class="home-welcome">
+        <h1>Sistema de Gestión del Servicio de Alimentación</h1>
+        <h2>Hospital de Niños Sor María Ludovica</h2>
+
+        <p>Bienvenido a la plataforma de administración del Servicio de Alimentación del hospital.</p>
+        <p>Este sistema permite centralizar la información, optimizar los procesos administrativos y facilitar la coordinación entre los diferentes sectores.</p>
+        <p>Nuestro objetivo es contribuir a una gestión más eficiente, organizada y transparente del servicio.</p>
+    </section>
+
+    <section aria-labelledby="home-admin-title">
+        <h2 class="home-section-title" id="home-admin-title">Administración del sistema</h2>
+
+        <div class="home-cards">
+            <article class="home-card">
+                <h3>👥 Usuarios</h3>
+                <p>Administración de usuarios, roles y permisos de acceso a la plataforma.</p>
+            </article>
+
+            <article class="home-card">
+                <h3>🏥 Sectores</h3>
+                <p>Organización de los sectores hospitalarios y asignación de sus responsables.</p>
+            </article>
+
+            <article class="home-card">
+                <h3>👨‍⚕️ Personal</h3>
+                <p>Registro y gestión del personal del hospital asociado al servicio de alimentación.</p>
+            </article>
+
+            <article class="home-card">
+                <h3>🍽️ Tipos de menú</h3>
+                <p>Administración de los distintos tipos de menú disponibles para el personal.</p>
+            </article>
+        </div>
+    </section>
+
+</div>
 {% endblock %}

@@ -184,6 +184,15 @@ footer {
     font-family: Verdana, sans-serif;
 }
 
+/* Resaltar la sección actual del menú */
+.sidebar a[aria-current="page"] {
+    background-color: #2f5d94;
+    color: white;
+    font-weight: bold;
+    border-left: 5px solid #4da3ff;
+    padding-left: 20px;
+}
+
 .sidebar {
     position: fixed;
     top: 0;

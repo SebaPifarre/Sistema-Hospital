@@ -30,9 +30,18 @@ class Sector(BaseModel):
         de actividad representado como 'activo' o 'inactivo'.
 
         Returns:
-            dict: Diccionario con los datos del sector.
+            dict: Diccionario con los datos del sector, sin fecha de creacion y modificacion.
         """
         return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "estado": "activo" if self.activo else "inactivo"}
 
     def to_dict_completo(self):
+        """
+        Convierte los datos de un sector en un diccionario.
+
+        Incluye su identificador, nombre, descripción y estado
+        de actividad representado como 'activo' o 'inactivo', fecha de creacion y modificacion.
+
+        Returns:
+            dict: Diccionario con los datos del sector completos.
+        """
         return {**self.to_dict(), "fecha_creacion": self.created_at.isoformat(), "fecha_modificacion": self.updated_at.isoformat()}

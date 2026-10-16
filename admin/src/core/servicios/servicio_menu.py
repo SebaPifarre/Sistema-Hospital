@@ -11,3 +11,6 @@ class ServicioMenu:
         return db.session.scalars(
             select(Menu).where(Menu.name == nombre)
             ).first() 
+
+    def get_menu_id(id_menu:int) -> Menu:
+        return db.session.get(Menu,id_menu)

@@ -6,7 +6,12 @@ from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.modelos.servicios_related.estados import Estado
+from src.core.modelos.servicios_related.entregas import Entrega
 from datetime import datetime, date
+import logging
+
+logger = logger = logging.getLogger(__name__)
+
 
 class ResumenService:
     """
@@ -33,6 +38,7 @@ class ResumenService:
         if usuario_id:
             usuario = servicio_roles.obtener_usuario_si_es_jefe(usuario_id)
             if usuario is not None:
+                logger.info(f"Usuario {usuario_id} detectado como Jefe de Servicio. Sector filtrado forzado a ID: {usuario.sector_id}")
                 return usuario.sector_id
         return sector_id
 
@@ -141,6 +147,7 @@ class ResumenService:
         query = query.group_by(criterio_group).order_by(columna_conteo.desc())
 
         resultados = db.session.execute(query).all()
+        logger.info(f"Resumen de solicitudes generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
 
         return [
             {
@@ -150,7 +157,7 @@ class ResumenService:
             for fila in resultados
         ]
 
-    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id=None):
+    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por):
         """
         Genera un resumen comparativo entre solicitudes totales y autorizadas, agrupadas por criterio.
 
@@ -158,8 +165,8 @@ class ResumenService:
         en estado 'autorizado', calculando además la diferencia entre ambas métricas.
 
         Args:
-            fecha_desde (str | date | None): Fecha inicial para el filtrado.
-            fecha_hasta (str | date | None): Fecha final para el filtrado.
+            fecha_desde (str  | None): Fecha inicial para el filtrado.
+            fecha_hasta (str  | None): Fecha final para el filtrado.
             sector_id (int | None): Identificador del sector.
             tipo_comida (str | None): Tipo de comida seleccionado.
             tipo_menu (int | None): Identificador del menú.
@@ -170,7 +177,6 @@ class ResumenService:
             list[dict]: Lista de diccionarios con el detalle de agrupaciones, total de solicitudes, 
             total autorizadas y la diferencia calculada.
         """
-        sector_id = self._verificar_sector_jefe(usuario_id, sector_id)
         columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
 
         total_solicitudes = func.count(Solicitud.id).label('comidas')
@@ -190,7 +196,7 @@ class ResumenService:
         query = query.group_by(criterio_group).order_by(criterio_group)
 
         resultados = db.session.execute(query).all()
-
+        logger.info(f"Resumen de autorizaciones generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
         resumen_final = []
         for fila in resultados:
             comidas = fila.comidas or 0
@@ -205,3 +211,62 @@ class ResumenService:
             })
 
         return resumen_final
+    
+    def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por):
+        """
+        Genera un resumen comparativo entre solicitudes autorizadas y entregadas, agrupadas por criterio.
+
+        Calcula el volumen total de solicitudes autorizadas frente a aquellas que ya han sido 
+        efectivamente entregadas, calculando además la diferencia entre ambas.
+
+        Args:
+            fecha_desde (str | None): Fecha inicial para el filtrado.
+            fecha_hasta (str | None): Fecha final para el filtrado.
+            sector_id (int | None): Identificador del sector.
+            tipo_comida (str | None): Tipo de comida seleccionado.
+            tipo_menu (int | None): Identificador del menú.
+            agrupar_por (str): Criterio de agrupación de los datos.
+            usuario_id (int | None, optional): Identificador del usuario autenticado. Defaults to None.
+
+        Returns:
+            list[dict]: Lista de diccionarios con el detalle de agrupaciones, total autorizadas, 
+            total entregadas y la diferencia calculada.
+        """
+
+        columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
+        total_autorizadas = func.count(
+            case((func.lower(Estado.nombre) == 'autorizado', Solicitud.id), else_=None)
+        ).label('autorizados')
+
+        total_entregadas = func.count(case((and_(Entrega.id.isnot(None), Entrega.borrado_logico == False), Solicitud.id), else_=None)).label('entregados')
+
+        query = (
+            select(columna_agrupador, total_autorizadas, total_entregadas)
+            .join(Personal, Solicitud.id_personal == Personal.id)
+            .join(Sector, Personal.sector_id == Sector.id)
+            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
+            .join(Estado, Solicitud.id_estado == Estado.id)
+            .outerjoin(Entrega, Solicitud.id_entrega == Entrega.id)  # Outerjoin para no perder solicitudes sin entregar
+            .where(Solicitud.borrado_logico == False, func.lower(Estado.nombre) == 'autorizado')
+        )
+
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = query.group_by(criterio_group).order_by(criterio_group)
+
+        resultados = db.session.execute(query).all()
+        logger.info(f"Resumen de entregas generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
+        resumen_final = []
+        for fila in resultados:
+            autorizados = fila.autorizados or 0
+            entregados = fila.entregados or 0
+            diferencia = autorizados - entregados  # Autorizados vs Entregados
+
+            resumen_final.append({
+                "agrupacion": str(fila.agrupador),
+                "total_autorizadas": autorizados,
+                "total_entregadas": entregados,
+                "diferencia": diferencia
+            })
+
+        return resumen_final
+

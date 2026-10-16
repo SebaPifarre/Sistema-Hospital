@@ -36,21 +36,27 @@
     <section class="form-sector__seccion" aria-labelledby="titulo-jefes">
       <h2 id="titulo-jefes">Jefes de Servicio</h2>
 
-      {# solo al modificar: el controlador manda jefes_actuales. Es informacion, por eso va fuera del fieldset de los checkboxes #}
+      {# los tildados: al volver con error, lo que mando la persona; al abrir el formulario, los que ya estan asignados #}
+      {% set elegidos = jefes_elegidos if jefes_elegidos is defined else ((jefes_actuales or []) | map(attribute='id') | list) %}
+
+      {# solo al modificar: el controlador manda jefes_actuales. Destildar uno lo saca del sector al guardar #}
       {% if jefes_actuales is defined %}
-      <section class="jefes-asignados" aria-labelledby="titulo-asignados">
-        <h3 id="titulo-asignados">Asignados a este sector ({{ jefes_actuales | length }})</h3>
+      <fieldset class="jefes jefes-asignados" aria-describedby="asignados-ayuda">
+        <legend>Asignados a este sector ({{ jefes_actuales | length }})</legend>
         {% if jefes_actuales %}
-        <ul>
+        <p id="asignados-ayuda" class="campo__ayuda">Destildá a un Jefe de Servicio para sacarlo de este sector.</p>
+        <ul class="jefes__opciones">
           {% for jefe in jefes_actuales %}
-          <li>{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></li>
+          <li>
+            <input type="checkbox" id="jefe-{{ jefe.id }}" name="jefes" value="{{ jefe.id }}" {% if jefe.id in elegidos %}checked{% endif %}>
+            <label for="jefe-{{ jefe.id }}">{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></label>
+          </li>
           {% endfor %}
         </ul>
-        <p class="jefes-asignados__nota">Para pasar a alguien a otro sector, editá su usuario.</p>
         {% else %}
-        <p class="jefes-asignados__vacio">Este sector todavía no tiene Jefes de Servicio.</p>
+        <p id="asignados-ayuda" class="jefes-asignados__vacio">Este sector todavía no tiene Jefes de Servicio.</p>
         {% endif %}
-      </section>
+      </fieldset>
       {% endif %}
 
       {% if inactivo %}
@@ -62,7 +68,7 @@
         <ul class="jefes__opciones">
           {% for jefe in jefes_disponibles %}
           <li>
-            <input type="checkbox" id="jefe-{{ jefe.id }}" name="jefes" value="{{ jefe.id }}" {% if jefe.id in (jefes_elegidos or []) %}checked{% endif %}>
+            <input type="checkbox" id="jefe-{{ jefe.id }}" name="jefes" value="{{ jefe.id }}" {% if jefe.id in elegidos %}checked{% endif %}>
             <label for="jefe-{{ jefe.id }}">{{ jefe.apellido }}, {{ jefe.nombre }} <span class="jefes__correo">{{ jefe.correo_electronico }}</span></label>
           </li>
           {% endfor %}

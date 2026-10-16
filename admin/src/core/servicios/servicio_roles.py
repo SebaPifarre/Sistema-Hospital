@@ -1,7 +1,9 @@
 from src.core.modelos import Rol, Permission, RolePermission, Usuario
 from sqlalchemy import select, func
 from src.core.database import db
+import logging
 
+logger = logger = logging.getLogger(__name__)
 class  servicio_roles:
     """
     Servicio encargado de gestionar y consultar los roles y permisos 
@@ -36,7 +38,9 @@ class  servicio_roles:
                     Permission.rol.in_(nombres)
                 )
             )
-            return db.session.scalar(stmt) == len(nombres)
+            resultado = db.session.scalar(stmt) == len(nombres)
+            logger.info(f"Verificación de permisos para el rol ID {rol_id}: {'Aprobado' if resultado else 'Rechazado'}")
+            return resultado
         except Exception as e:
             raise Exception(f"error interno : {(e)}")
   
@@ -104,6 +108,10 @@ class  servicio_roles:
         )
     )
       usuario = db.session.execute(stmt).scalars().first()
+      if usuario:
+            logger.info(f"Usuario ID {usuario_id} validado correctamente como Jefe de Servicio.")
+      else:
+            logger.warning(f"Usuario ID {usuario_id}  no posee el rol.")
       return usuario
 
 

@@ -464,49 +464,7 @@
     overflow-wrap: anywhere;
 }
 
-/* Asignados: panel de fondo claro y sin borde, para que no se confunda con un campo */
-.jefes-asignados {
-    margin-bottom: 1.25rem;
-    padding: 1rem;
-    border-radius: 6px;
-    background-color: #f2f8f8;
-}
-
-.jefes-asignados h3,
-.jefes legend {
-    margin: 0 0 0.6rem;
-    padding: 0;
-    font-size: 0.95rem;
-    font-weight: bold;
-    color: #1e3a5f;
-}
-
-.jefes-asignados ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.jefes-asignados li {
-    padding: 0.5rem 0;
-}
-
-.jefes-asignados li + li {
-    border-top: 1px solid #dbecec;
-}
-
-.jefes-asignados__nota,
-.jefes-asignados__vacio {
-    margin: 0.6rem 0 0;
-    font-size: 0.85rem;
-    color: #4a6572;
-}
-
-.jefes-asignados__vacio {
-    margin-top: 0;
-}
-
-/* Agregar: el fieldset no lleva recuadro; cada opcion es su propia fila con borde */
+/* Los dos grupos de jefes (asignados y agregar): el fieldset no lleva recuadro; cada opcion es su propia fila con borde */
 .jefes {
     min-width: 0;
     margin: 0;
@@ -516,6 +474,39 @@
 
 .jefes .campo__ayuda {
     margin: 0 0 0.75rem;
+}
+
+/* La leyenda de cada grupo funciona como su titulo */
+.jefes legend {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: #1e3a5f;
+}
+
+/* Asignados: panel de fondo claro, separado del grupo de agregar. Va despues de .jefes para que su margen y relleno ganen.
+   La leyenda flota: si no, el navegador la dibuja sobre el borde de arriba y queda mitad afuera del fondo */
+.jefes-asignados {
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    border-radius: 6px;
+    background-color: #f2f8f8;
+}
+
+.jefes-asignados legend {
+    float: left;
+    width: 100%;
+}
+
+.jefes-asignados legend + * {
+    clear: both;
+}
+
+.jefes-asignados__vacio {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #4a6572;
 }
 
 .jefes__opciones {

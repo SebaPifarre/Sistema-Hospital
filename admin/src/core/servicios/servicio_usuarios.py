@@ -58,7 +58,7 @@ class servicio_usuarios:
         return usuario
 
     def obtener_usuario_dni(dni:int) -> Usuario:    
-        # devuelve usuario con el mail recibido, None si no existe
+        # devuelve usuario con el dni recibido, None si no existe
             usuario = db.session.scalars(
                 select(Usuario).where(Usuario.dni == dni)
                 ).first()
@@ -215,7 +215,7 @@ class servicio_usuarios:
         usuario.rol_id=rol_id
         db.session.commit()
   
-    def obtener_usuarios_paginados(filtros:list,sort_by:str,orden:str,pagina=1, por_pagina=25):
+    def obtener_usuarios_paginados(filtros:dict,sort_by:str,orden:str,pagina=1, por_pagina=25):
     # Obtiene la lista paginada de usuarios del stitema, con los filtros y el orden aplicados
         # devuelve una máscara de bits por cada filtro
         condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
