@@ -59,6 +59,21 @@ class ComidasService:
         return resultados, total
     
     def listar_comida_por_id_fecha(self,id, fecha):
+        """
+        Obtiene el detalle de las comidas asociadas a una persona específica en una fecha dada.
+
+        Recupera las solicitudes activas de un personal en base a su identificador 
+        y a la fecha de retiro seleccionada, devolviendo una estructura 
+        serializable con los datos clave de la comida.
+
+        Args:
+            id (int): Identificador del personal 
+            fecha (date | str): Fecha de retiro para las comidas.
+
+        Returns:
+            list[dict]: Lista de diccionarios con el detalle de cada comida encontrada,
+            incluyendo fecha de retiro, tipo de comida, menú y estado.
+        """
         solicitudes= db.session.scalars(select(Solicitud).join(Personal, Solicitud.id_personal == Personal.id).where(Personal.id == id , Solicitud.fecha_para_retiro == fecha , Solicitud.borrado_logico == False,Personal.borrado_logico == False)).all()
         return [{
         "fecha_retiro": str(s.fecha_para_retiro),
