@@ -57,6 +57,8 @@
         
     </nav>
 
+    {# el menú lateral solo se muestra con la sesión iniciada (no tiene sentido en el login) #}
+    {% if session.get('user_id') %}
     <!-- Botón para cerrar o abrir el menú.-->
     <button class="menu-btn" onclick="toggleMenu()">☰ Menú</button>
 
@@ -92,6 +94,7 @@
             </li>
         </ul>
     </aside>
+    {% endif %}
         
 
     <main>

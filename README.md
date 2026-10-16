@@ -233,11 +233,11 @@ La aplicación privada trabaja con formularios y plantillas. Sus blueprints regi
 
 ### Módulo 2 — Usuarios
 
-Un administrador entra a `/usuarios`, el controlador `controller_usuarios.py` comprueba permisos (`user_index`, `user_create`, `user_update`, etc.), obtiene parámetros de formulario y llama a `servicio_usuarios`. La lógica verifica datos con `validador_usuario`, consulta/modifica la entidad `Usuario` y devuelve plantillas de listado, detalle o edición. El bloqueo se maneja con operaciones de activación/desactivación. Existe un controlador alternativo `usuarios.py` que **no** es el registrado.
+Un administrador entra a `/usuarios`, el controlador `controller_usuarios.py` comprueba permisos (`user_index`, `user_create`, `user_update`, etc.), obtiene parámetros de formulario y llama a `servicio_usuarios`. La lógica verifica datos con `validador_usuario`, consulta/modifica la entidad `Usuario` y devuelve plantillas de listado, detalle o edición. El bloqueo se maneja con operaciones de activación/desactivación.
 
 ### Módulo 3 — Roles, permisos y bloqueo
 
-Cada usuario referencia un rol; `roles.py`, `permissions.py` y `role_permissions.py` representan las asignaciones. `requiere_permiso` obtiene al usuario de la sesión, consulta `servicio_roles.rol_tiene_permisos` y exige todos los permisos del decorador. Sin sesión se redirige al login; sin permiso, responde 403. El administrador puede gestionar el estado del usuario desde el módulo de usuarios; no hay una pantalla independiente de CRUD de roles/permisos registrada.
+Cada usuario referencia un rol; `roles.py`, `permissions.py` y `role_permissions.py` representan las asignaciones. `requiere_permiso` obtiene al usuario de la sesión, consulta `servicio_roles.rol_tiene_permisos` y exige todos los permisos del decorador. Sin sesión se redirige al login; sin permiso, responde 403. El administrador puede gestionar el estado del usuario desde el módulo de usuarios.
 
 ### Módulo 4 — Login y sesiones
 
@@ -249,7 +249,7 @@ En `/sectores`, los controladores reciben filtros, altas, cambios de estado, edi
 
 ### Módulo 6 — Personal del hospital
 
-El administrador abre `/personal`, filtra por atributos y consulta los registros paginados. Los formularios de alta/edición pasan por `validador_personal` y `ServicioPersonal`. Para importar CSV, la vista de importación toma un archivo y `ServicioImportacionPersonal` procesa filas, valida referencias y permite descargar errores y plantilla. El personal (`Personal`) es distinto de las cuentas (`Usuario`): una persona puede recibir comidas sin poder entrar al sistema.
+El administrador abre `/personal`, filtra por atributos y consulta los registros paginados. Los formularios de alta/edición pasan por `validador_personal` y `ServicioPersonal`. Para importar CSV, la vista de importación toma un archivo y `ServicioImportacionPersonal` procesa filas, valida referencias y permite descargar errores y plantilla. El personal (`Personal`) es distinto de las cuentas (`Usuario`).
 
 ### Módulo 7 — Cupos
 
@@ -517,13 +517,13 @@ En `admin/src/web/api/consultas_comidas.py` existe un blueprint con prefijo `/ap
 - **Reglas de negocio:** facilitan las opciones de filtrado de consultas.
 - **Errores:** control de permisos y errores del controlador.
 
-**`GET /api/authorized-meals/<dni>` — Consulta individual (requiere revisión)**
+**`GET /api/authorized-meals/<dni>` — Consulta individual**
 
 - **Roles:** permiso `comida`.
 - **Entrada:** parámetro numérico de la URL y `fecha` opcional.
 - **Salida:** consulta individual de comidas.
 - **Reglas de negocio:** usa la fecha actual si no se indica otra.
-- **Observación:** el decorador declara `<int:dni>` pero la función recibe `person_id`; **hay una discrepancia que debe corregirse** para que Flask pueda invocarla correctamente.
+
 
 ### Entregas 
  
@@ -582,25 +582,14 @@ Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el
 - **Reglas de negocio:** consolida información autorizada para seguimiento del circuito.
 - **Errores:** `400`, `401`, `403` o `500`, según la causa.
 
-**Estado de los otros resúmenes:** la consigna propone también `GET /api/summaries/deliveries`, pero **esa ruta no aparece implementada** en el controlador analizado.
+**`GET /api/summaries/deliveries — Resumen de entregas` **
 
-### Configuración y usuarios API
+  - **Roles:** permiso `resumen_entrega`.
+  - **Entrada:** fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu y agrupar_por (por defecto dia).
+  - **Salida:** filtro_aplicado_agrupacion y resumen; HTTP `200`.
+  - **Reglas de negocio:** compara el volumen de raciones autorizadas frente a las efectivamente entregadas, calculando diferencias según el agrupamiento.
+  - **Errores:** `400` por parámetros inválidos; `401/403` por permisos; `500` por fallas del servidor.
 
-**`GET /api/configuracion/` — Consultar ajustes**
-
-- **Roles:** permiso `configuracion`.
-- **Entrada:** token.
-- **Salida:** `mantenimiento_activo`, `mensaje_mantenimiento` y `elementos_por_pagina`; HTTP `200`.
-- **Reglas de negocio:** expone los parámetros generales guardados en la base.
-- **Errores:** `401`/`403` por acceso y `500` por fallas inesperadas.
-
-**`PUT /api/configuracion/` — Modificar ajustes**
-
-- **Roles:** permiso `configuracion`.
-- **Entrada:** JSON con ajustes de mantenimiento y cantidad de elementos por página.
-- **Salida:** mensaje de confirmación; HTTP `200`.
-- **Reglas de negocio:** valida el mensaje y la paginación antes de persistir los cambios.
-- **Errores:** `400` por datos inválidos; `401`/`403` por acceso.
 
 
 ## Instalación y ejecución

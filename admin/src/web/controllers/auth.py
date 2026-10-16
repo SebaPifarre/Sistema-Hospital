@@ -97,7 +97,9 @@ def requiere_permiso(*nombres_permisos):
 
 @auth_bp.get('/login/')
 def login():
-    """Muestra el formulario de login."""
+    """Muestra el formulario de login. Si ya hay una sesión iniciada, redirige al home."""
+    if 'user_id' in session:
+        return redirect(url_for('home'))
     return render_template('auth/login.html')
 
 @auth_bp.get('/perfil/')
@@ -129,6 +131,7 @@ def authenticate():
     session['user_id'] = user.id
     session['nombre'] = user.nombre
     session['apellido'] = user.apellido
+    logger.info("Login web exitoso (usuario=%s)", user.id)
 
 
 
