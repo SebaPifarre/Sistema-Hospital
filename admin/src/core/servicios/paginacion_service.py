@@ -12,7 +12,7 @@ class Paginacion_Service():
             paginacion= db.session.get(Paginacion,1)
             if not paginacion :
                 raise ValueError("No existe configuracion para la paginacion ")
-            return paginacion
+            return paginacion.elementos_por_pagina
         except ValueError as e:
             raise ValueError(str(e))
         except Exception as e:

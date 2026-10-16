@@ -36,13 +36,17 @@ class  servicio_roles:
 
     @staticmethod
     def obtener_usuario_si_es_jefe(usuario_id: int) -> Usuario | None:
-        stmt = (
-            select(Usuario)
-            .join(Rol, Usuario.rol_id == Rol.id)
-            .where(
-                Usuario.id == usuario_id,
-                Rol.rol == 'jefe de servicio' 
-            )
+      stmt = (
+        select(Usuario)
+        .join(Rol, Usuario.rol_id == Rol.id)
+        .where(
+            Usuario.id == usuario_id,
+            func.lower(Rol.rol) == 'jefe de servicio',
+            Usuario.borrado_logico==False,
+            Rol.borrado_logico==False 
         )
-        usuario = db.session.execute(stmt).scalars().first()
-        return usuario
+    )
+      usuario = db.session.execute(stmt).scalars().first()
+      return usuario
+
+

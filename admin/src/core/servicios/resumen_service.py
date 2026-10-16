@@ -6,6 +6,7 @@ from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.modelos.servicios_related.estados import Estado
+from datetime import datetime, date
 
 class ResumenService:
     
@@ -36,17 +37,27 @@ class ResumenService:
         return columna, criterio
 
     def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu):
-        if sector_id:
-            query = query.where(Personal.sector_id == sector_id)
-        if fecha_desde:
-            query = query.where(Solicitud.fecha_para_retiro >= fecha_desde)
-        if fecha_hasta:
-            query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
-        if tipo_comida:
-            query = query.where(TipoDeComida.tipo == tipo_comida)
-        if tipo_menu:
-            query = query.where(Solicitud.id_menu == tipo_menu)
-        return query
+    
+     if sector_id:
+         query = query.where(Personal.sector_id == sector_id)
+     if fecha_desde:
+        # Si viene como texto, lo convertimos a date. Si ya es date o datetime, lo dejamos pasar.
+        if isinstance(fecha_desde, str):
+            fecha_desde = datetime.strptime(fecha_desde, "%Y-%m-%d").date()
+        elif isinstance(fecha_desde, datetime):
+            fecha_desde = fecha_desde.date()
+        query = query.where(Solicitud.fecha_para_retiro >= fecha_desde)
+     if fecha_hasta:
+        if isinstance(fecha_hasta, str):
+            fecha_hasta = datetime.strptime(fecha_hasta, "%Y-%m-%d").date()
+        elif isinstance(fecha_hasta, datetime):
+            fecha_hasta = fecha_hasta.date()
+        query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
+     if tipo_comida:
+        query = query.where(func.lower(TipoDeComida.tipo) == tipo_comida)
+     if tipo_menu:
+        query = query.where(Solicitud.id_menu == tipo_menu)
+     return query
 
     def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id):
         sector_id = self._verificar_sector_jefe(usuario_id, sector_id)

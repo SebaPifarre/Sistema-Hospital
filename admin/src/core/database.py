@@ -31,49 +31,9 @@ class BaseModel(DeclarativeBase):  # Cualquier característica común va acá.
 
 
 def reset_db():
-    import src.core.modelos
-    from src.core.seed import(
-        seed_tipos_personal, 
-        seed_menus, 
-        seed_tipos_de_comida, 
-        seed_roles, 
-        seed_admin, 
-        seed_permisos, 
-        seed_permisos_admin,
-        seed_estados,
-        seed_periodicidades,
-        seed_tipos_solicitud,
-        seed_sectores_prueba,
-        seed_jefes_servicio, 
-        seed_personal_pruebas,
-        seed_cupos_pruebas,
-        seed_usuario_servicio_alimentacion
-    ) 
-
     BaseModel.metadata.drop_all(db.engine)
     init_db()
-    BaseModel.metadata.create_all(db.engine)
 
-    seed_tipos_personal()
-    seed_menus()
-    seed_tipos_de_comida()
-    seed_roles()
-
-    seed_estados()
-    seed_periodicidades()
-    seed_tipos_solicitud()
-    
-    seed_admin()
-    seed_permisos()
-    seed_permisos_admin()
-
-    seed_Configuracion()
-
-    seed_sectores_prueba()
-    seed_jefes_servicio()
-    seed_personal_pruebas()
-    seed_cupos_pruebas()
-    seed_usuario_servicio_alimentacion()
 
 def init_db():
     import src.core.modelos  # Esto lo pongo para probar que el deploy cree las tablas

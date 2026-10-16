@@ -6,6 +6,8 @@ from src.web.api.personal import bp as personal
 from src.web.api.auth import bp as auth
 from src.web.api.pedido_api import api_pedido_bp as pedidos
 from src.web.api.autorizacion_pedidos_api import api_autorizacion_bp as autorizacion
+from src.web.api.resumenes import bp as resumenes
+from src.web.api.consultas_comidas import bp as consultas_comidas
 from werkzeug.exceptions import HTTPException, NotFound, Unauthorized, Forbidden # import not found/unauthorized/forbidden porque sino lo toma el error handler global (que tiene handler propio para esos codigos), y te muestra la pag de error
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,8 @@ api_bp.register_blueprint(auth)
 api_bp.register_blueprint(cupos)
 api_bp.register_blueprint(pedidos)
 api_bp.register_blueprint(autorizacion)
+api_bp.register_blueprint(resumenes)
+api_bp.register_blueprint(consultas_comidas)
 
 @api_bp.errorhandler(HTTPException)
 @api_bp.errorhandler(NotFound)
