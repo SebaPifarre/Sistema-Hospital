@@ -22,6 +22,17 @@ servicio= ComidasService()
 @bp.get('/')
 @requiere_permiso_api('comida_show')
 def consultar_comidas():
+    """
+    Obtiene un listado paginado y filtrado de las comidas autorizadas en el sistema.
+
+    Recupera los parámetros de búsqueda opcionales desde la URL (fecha, DNI, nombre/apellido, 
+    sector y tipo de comida), valida que se proporcione al menos uno, y procesa la paginación 
+    de los resultados obtenidos.
+
+    Returns:
+        Response: Respuesta JSON con la estructura paginada de comidas (200) 
+        o un mensaje de error (400 o 500).
+    """
     POR_PAGINA = paginacion.obtener_paginacion()
     fecha = request.args.get('fecha')
     dni = request.args.get('dni', type=int)
@@ -70,6 +81,15 @@ def consultar_comidas():
 @bp.get('/sectores')
 @requiere_permiso_api('comida_index')
 def listar_sectores():
+    """
+    Obtiene el listado completo de sectores disponibles en el hospital.
+
+    Consulta todos los sectores registrados en el sistema y devuelve una lista 
+    con sus identificadores y nombres para su uso en interfaces de filtrado.
+
+    Returns:
+        Response: Respuesta JSON con la lista de sectores (200).
+    """
     sectores = ServicioSector.get_all_sectores()
     resultado = [{ "nombre": s.nombre, "id": s.id} for s in sectores]
     return jsonify(resultado), 200
@@ -78,6 +98,15 @@ def listar_sectores():
 @bp.get('/tipos-comida')
 @requiere_permiso_api('comida_index')
 def listar_tipos_comida():
+    """
+    Obtiene el listado completo de tipos de comida disponibles en el sistema.
+
+    Consulta todas las opciones de tipos de comida y devuelve una lista 
+    con sus identificadores y descripciones para facilitar la selección en filtros.
+
+    Returns:
+        Response: Respuesta JSON con la lista de tipos de comida (200).
+    """
     tipos = ServicioTipoComida.get_all_tipos_de_comida()
     resultado = [{ "nombre": t.tipo, "id": t.id } for t in tipos]
     return jsonify(resultado), 200
@@ -85,6 +114,19 @@ def listar_tipos_comida():
 @bp.get('/<int:person_id>')
 @requiere_permiso_api('comida_show')
 def buscar_por_dni(person_id):
+   """
+    Obtiene el detalle de las comidas de un empleado específico según su identificador y una fecha.
+
+    Valida la existencia del personal a partir del ID provisto y procesa la fecha de consulta 
+    (utilizando la fecha actual por defecto si no se especifica en los parámetros de la URL).
+
+    Args:
+        person_id (int): Identificador interno del personal que se desea consultar.
+
+    Returns:
+        Response: Respuesta JSON con el detalle de las comidas encontradas (200) 
+        o un mensaje de error (400 o 500).
+    """
    fecha = request.args.get('fecha')
    if not fecha:
         fecha = date.today()
@@ -97,12 +139,39 @@ def buscar_por_dni(person_id):
 
 @bp.errorhandler(ValueError) 
 def error_datos(error):
+    """
+    Manejador de excepciones para errores de validación de datos.
+
+    Args:
+     Excepción capturada con el detalle del error.
+
+    Returns:
+        Response: Respuesta JSON con el mensaje descriptivo del error y código HTTP 400.
+    """
     return jsonify({"error": str(error)}), 400
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
+    """
+    Manejador de excepciones para errores relacionados con la base de datos.
+
+    Args:
+        Excepción de base de datos capturada.
+
+    Returns:
+        Response: Respuesta JSON indicando el fallo de conexión o consulta y código HTTP 500.
+    """
     return jsonify(error=f"Error al conectarse con la base de datos: {str(error)}"), 500
 
 @bp.errorhandler(Exception) 
-def error_inesperado(error): 
+def error_inesperado(error):
+    """
+    Manejador global de excepciones para cualquier error inesperado en el sistema.
+
+    Args:
+        Excepción general capturada.
+
+    Returns:
+        Response: Respuesta JSON indicando el fallo interno del sistema y código HTTP 500.
+    """ 
     return jsonify(error=f"Error en el sistema: {str(error)}"), 500
