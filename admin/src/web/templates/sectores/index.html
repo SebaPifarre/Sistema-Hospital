@@ -5,7 +5,14 @@
 {% block head %}
 {{ super() }}
 <link rel="stylesheet" href="{{ url_for('static', filename='sectores.css') }}">
+{# el panel de filtros de la izquierda es el mismo que el de personal: se reusan sus clases (.personal, .filtros) #}
+<link rel="stylesheet" href="{{ url_for('static', filename='personal.css') }}">
 {% endblock %}
+
+{# un radio de un filtro: queda marcado si su valor es el actual #}
+{% macro radio(nombre, valor, texto, actual) -%}
+<label class="filtros__opcion"><input type="radio" name="{{ nombre }}" value="{{ valor }}" {% if actual == valor %}checked{% endif %}> {{ texto }}</label>
+{%- endmacro %}
 
 {% block content %}
 <section class="listado" aria-labelledby="titulo-listado">
@@ -21,20 +28,17 @@
   {% set por_fecha = request.args.get('orden') == 'fecha' %}
   {% set descendente = request.args.get('sentido') == 'desc' %}
   {% set jefe_elegido = request.args.get('jefe', '') %}
-  <form method="get" action="{{ url_for('sectores.pagina_principal') }}" class="buscador" role="search">
+  {# un valor invalido en la URL marca la opcion que usa el servidor por defecto, asi se ve lo mismo que ordeno #}
+  {% set orden_actual = 'fecha' if por_fecha else 'nombre' %}
+  {% set sentido_actual = 'desc' if descendente else 'asc' %}
+  {# filtros a la izquierda y resultados a la derecha; en pantallas angostas quedan uno arriba del otro #}
+  <div class="personal">
+  {# sin busqueda automatica al cambiar un radio: recargar la pagina sin aviso va contra WCAG 3.2.2, se busca con el boton #}
+  <form method="get" action="{{ url_for('sectores.pagina_principal') }}" class="filtros" role="search">
     <p class="campo">
-      <label for="buscar-nombre">Buscar por nombre</label>
+      <label for="buscar-nombre">Nombre</label>
       <input type="search" id="buscar-nombre" name="nombre" value="{{ busqueda }}" maxlength="100" autocomplete="off">
     </p>
-    <fieldset class="buscador__estado">
-      <legend>Estado</legend>
-      <input type="radio" id="estado-todos" name="estado" value="" class="visually-hidden" {% if estado == '' %}checked{% endif %}>
-      <label for="estado-todos">Todos</label>
-      <input type="radio" id="estado-activo" name="estado" value="activo" class="visually-hidden" {% if estado == 'activo' %}checked{% endif %}>
-      <label for="estado-activo">Activos</label>
-      <input type="radio" id="estado-inactivo" name="estado" value="inactivo" class="visually-hidden" {% if estado == 'inactivo' %}checked{% endif %}>
-      <label for="estado-inactivo">Inactivos</label>
-    </fieldset>
     {# solo los jefes que tienen sector: buscar uno sin sector siempre daria vacio. Aparece cuando el controlador manda la lista #}
     {% if jefes_con_sector is defined %}
     <p class="campo">
@@ -47,27 +51,29 @@
       </select>
     </p>
     {% endif %}
-    {# la primera opcion es la que usa el servidor por defecto, asi un valor invalido en la URL muestra lo mismo que ordeno #}
-    <p class="campo campo--corto">
-      <label for="ordenar-por">Ordenar por</label>
-      <select id="ordenar-por" name="orden">
-        <option value="nombre">Nombre</option>
-        <option value="fecha" {% if por_fecha %}selected{% endif %}>Fecha de creación</option>
-      </select>
-    </p>
-    <p class="campo campo--corto">
-      <label for="sentido">Sentido</label>
-      <select id="sentido" name="sentido">
-        <option value="asc">Ascendente</option>
-        <option value="desc" {% if descendente %}selected{% endif %}>Descendente</option>
-      </select>
-    </p>
-    <p class="buscador__acciones">
+    <fieldset class="filtros__grupo">
+      <legend>Estado</legend>
+      {{ radio('estado', '', 'Todos', estado) }}
+      {{ radio('estado', 'activo', 'Activos', estado) }}
+      {{ radio('estado', 'inactivo', 'Inactivos', estado) }}
+    </fieldset>
+    <fieldset class="filtros__grupo">
+      <legend>Ordenar por</legend>
+      {{ radio('orden', 'nombre', 'Nombre', orden_actual) }}
+      {{ radio('orden', 'fecha', 'Fecha de creación', orden_actual) }}
+    </fieldset>
+    <fieldset class="filtros__grupo">
+      <legend>Sentido</legend>
+      {{ radio('sentido', 'asc', 'Ascendente', sentido_actual) }}
+      {{ radio('sentido', 'desc', 'Descendente', sentido_actual) }}
+    </fieldset>
+    <p class="filtros__acciones">
       <button type="submit" class="btn btn--primario">Buscar</button>
       <a href="{{ url_for('sectores.pagina_principal') }}" class="btn">Limpiar</a>
     </p>
   </form>
 
+  <div class="personal__resultados">
   {% if sectores %}
   <p class="listado__contador">{{ total }} sector{{ '' if total == 1 else 'es' }}</p>
 
@@ -166,5 +172,7 @@
   {% else %}
   <p>Todavía no hay sectores cargados. <a href="{{ url_for('sectores.formulario_alta') }}">Creá el primero</a>.</p>
   {% endif %}
+  </div>
+  </div>
 </section>
 {% endblock %}
