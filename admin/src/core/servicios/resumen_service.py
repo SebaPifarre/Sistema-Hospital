@@ -9,53 +9,58 @@ from src.core.modelos.servicios_related.estados import Estado
 
 class ResumenService:
     
-    def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id):
-        columna_conteo = func.count(Solicitud.id).label('total')
-        #se fija si el usuario es jefe de servicio
-        usuario=servicio_roles.obtener_usuario_si_es_jefe(usuario_id)
-        if usuario != None:
-                sector_id = usuario.sector_id  
-        #Configura la columna de agrupamiento
-        if agrupar_por == 'dia':
-            columna_agrupador = Solicitud.fecha_para_retiro.label('agrupador')
-            criterio_group = Solicitud.fecha_para_retiro
+    def _verificar_sector_jefe(self, usuario_id, sector_id):
+        if usuario_id:
+            usuario = servicio_roles.obtener_usuario_si_es_jefe(usuario_id)
+            if usuario is not None:
+                return usuario.sector_id
+        return sector_id
 
-        elif agrupar_por == 'semana':
-            # Extrae el año y la semana
-            columna_agrupador = func.to_char(Solicitud.fecha_para_retiro, 'IYYY"-W"IW').label('agrupador')
-            criterio_group = columna_agrupador
-
+    def _configurar_agrupamiento(self, agrupar_por):
+        if agrupar_por == 'semana':
+            columna = func.to_char(Solicitud.fecha_para_retiro, 'IYYY"-W"IW').label('agrupador')
+            criterio = columna
         elif agrupar_por == 'mes':
-            # Extrae el año y el mes
-            columna_agrupador = func.to_char(Solicitud.fecha_para_retiro, 'YYYY-MM').label('agrupador')
-            criterio_group = columna_agrupador
-
+            columna = func.to_char(Solicitud.fecha_para_retiro, 'YYYY-MM').label('agrupador')
+            criterio = columna
         elif agrupar_por == 'sector':
-            columna_agrupador = Sector.nombre.label('agrupador')
-            criterio_group = Sector.nombre
-
+            columna = Sector.nombre.label('agrupador')
+            criterio = Sector.nombre
         elif agrupar_por == 'tipo_comida':
-            columna_agrupador = TipoDeComida.tipo.label('agrupador')
-            criterio_group = TipoDeComida.tipo
+            columna = TipoDeComida.tipo.label('agrupador')
+            criterio = TipoDeComida.tipo
+        else: # 'dia' o por defecto
+            columna = Solicitud.fecha_para_retiro.label('agrupador')
+            criterio = Solicitud.fecha_para_retiro
             
+        return columna, criterio
 
-        query = select(columna_agrupador, columna_conteo).join(Personal, Solicitud.id_personal == Personal.id).join(Sector, Personal.sector_id == Sector.id).join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
-
+    def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu):
         if sector_id:
             query = query.where(Personal.sector_id == sector_id)
-
         if fecha_desde:
             query = query.where(Solicitud.fecha_para_retiro >= fecha_desde)
-            
         if fecha_hasta:
             query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
-
         if tipo_comida:
             query = query.where(TipoDeComida.tipo == tipo_comida)
-
         if tipo_menu:
             query = query.where(Solicitud.id_menu == tipo_menu)
+        return query
 
+    def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id):
+        sector_id = self._verificar_sector_jefe(usuario_id, sector_id)
+        columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
+        columna_conteo = func.count(Solicitud.id).label('total')
+
+        query = (
+            select(columna_agrupador, columna_conteo)
+            .join(Personal, Solicitud.id_personal == Personal.id)
+            .join(Sector, Personal.sector_id == Sector.id)
+            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
+        )
+
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
         query = query.group_by(criterio_group).order_by(columna_conteo.desc())
 
         resultados = db.session.execute(query).all()
@@ -68,26 +73,11 @@ class ResumenService:
             for fila in resultados
         ]
 
-    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por):
-        
-        if agrupar_por == 'dia':
-            columna_agrupador = Solicitud.fecha_para_retiro.label('agrupador')
-            criterio_group = Solicitud.fecha_para_retiro
-        elif agrupar_por == 'mes':
-            columna_agrupador = func.to_char(Solicitud.fecha_para_retiro, 'YYYY-MM').label('agrupador')
-            criterio_group = columna_agrupador
-        elif agrupar_por == 'sector':
-            columna_agrupador = Sector.nombre.label('agrupador')
-            criterio_group = Sector.nombre
-        elif agrupar_por == 'tipo_comida':
-            columna_agrupador = TipoDeComida.tipo.label('agrupador')
-            criterio_group = TipoDeComida.tipo
-        else:
-            columna_agrupador = Solicitud.fecha_para_retiro.label('agrupador')
-            criterio_group = Solicitud.fecha_para_retiro
+    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id=None):
+        sector_id = self._verificar_sector_jefe(usuario_id, sector_id)
+        columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
 
         total_solicitudes = func.count(Solicitud.id).label('comidas')
-        
         total_autorizadas = func.count(
             case((Estado.nombre == 'autorizado', Solicitud.id), else_=None)
         ).label('autorizados')
@@ -100,17 +90,7 @@ class ResumenService:
             .join(Estado, Solicitud.id_estado == Estado.id) 
         )
 
-        if sector_id:
-            query = query.where(Personal.sector_id == sector_id)
-        if fecha_desde:
-            query = query.where(Solicitud.fecha_para_retiro >= fecha_desde)
-        if fecha_hasta:
-            query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
-        if tipo_comida:
-            query = query.where(TipoDeComida.tipo == tipo_comida)
-        if tipo_menu:
-            query = query.where(Solicitud.id_menu == tipo_menu)
-
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
         query = query.group_by(criterio_group).order_by(criterio_group)
 
         resultados = db.session.execute(query).all()
