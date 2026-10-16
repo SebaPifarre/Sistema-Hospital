@@ -71,11 +71,40 @@ def seed_admin():
                            contrasenia=hash_contrasenia))
     commit()
 
-# Permisos
-PERMISOS = ("user_index", "user_new", "user_update", "user_block", "user_destroy", "user_show",
-            "sector_index", "sector_show", "sector_new", "sector_update", "sector_destroy",
-            "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
-            "cupo_index", "cupo_show", "cupo_index", "cupo_new", "cupo_update", "cupo_destroy")
+PERMISOS = (
+    "user_index", "user_show", "user_new", "user_update", "user_destroy", "user_block",
+    "sector_index", "sector_show", "sector_new", "sector_update", "sector_destroy",
+    "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
+    "cupo_index", "cupo_show", "cupo_new", "cupo_update", "cupo_destroy",
+    "pedido_index", "pedido_show", "pedido_new", "pedido_update", "pedido_destroy",
+    "autorizacion_index", "autorizacion_show", "autorizacion_update", "autorizacion_reject",
+    "comida_index", "comida_show", "entrega_index", "entrega_show", "entrega_new",
+    "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
+    "configuracion_show", "configuracion_update",
+)
+
+PERMISOS_POR_ROL = {
+    "Servicio Alimentación": (
+        "sector_index", "sector_show",
+        "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
+        "cupo_index", "cupo_show", "cupo_new", "cupo_update", "cupo_destroy",
+        "autorizacion_index", "autorizacion_show", "autorizacion_update", "autorizacion_reject",
+        "comida_index", "comida_show", "entrega_index", "entrega_show",
+        "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
+    ),
+    "Sector Comedor": (
+        "sector_index", "sector_show",
+        "personal_index", "personal_show",
+        "cupo_index", "cupo_show",
+        "comida_index", "comida_show", "entrega_index", "entrega_show", "entrega_new",
+    ),
+    "Jefe de Servicio": (
+        "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
+        "cupo_index", "cupo_show",
+        "pedido_index", "pedido_show", "pedido_new", "pedido_update", "pedido_destroy",
+        "resumen_pedido",
+    ),
+}
 
 def seed_permisos():
     from src.core.modelos import Permission
