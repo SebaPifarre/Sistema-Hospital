@@ -1,3 +1,4 @@
+import logging
 from flask import Blueprint, request, jsonify
 from core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.validaciones.validador_usuario import validador_usuario
@@ -9,6 +10,8 @@ from werkzeug.exceptions import Conflict, BadRequest, NotFound, UnprocessableEnt
 # TODO: generar docstrings
 # TODO: preguntar por Forbidden y decorador de permisos
 # TODO: preguntar si era necesaria la api de usuarios :')
+
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("api_users", __name__, url_prefix="/api/users")
 POR_PAGINA = 25
@@ -34,7 +37,8 @@ def post_usuario():
     validador_usuario.validar_mail_unico(datos['correo_electronico']) 
     # Si no hay rol, envia None
     validador_rol.validar_rol(datos.get('rol_id'))
-    servicio_usuarios.crear_usuario(datos)
+    usuario = servicio_usuarios.crear_usuario(datos)
+    logger.info("Usuario creado (id=%s)", usuario.id)
     return jsonify(mensaje="Usuario creado exitosamente."), 201
 
 @bp.get("/<int:id_usuario>/")
@@ -50,6 +54,7 @@ def modificar_usuario(id_usuario):
     incluir_contrasenia = 'contrasenia' in datos
     validador_usuario.validar_campos(datos,incluir_contrasenia)
     servicio_usuarios.actualizar_usuario(id_usuario, datos)
+    logger.info("Usuario modificado (id=%s)", id_usuario)
     return jsonify(mensaje="Usuario actualizado exitosamente."), 200
     
 
@@ -59,6 +64,7 @@ def eliminar_usuario(id_usuario):
     validador_usuario.validar_no_admin(id_usuario)
     validador_usuario.validar_eliminar(id_usuario)
     servicio_usuarios.eliminar_usuario(id_usuario)
+    logger.info("Usuario eliminado (id=%s)", id_usuario)
     return jsonify(mensaje="Usuario eliminado correctamente."), 200
             
 @bp.patch("/<int:id_usuario>/")
@@ -66,6 +72,7 @@ def bloquear_usuario(id_usuario):
     validador_usuario.validar_id(id_usuario)
     validador_usuario.validar_no_admin(id_usuario)
     servicio_usuarios.bloquear_usuario(id_usuario)
+    logger.info("Usuario bloqueado (id=%s)", id_usuario)
     return jsonify(mensaje="Usuario bloqueado exitosamente."), 200
 
 

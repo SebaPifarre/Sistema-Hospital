@@ -1,3 +1,4 @@
+import logging
 from functools import wraps
 from flask import Blueprint, request, jsonify, current_app, g
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
@@ -17,6 +18,8 @@ Se registra dentro de api_bp para que los errores salgan como JSON:
 api_bp.register_blueprint(auth.bp)
 """
 
+
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("api_auth", __name__, url_prefix="/auth")
 
@@ -128,6 +131,7 @@ def login():
     validar_JSON(datos)
     usuario = validar_credenciales(datos.get("email"), datos.get("password"))    # 400 si faltan datos, 401 si no sirven
 
+    logger.info("Login API exitoso (usuario=%s)", usuario.id)
     return jsonify(data={"token": crear_token(usuario), "tipo": "Bearer", "expira_en": TOKEN_EXPIRA_SEGUNDOS}), 200
 
 
@@ -139,5 +143,6 @@ def logout():
     Medio que no hace nada porque el token expira solo.
     Para esta etapa se deja así.
     """
+    logger.info("Sesion API cerrada (usuario=%s)", g.usuario.id)
     return jsonify(mensaje="Sesión cerrada"), 200
 

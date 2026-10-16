@@ -255,6 +255,8 @@ def autorizar_pedido(pedido_id):
 
         resultado = servicio.autorizar_pedido(pedido_id, solicitudes)
 
+        current_app.logger.info("Pedido %s autorizado por el usuario %s", pedido_id, g.usuario.id)
+
         return jsonify(resultado), 200
     
     except ValueError as ve:
@@ -300,6 +302,8 @@ def rechazar_pedido(pedido_id):
 
         # Rechazo el pedido.
         resultado = servicio.rechazar_pedido(pedido_id, motivo_rechazo)
+
+        current_app.logger.info("Pedido %s rechazado por el usuario %s", pedido_id, g.usuario.id)
 
         return jsonify(resultado), 200
     
