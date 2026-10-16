@@ -32,8 +32,16 @@ class ServicioPersonal:
     def create_personal(registrar_log=True, **datos):
         # datos: dni, nombre, apellido, id_tipo_personal, sector_id, menu_id (ya validados)
         # registrar_log=False lo usa la importacion masiva, que deja un solo log al final en vez de uno por persona
-        personal_nuevo = Personal(**datos)
-        db.session.add(personal_nuevo)
+        personal_nuevo = ServicioPersonal.get_personal_by_dni(datos["dni"])
+        if personal_nuevo is not None and personal_nuevo.borrado_logico:
+            # el DNI es unico: si la persona estaba dada de baja se reutiliza su fila con los datos nuevos
+            for campo, valor in datos.items():
+                setattr(personal_nuevo, campo, valor)
+            personal_nuevo.borrado_logico = False
+            personal_nuevo.activo = True
+        else:
+            personal_nuevo = Personal(**datos)
+            db.session.add(personal_nuevo)
         db.session.commit()
         if registrar_log:
             logger.info("Personal creado (id=%s, tipo=%s, sector=%s)", personal_nuevo.id, personal_nuevo.id_tipo_personal, personal_nuevo.sector_id)

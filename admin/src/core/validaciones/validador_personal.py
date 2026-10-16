@@ -120,7 +120,9 @@ def validar_datos_basicos(nombre, apellido, dni):
 
 def validar_dni_unico(dni, id_actual=None):
     repetido = servicio.get_personal_by_dni(dni)
-    if repetido is not None and repetido.id != id_actual:
+    # al crear, un DNI dado de baja se puede reutilizar; al modificar no (dos filas no pueden tener el mismo DNI)
+    if (repetido is not None and repetido.id != id_actual
+            and (id_actual is not None or not repetido.borrado_logico)):
         raise Conflict("Ya existe una persona registrada con ese DNI")
 
 
