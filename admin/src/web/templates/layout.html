@@ -85,7 +85,7 @@
                 <a href="{{ url_for('menus.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Gestión de tipos de menú</a>
             </li>
             <li>
-                <a href="{{ url_for('configuracion.pagina_principal') }}" {% if request.blueprint == 'menus' %}aria-current="page"{% endif %}>Configuraciones</a>
+                <a href="{{ url_for('configuracion.pagina_principal') }}" {% if request.blueprint == 'configuracion' %}aria-current="page"{% endif %}>Configuraciones</a>
             </li>
         </ul>
     </aside>
