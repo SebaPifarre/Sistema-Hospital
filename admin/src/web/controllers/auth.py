@@ -1,12 +1,18 @@
 from flask import Blueprint, abort, flash,request, redirect, render_template, session, url_for
 from functools import wraps
 from src.core.servicios.servicio_roles import servicio_roles
-from src.core.servicios.servicio_sectores import ServicioSector as servicio_sector
 from src.core.database import db
 from src.core.modelos import Usuario
 from werkzeug.exceptions import HTTPException
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
 import logging
+
+"""
+Autenticación de la app privada usando flask-session.
+Solo los administradores pueden usar la app privada.
+Define el login y logout junto con los decoradores de login_requerido y requiere_permiso.
+"""
+
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 logger = logging.getLogger(__name__)
@@ -19,13 +25,22 @@ def es_admin(usuario):
 
 
 def login_requerido(f):
+    """
+    Decorador que verifica si el usuario ha iniciado sesión y es un administrador activo.
+    Si no ha iniciado sesión, redirige al login.
+    """
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        
         if 'user_id' not in session:
             flash('Debe iniciar sesión para acceder a esta página.', 'error')
             return redirect(url_for('auth.login'))
+        
+        #obtiene el usuario con el id de la sesión.
         usuario = obtener_usuario_id(session['user_id'])
-        if not usuario or usuario.borrado_logico or not es_admin(usuario):
+
+        # si no es admin o esta dado de baja borra la sesión y redirige.
+        if not usuario or not usuario_habilitado(usuario) or not es_admin(usuario):
             logger.warning("Acceso rechazado: el usuario %s no es un administrador activo (%s %s)", session['user_id'], request.method, request.path)
             session.clear()
             flash('Solo los administradores pueden acceder a esta sección.', 'error')
@@ -40,6 +55,11 @@ def obtener_usuario_id(usuario_id):
 
 
 def requiere_permiso(*nombres_permisos):
+    """
+    Decorador que verifica si el usuario tiene los permisos necesarios
+    que llegan por parámetro.
+    Dentro también verifica si está loggeado.
+    """
     # el usuario tiene que cumplir con TODOS los permisos recibidos
     if not nombres_permisos:
         raise ValueError("requiere_permiso necesita al menos un permiso")
@@ -50,9 +70,10 @@ def requiere_permiso(*nombres_permisos):
             if 'user_id' not in session:
                 flash("Debe iniciar sesión para acceder a esta página.", "error")
                 return redirect(url_for('auth.login'))
-            #seba aca saca estas lineas de codigo y agarra el rol directamente de la sesion (no se como le pusiste al rol)
+            
             usuario_id = session['user_id']
             usuario = obtener_usuario_id(usuario_id)
+            
             if not usuario or not usuario_habilitado(usuario):
                 logger.warning("Acceso rechazado: la sesion tiene un usuario invalido (id=%s) (%s %s)", usuario_id, request.method, request.path)
                 flash("Usuario inválido o inexistente.", "error")
@@ -62,6 +83,9 @@ def requiere_permiso(*nombres_permisos):
                 session.clear()
                 flash("Solo los administradores pueden acceder a esta sección.", "error")
                 return redirect(url_for('auth.login'))
+
+            # verifica que el usuario tenga todos los permisos requeridos
+            # abort activa el errorhandler 403 de la app
             if not servicio_roles.rol_tiene_permisos(usuario.rol_id, nombres_permisos):
                 abort(403) 
 
@@ -73,22 +97,23 @@ def requiere_permiso(*nombres_permisos):
 
 @auth_bp.get('/login/')
 def login():
+    """Muestra el formulario de login."""
     return render_template('auth/login.html')
 
 @auth_bp.get('/perfil/')
 @login_requerido
 def perfil():
-    id_usuario = session['user_id']
-    usuario = obtener_usuario_id(id_usuario)
-    if (usuario.sector_id):
-        sector = servicio_sector.get_sector_by_id(usuario.sector_id)
-    else:
-        sector = None
-    return render_template('auth/perfil.html', usuario=usuario, sector=sector)
+    """Muestra los datos del administrador logueado."""
+    usuario = obtener_usuario_id(session['user_id'])
+    return render_template('auth/perfil.html', usuario=usuario)
 
 
 @auth_bp.post('/authenticate')
 def authenticate():
+    """
+    Autentica al usuario.
+    Valida las credenciales y establece la sesión si son correctas.
+    """
     try:
         user = validar_credenciales(request.form.get('email'), request.form.get('password'))
     except HTTPException as e:    # faltan datos o las credenciales no sirven
@@ -114,6 +139,7 @@ def authenticate():
 @auth_bp.post('/logout')
 @login_requerido
 def logout():
+    """Cierra la sesión del usuario."""
     logger.info("Sesion cerrada (usuario=%s)", session.get('user_id'))
     session.clear()
     flash('Sesión cerrada correctamente.', 'success')
