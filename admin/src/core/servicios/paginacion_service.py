@@ -13,7 +13,7 @@ class Paginacion_Service():
 
     def obtener_paginacion(self):
         """
-        Recupera la cantidad máxima de elementos por página configurada en el sistema.
+        Recupera la paginacion configurada en el sistema.
 
         Consulta el registro de configuración de paginación almacenado 
         en la base de datos (con ID = 1) para obtener el límite de elementos por página.
@@ -22,7 +22,7 @@ class Paginacion_Service():
             self: Instancia actual de la clase (`self`).
 
         Returns:
-            int: Cantidad de elementos por página configurados.
+            paginacion.
 
         Raises:
             ValueError: Si no se encuentra ninguna configuración de paginación registrada.
@@ -32,7 +32,7 @@ class Paginacion_Service():
             paginacion= db.session.get(Paginacion,1)
             if not paginacion :
                 raise ValueError("No existe configuracion para la paginacion ")
-            return paginacion.elementos_por_pagina
+            return paginacion
         except ValueError as e:
             raise ValueError(str(e))
         except Exception as e:

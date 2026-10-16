@@ -33,7 +33,7 @@ def consultar_comidas():
         Response: Respuesta JSON con la estructura paginada de comidas (200) 
         o un mensaje de error (400 o 500).
     """
-    POR_PAGINA = paginacion.obtener_paginacion()
+    POR_PAGINA = paginacion.obtener_paginacion().elementos_por_pagina
     fecha = request.args.get('fecha')
     dni = request.args.get('dni', type=int)
     nya = request.args.get('nya')
