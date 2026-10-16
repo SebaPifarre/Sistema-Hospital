@@ -179,7 +179,6 @@
         margin-left: 0;
     }
 }
-
 /* Filtros a la izquierda y resultados a la derecha */
 .listado__cuerpo {
   display: grid;
@@ -244,3 +243,6 @@
 @media (max-width: 59.99rem) {
   .buscador__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 }
+
+/* botones del encabezado: "Ver usuarios eliminados" + "Nuevo usuario" */
+.listado__acciones { display: flex; flex-wrap: wrap; gap: .5rem; }

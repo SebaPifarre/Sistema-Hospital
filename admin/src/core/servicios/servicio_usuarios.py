@@ -23,7 +23,8 @@ FILTROS_PERMITIDOS = {
     'correo': lambda v: Usuario.correo_electronico.ilike(f"%{v}%"),
     'estado': lambda v: Usuario.bloqueado == (not v),  
     'rol_id': lambda v: Usuario.rol_id == v, 
-    'sector_id': lambda v: Usuario.sector_id == v
+    'sector_id': lambda v: Usuario.sector_id == v,
+    'eliminado': lambda v: Usuario.borrado_logico == v,
     }
 
 CAMPOS_ORDEN = {
@@ -43,7 +44,6 @@ class servicio_usuarios:
         # execute la ejecuta, scalars transforma las tuplas individuales en objetos de tipo Usuario, all junta la lista
         lista = db.session.execute(consulta).scalars.all()
         return lista
-
     
     def obtener_usuario_id(id_usuario) -> Usuario:
     # devuelve usuario con la id recibida, None si no existe
@@ -56,6 +56,13 @@ class servicio_usuarios:
             select(Usuario).where(Usuario.correo_electronico == usuario_email)
             ).first()
         return usuario
+
+    def obtener_usuario_dni(dni:int) -> Usuario:    
+        # devuelve usuario con el mail recibido, None si no existe
+            usuario = db.session.scalars(
+                select(Usuario).where(Usuario.dni == dni)
+                ).first()
+            return usuario
     
     def existe_usuario_id(id_usuario:int) -> bool:
     # devuelve True si existe usuario con la id recibida, sino False
@@ -151,6 +158,8 @@ class servicio_usuarios:
         usuario = db.session.get(Usuario,id_usuario)
         # Habría que cambiar el mail para que pueda usarse en un nuevo usuario?
         usuario.borrado_logico = True
+        usuario.correo_electronico = "#" + usuario.correo_electronico
+        usuario.dni = -1*usuario.dni
         db.session.commit()
 
     # bloquear: si un usuario no puede ser eliminado es bloqueado (no puede iniciar sesion)

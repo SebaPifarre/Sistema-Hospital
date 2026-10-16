@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 
-{% block title %}Usuarios{% endblock %}
+{% block title %}{{ 'Usuarios eliminados' if request.args.get('eliminados') == '1' else 'Usuarios' }}{% endblock %}
 
 {% block head %}
 {{ super() }}
@@ -9,10 +9,19 @@
 {% endblock %}
 
 {% block content %}
+{# vista de usuarios eliminados: se activa con ?eliminados=1 #}
+{% set eliminados = request.args.get('eliminados') == '1' %}
 <section class="listado" aria-labelledby="titulo-listado">
   <header class="listado__encabezado">
-    <h1 id="titulo-listado">Usuarios</h1>
-    <a href="{{ url_for('usuarios.formulario_alta') }}" class="btn btn--primario">Nuevo usuario</a>
+    <h1 id="titulo-listado">{{ 'Usuarios eliminados' if eliminados else 'Usuarios' }}</h1>
+    <div class="listado__acciones">
+      {% if eliminados %}
+      <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn">Ver usuarios no eliminados</a>
+      {% else %}
+      <a href="{{ url_for('usuarios.pagina_principal', eliminados=1) }}" class="btn">Ver usuarios eliminados</a>
+      {% endif %}
+      <a href="{{ url_for('usuarios.formulario_alta') }}" class="btn btn--primario">Nuevo usuario</a>
+    </div>
   </header>
 
   {# filtros de busqueda: todos opcionales y combinables entre si #}
@@ -26,7 +35,7 @@
   {% set sector_sel = request.args.get('sector', '') %}
   {% set hay_filtros = busqueda or correo or dni or estado or rol_sel or sector_sel %}
   {# los mismos valores que CAMPOS_ORDEN del servicio; cualquier otro se ordena por apellido, como hace el servidor #}
-  {% set nombres_orden = {'apellido': 'apellido y nombre', 'correo': 'correo electrónico', 'fecha': 'fecha de creación'} %}
+  {% set nombres_orden = {'apellido': 'apellido y nombre', 'email': 'correo electrónico', 'fecha': 'fecha de creación'} %}
   {% set orden = request.args.get('sort_by') if request.args.get('sort_by') in nombres_orden else 'apellido' %}
   {% set descendente = request.args.get('order') == 'desc' %}
   {# a la izquierda los filtros, a la derecha los resultados; en pantallas angostas se apilan #}
@@ -34,6 +43,8 @@
   {# cantidad de filtros aplicados, para mostrarla en el titulo del panel #}
   {% set n_filtros = [busqueda, correo, dni, estado, rol_sel, sector_sel] | select | list | length %}
   <form method="get" action="{{ url_for('usuarios.pagina_principal') }}" class="buscador" role="search" aria-label="Buscar usuarios">
+    {# al buscar se mantiene la vista de eliminados #}
+    {% if eliminados %}<input type="hidden" name="eliminados" value="1">{% endif %}
     {# abierto por defecto (funciona sin JavaScript); en pantallas angostas el script lo pliega si no hay filtros aplicados #}
     <details class="buscador__panel" id="panel-filtros" open data-aplicados="{{ 'true' if hay_filtros else 'false' }}">
       <summary>Filtros{% if n_filtros %}<span class="buscador__cuenta">{{ n_filtros }}<span class="visually-hidden"> aplicado{{ '' if n_filtros == 1 else 's' }}</span></span>{% endif %}</summary>
@@ -89,7 +100,7 @@
             <label for="ordenar-por">Ordenar por</label>
             <select id="ordenar-por" name="sort_by">
               <option value="apellido">Apellido y nombre</option>
-              <option value="correo" {% if orden == 'correo' %}selected{% endif %}>Correo electrónico</option>
+              <option value="email" {% if orden == 'email' %}selected{% endif %}>Correo electrónico</option>
               <option value="fecha" {% if orden == 'fecha' %}selected{% endif %}>Fecha de creación</option>
             </select>
           </p>
@@ -104,7 +115,7 @@
 
         <p class="buscador__acciones">
           <button type="submit" class="btn btn--primario">Buscar</button>
-          <a href="{{ url_for('usuarios.pagina_principal') }}" class="btn">Limpiar</a>
+          <a href="{{ url_for('usuarios.pagina_principal', eliminados=1 if eliminados else None) }}" class="btn">Limpiar</a>
         </p>
       </div>
     </details>
@@ -112,7 +123,7 @@
 
   <div class="listado__resultados">
   {% if usuarios %}
-  <p class="listado__contador">{{ total }} usuario{{ '' if total == 1 else 's' }}</p>
+  <p class="listado__contador">{{ total }} usuario{{ '' if total == 1 else 's' }}{% if eliminados %} eliminado{{ '' if total == 1 else 's' }}{% endif %}</p>
 
   {% set orden_aria = 'descending' if descendente else 'ascending' %}
   {# la flecha es solo visual: el lector de pantalla recibe el orden por aria-sort #}
@@ -126,7 +137,7 @@
       <thead>
         <tr>
           <th scope="col" {% if orden == 'apellido' %}aria-sort="{{ orden_aria }}"{% endif %}>Apellido y nombre{% if orden == 'apellido' %} {{ flecha }}{% endif %}</th>
-          <th scope="col" {% if orden == 'correo' %}aria-sort="{{ orden_aria }}"{% endif %}>Correo electrónico{% if orden == 'correo' %} {{ flecha }}{% endif %}</th>
+          <th scope="col" {% if orden == 'email' %}aria-sort="{{ orden_aria }}"{% endif %}>Correo electrónico{% if orden == 'email' %} {{ flecha }}{% endif %}</th>
           <th scope="col">DNI</th>
           <th scope="col">Rol</th>
           <th scope="col">Estado</th>
@@ -139,16 +150,20 @@
         {# el Admin no se puede bloquear ni eliminar: no se ofrecen esos botones #}
         {% set es_admin = usuario.tipo_usuario.rol == 'Admin' %}
         {% set nombre_completo = usuario.nombre ~ ' ' ~ usuario.apellido %}
-        <tr{% if usuario.bloqueado %} class="fila-inactiva"{% endif %}>
+        <tr{% if usuario.bloqueado or eliminados %} class="fila-inactiva"{% endif %}>
           <th scope="row"><a href="{{ url_for('usuarios.detalle', id_usuario=usuario.id) }}">{{ usuario.apellido }}, {{ usuario.nombre }}</a></th>
           <td><span class="tabla-usuarios__correo">{{ usuario.correo_electronico }}</span></td>
           {# DNI con puntos de miles, como se escribe en Argentina #}
           <td class="tabla-usuarios__numero">{{ '{:,}'.format(usuario.dni).replace(',', '.') }}</td>
           <td>{{ usuario.tipo_usuario.rol }}</td>
-          <td><span class="estado{% if usuario.bloqueado %} estado--inactivo{% endif %}">{{ 'Inactivo' if usuario.bloqueado else 'Activo' }}</span></td>
+          <td><span class="estado{% if usuario.bloqueado or eliminados %} estado--inactivo{% endif %}">{{ 'Eliminado' if eliminados else ('Inactivo' if usuario.bloqueado else 'Activo') }}</span></td>
           {# en datetime va solo la fecha: isoformat() trae 6 digitos de microsegundos y el validador del W3C acepta hasta 3 #}
           <td class="tabla-usuarios__numero"><time datetime="{{ usuario.created_at.strftime('%Y-%m-%d') }}">{{ usuario.created_at.strftime('%d/%m/%Y') }}</time></td>
           <td>
+            {# un usuario eliminado no se puede modificar, bloquear ni volver a eliminar #}
+            {% if eliminados %}
+            <span class="visually-hidden">Sin acciones disponibles</span><span aria-hidden="true">—</span>
+            {% else %}
             <ul class="acciones">
               <li>
                 <a href="{{ url_for('usuarios.boton_modificar', id_usuario=usuario.id) }}" class="btn">
@@ -176,6 +191,7 @@
               </li>
               {% endif %}
             </ul>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -195,6 +211,8 @@
     {% endif %}
   </nav>
   {% endif %}
+  {% elif eliminados and not hay_filtros %}
+  <p>No hay usuarios eliminados. <a href="{{ url_for('usuarios.pagina_principal') }}">Volver al listado</a>.</p>
   {% elif hay_filtros %}
   <p>No hay usuarios que coincidan con esa búsqueda. Probá con otros filtros o <a href="{{ url_for('usuarios.pagina_principal') }}">mostrá todos</a>.</p>
   {% else %}

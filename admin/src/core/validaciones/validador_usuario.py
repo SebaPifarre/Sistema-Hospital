@@ -17,6 +17,12 @@ class validador_usuario:
         if(usuario is not None and usuario.id != id_usuario):
             raise Conflict(f"Ya existe un usuario con el mail {mail}")
 
+    def validar_dni_unico(dni:int,id_usuario:int=None):
+            usuario = servicio_usuarios.obtener_usuario_dni(dni)
+            if(usuario is not None and usuario.id != id_usuario):
+                raise Conflict(f"Ya existe un usuario con el dni {dni}")
+
+        
     def validar_no_admin(id_usuario:int):
         usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
         # TODO : chequear si esta seedeado de la misma manera

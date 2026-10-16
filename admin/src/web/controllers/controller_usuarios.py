@@ -48,6 +48,7 @@ def dar_de_alta():
     datos = leer_form()
     validador_usuario.validar_campos(datos,True)
     validador_usuario.validar_mail_unico(datos["correo_electronico"])
+    validador_usuario.validar_dni_unico(datos["dni"])
     validador_rol.validar_rol(datos.get("rol_id"))    # si no hay rol, es None
     #  si es jefe de servicio, hay que crearle un perfil personal también
     if servicio_roles.obtener_rol(datos.get("rol_id")).rol.lower() == JEFE_DE_SERVICIO:
@@ -83,6 +84,8 @@ def modificar(id_usuario):
     validador_rol.validar_rol(datos.get("rol_id"))
     if 'correo_electronico' in datos:
         validador_usuario.validar_mail_unico(datos['correo_electronico'], id_usuario)
+    if 'dni' in datos:
+            validador_usuario.validar_dni_unico(datos['dni'], id_usuario)
     servicio_usuarios.actualizar_usuario(id_usuario, datos)
     flash("Usuario modificado correctamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))
@@ -180,6 +183,7 @@ def recibir_configuraciones():
         "estado": {"activo": True, "inactivo": False}.get(request.args.get("estado")),
         "rol_id": request.args.get("rol", type=int),
         "sector_id": request.args.get("sector", type=int),
+        "eliminado": request.args.get("eliminados") == "1",
     }
     sort_by = request.args.get("sort_by", "apellido")
     order = "desc" if request.args.get("order") == "desc" else "asc"
@@ -188,3 +192,4 @@ def recibir_configuraciones():
     usuarios, total = servicio_usuarios.obtener_usuarios_paginados(filtros, sort_by, order, pagina, POR_PAGINA)
     paginas = max(math.ceil(total / POR_PAGINA), 1)
     return pagina, usuarios, total, paginas
+
