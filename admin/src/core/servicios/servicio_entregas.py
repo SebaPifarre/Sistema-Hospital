@@ -1,27 +1,20 @@
 from src.core.modelos.servicios_related.entregas import Entrega
+from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.servicios_related.entregas_personas import EntregasPersonas
-from src.core.servicios.servicio_solicitudes import ServicioSolicitud
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
-from src.core.servicios.servicio_menu import ServicioMenu
+from src.core.servicios.servicio_solicitudes import ServicioSolicitud
+from src.core.modelos.comida_menu_related.menus import Menu
 from src.core.database import db
 from src.core.modelos.servicios_related.solicitudes import Solicitud
-from sqlalchemy import exists, select, update, func, or_
-# + los imports de Entrega, Solicitud, EstadoSolicitud, TipoMenu, entregas_personas, db y servicio_tipo_comida
+from sqlalchemy import exists, select, update, func, or_, cast, Date
+from datetime import date
 
 FILTROS_PERMITIDOS = {
-    # TODO: chequear si esta bien comparar fechas de esta manera
-    'fecha': lambda v: Entrega.created_at == v,
+    'fecha': lambda v: cast(Entrega.created_at, Date) == v,
     'tipo_comida_id': lambda v: Entrega.id_tipo_comida == v,  
-    'sector_id': lambda v: Entrega.sector_id == v,
-    'personal_id': lambda v: Entrega.id_personal_que_recibe == v,
+    'id_sector': lambda v: Entrega.id_sector == v,
     }
 
-FILTROS_RESUMEN = {
-    # TODO: chequear si esta bien comparar fechas de esta manera
-    'fecha': lambda v: Entrega.created_at == v,
-    'tipo_comida_id': lambda v: Entrega.id_tipo_comida == v,  
-    'sector_id': lambda v: Entrega.sector_id == v,
-    }
 
 AUTORIZADO = "autorizado"
 
@@ -63,62 +56,61 @@ class servicio_entregas:
         return entregas_paginadas, total_resultados
 
 
-    def registrar_entrega(datos, id_usuario)->Entrega:
-        datos_entrega = {
-            "usuario_que_entrega": id_usuario,          
-            "id_tipo_comida": datos["id_tipo_comida"], 
-            "id_menu": datos["id_menu"],
-            "id_responsable": datos["id_responsable"],
-            "id_sector": datos["id_sector"],
-        }
-        nueva_entrega = Entrega(**datos_entrega)
+    def registrar_entrega(datos, usuario_que_entrega) -> Entrega:
+        personas = datos["personas"]
+        nueva_entrega = Entrega(
+            usuario_que_entrega=usuario_que_entrega,
+            id_tipo_comida=datos["id_tipo_comida"],
+            id_menu=datos["id_menu"],
+            id_responsable=datos["id_responsable"],
+            id_sector=datos["id_sector"],
+        )
         db.session.add(nueva_entrega)
-        db.session.commit()
+        db.session.flush()    # asigna nueva_entrega.id
+
+        for persona_id in personas:
+            db.session.add(EntregasPersonas(id_entrega=nueva_entrega.id, id_personal=persona_id))
+            # marcar solicitud como entregada (evitar retiro repetido)
+            solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id, datos)
+            solicitud.id_entrega = nueva_entrega.id
+    
+        db.session.commit()  
         return nueva_entrega
     
-    def agregar_personas(entrega_id, personas):
-        for persona_id in personas:
-            datos = {
-                "id_entrega": entrega_id,
-                "id_personal": persona_id,
-            }
-            entrega_persona = EntregasPersonas(**datos)
-            db.session.add(entrega_persona)
-        db.session.commit()
 
 
 
-    def obtener_resumen(fecha, tipo_comida_id, sector_id) -> dict:
+    def obtener_resumen(fecha, tipo_comida_id, id_sector) -> dict:
         # totales autorizados vs entregados, discriminados por tipo de comida y tipo de menu
 
-        cond_solicitud = []
+        cond_solicitud = [Solicitud.borrado_logico == False]
         cond_entrega = []
         if fecha is not None:
             cond_solicitud.append(Solicitud.fecha_para_retiro == fecha)
-            cond_entrega.append(Entrega.fecha == fecha)
+            cond_entrega.append(cast(Entrega.created_at, Date) == fecha)
         if tipo_comida_id is not None:
             cond_solicitud.append(Solicitud.id_tipo_comida == tipo_comida_id)
             cond_entrega.append(Entrega.id_tipo_comida == tipo_comida_id)
-        if sector_id is not None:
-            cond_solicitud.append(Solicitud.id_sector == sector_id)
-            cond_entrega.append(Entrega.sector_id == sector_id)
+        if id_sector is not None:
+            cond_solicitud.append(Solicitud.id_sector == id_sector)
+            cond_entrega.append(Entrega.id_sector == id_sector)
 
         # AUTORIZADAS: una solicitud autorizada = una persona autorizada para esa comida.
         # GROUP BY (comida, menu) y count(*) hace que la base devuelva una fila por cada combinacion
         autorizadas = db.session.execute(
-            select(Solicitud.id_tipo_comida, Solicitud.id_tipo_menu, func.count())
+            select(Solicitud.id_tipo_comida, Solicitud.id_menu, func.count())
             .join(Solicitud.estado)
-            .where(func.lower(Solicitud.estado.nombre) == AUTORIZADO, *cond_solicitud)
-            .group_by(Solicitud.id_tipo_comida, Solicitud.id_tipo_menu)
+            .where(func.lower(Estado.nombre) == AUTORIZADO, *cond_solicitud)
+            .group_by(Solicitud.id_tipo_comida, Solicitud.id_menu)
         ).all()
 
         # ENTREGADAS: se cuentan PERSONAS, no entregas (una entrega puede incluir varias personas),
         # por eso se une con la tabla intermedia y se cuenta sobre ella
         entregadas = db.session.execute(
-            select(Entrega.id_tipo_comida, Entrega.id_tipo_menu, func.count(EntregasPersonas.id_personal))
+            select(Entrega.id_tipo_comida, Entrega.id_menu, func.count(EntregasPersonas.id_personal))
             .join(EntregasPersonas, EntregasPersonas.id_entrega == Entrega.id)
             .where(*cond_entrega)
-            .group_by(Entrega.id_tipo_comida, Entrega.id_tipo_menu)
+            .group_by(Entrega.id_tipo_comida, Entrega.id_menu)
         ).all()
 
         # junto los dos resultados por (comida, menu): una combinacion puede estar en una consulta y no en la otra
@@ -130,7 +122,7 @@ class servicio_entregas:
 
         # nombres para mostrar
         comidas = {c.id: c.tipo for c in ServicioTipoComida.get_all_tipos_de_comida()}
-        menus = {m.id: m.nombre for m in db.session.scalars(select(ServicioMenu)).all()}
+        menus = {m.id: m.nombre for m in db.session.scalars(select(Menu)).all()}
 
         resumen = [
             {

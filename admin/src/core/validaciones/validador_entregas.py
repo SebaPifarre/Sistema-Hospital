@@ -5,10 +5,10 @@ from src.core.servicios.servicio_menu import ServicioMenu
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
-from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity
+from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequest
 from datetime import date
 
-CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "id_menu", "id_responsable", "id_usuario", "id_sector")
+CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "id_menu", "id_responsable", "usuario_que_entrega", "id_sector")
 AUTORIZADO = "autorizado"
 
 class validador_entrega:
@@ -18,23 +18,22 @@ class validador_entrega:
 
     # def validar_filtros(filtros:dict):
 
-    def validar_campos(datos:dict,personas:list):
+    def validar_campos(datos:dict):
         errores=[]
-        if (any(not datos.get(campo) for campo in CAMPOS_NECESARIOS)) or (not personas):
+        if (any(not datos.get(campo) for campo in CAMPOS_NECESARIOS)):
             errores.append("error: todos los campos deben ser completaos")
             raise UnprocessableEntity(errores)
+        if not isinstance(datos["personas"], list) or len(set(datos["personas"])) != len(datos["personas"]):
+            raise UnprocessableEntity(["error: las personas deben ser una lista sin ids repetidos"])
         for persona_id in datos["personas"]:
             if ServicioPersonal.get_personal_by_id(persona_id) is None:
                 errores.append(f"error: no existe el personal con id {persona_id} (solicitud de retiro)")
-        
+               
         if ServicioPersonal.get_personal_by_id(datos["id_responsable"]) is None:
-            errores.append(f"error: no existe un personal con id {datos["id_responsable"]} (responsable a retirar)")
+            errores.append(f"error: no existe un personal con id {datos['id_responsable']} (responsable a retirar)")
         
-        if servicio_usuarios.obtener_usuario_id(datos["id_usuario"]) is None:
-            errores.append(f"error: no existe un usuario con id {datos["id_usuario"]}")
-        
-        if not isinstance(datos["fecha"],date):
-            errores.append("error: la fecha tiene un formato incorrecto")
+        if servicio_usuarios.obtener_usuario_id(datos["usuario_que_entrega"]) is None:
+            errores.append(f"error: no existe un usuario con id {datos['usuario_que_entrega']}")
         
         if ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]) is None:
             errores.append(f"error: no existe un tipo de comida con id {datos["id_tipo_comida"]}")
@@ -43,22 +42,24 @@ class validador_entrega:
             errores.append(f"error: no existe un menu con id {datos["id_menu"]}")
         
         if ServicioSector.get_sector_by_id(datos["id_sector"]) is None:
-            errores.append(f"error: no existe un sector con id {datos["id_sector"]}")
+            errores.append(f"error: no existe un sector con id {datos['id_sector']}")
         
         if errores:
             raise UnprocessableEntity(errores)
 
-    def validar_autorizaciones(datos,personas):
+    def validar_autorizaciones(datos):
+        personas = datos["personas"]
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             # TODO chequear campo
             # chequeo que exista y este autorizada
             if solicitud is None or (solicitud.estado.nombre.lower()!=AUTORIZADO):
-                raise UnprocessableEntity(
+                raise BadRequest(
                     f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada"
                     )
 
-    def validar_no_entregadas(datos,personas):
+    def validar_no_entregadas(datos):
+        personas = datos["personas"]
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             if solicitud.id_entrega is not None:
@@ -74,10 +75,10 @@ class validador_entrega:
     # id_personal=persona.id_personal, 
     # fecha_para_retiro=fecha_hoy, ?
     # id_tipo_comida=entrega.id_tipo_comida, 
-    # id_tipo_menu = entrega.id_tipo_menu
+    # id_menu = entrega.id_menu
     # chequear cuantas horas pasaron ? dejar que lo manejen ellos ? 
     # id_entrega = None para saber que no fue entregada
-    # estado(mapeado) = Autorizada
+    # estado(mapeado) = Autorizado
     # id_sector= entrega.id_sector
 
     # una vez hecha la entrega, tengo que marcar las solicitudes como entregadas

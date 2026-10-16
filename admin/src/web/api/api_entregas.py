@@ -7,6 +7,7 @@ from src.core.servicios.servicio_entregas import servicio_entregas
 from src.core.validaciones.validador_entregas import validador_entrega
 from src.core.validaciones.utils import validar_JSON
 from src.web.controllers.auth import requiere_permiso
+from flask import g
 
 # TODO: generar docstrings
 # TODO: agregar permisos sobre entregas a los roles 
@@ -14,7 +15,7 @@ from src.web.controllers.auth import requiere_permiso
 bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
 POR_PAGINA = 25
 
-CAMPOS_ENTREGA = ("id_tipo_comida", "id_menu", "id_responsable","usuario_que_entrega", "id_sector")
+CAMPOS_ENTREGA = ("id_tipo_comida", "id_menu", "id_responsable","usuario_que_entrega", "id_sector", "personas")
 
 @bp.get("/")
 @requiere_permiso("delivery_index")
@@ -23,10 +24,8 @@ def get_entregas():
     filtros = {
         # si no se ingresa una fecha muestro el día de hoy ? muestro todas?
         "fecha": leer_fecha("fecha") or date.today(),
-        "sector_id": request.args.get("sector_id", type=int),
+        "id_sector": request.args.get("id_sector", type=int),
         "tipo_comida_id": request.args.get("tipo_comida_id", type=int),
-        # se puede recuperar desde la sesión tmb. Si quiero ver las del turno mando None
-        "personal_id": request.args.get("usuario_id", type=int)
     }
     entregas, total = servicio_entregas.obtener_entregas_paginadas(filtros, page, POR_PAGINA)
 
@@ -34,26 +33,24 @@ def get_entregas():
         "total": total,
         "page": page,
         "por_pagina": POR_PAGINA,
-        "entregas": entregas
+        "entregas": [e.to_dict() for e in entregas]
     }), 200
 
-# listo
+
 @bp.post("/")
 @requiere_permiso("delivery_new")
 def post_entrega():
     datos = request.get_json()
     validar_JSON(datos)
-    # separo la lista de personas de los datos de la entrega
-    personas = datos["personas"]
     datos["usuario_que_entrega"] = usuario_actual_id()
     datos = {k: v for k, v in datos.items() if k in CAMPOS_ENTREGA}    # descarto lo que no corresponda
-    validador_entrega.validar_campos(datos,personas)
-    validador_entrega.validar_autorizaciones(datos,personas)
-    validador_entrega.validar_no_entregadas(datos,personas)
+    datos["fecha"] = date.today() 
+    validador_entrega.validar_campos(datos)
+    validador_entrega.validar_autorizaciones(datos)
+    validador_entrega.validar_no_entregadas(datos)
 
     # el servicio completa fecha y hora, y registra todas las personas en una sola operacion
     entrega = servicio_entregas.registrar_entrega(datos, usuario_actual_id())
-    servicio_entregas.agregar_personas(entrega.id,personas)
     return jsonify(mensaje="Entrega registrada exitosamente.", data=entrega.to_dict()), 201
 
 
@@ -62,14 +59,14 @@ def post_entrega():
 def get_resumen():
     fecha = leer_fecha("fecha")
     tipo_comida_id = request.args.get("tipo_comida_id", type=int)
-    sector_id = request.args.get("sector_id", type=int)    # opcional
+    id_sector = request.args.get("id_sector", type=int)    # opcional
     if fecha is None and tipo_comida_id is None:
         fecha = date.today()    # sin parametros: el dia en curso
-    resumen = servicio_entregas.obtener_resumen(fecha, tipo_comida_id, sector_id)
+    resumen = servicio_entregas.obtener_resumen(fecha, tipo_comida_id, id_sector)
     return jsonify(data=resumen), 200
 
 
-# listo
+
 @bp.get("/<int:delivery_id>/")
 @requiere_permiso("delivery_show")
 def get_entrega(delivery_id):
@@ -110,7 +107,7 @@ def leer_fecha(nombre):
         raise BadRequest(f"El parámetro '{nombre}' debe tener formato AAAA-MM-DD.")
 
 def usuario_actual_id():
-    return session.get("usuario_id")
+    return g.usuario.id
 
 def ve_todas_las_entregas():
     # Servicio de Alimentacion (reportes) ve todas; Sector Comedor solo las propias
