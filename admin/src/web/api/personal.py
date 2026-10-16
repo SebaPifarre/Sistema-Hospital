@@ -101,6 +101,7 @@ def eliminar_persona(id_personal):
     """
     Elimina un personal específico, o lo desactiva si tiene pedidos asociados (igual que la app web).
     Tiene que validar que el personal sea del sector del usuario del token.
+    Si tiene pedidos pendientes se desactiva y no se elimina.
     """
     validador.validar_gestion_persona(g.usuario, obtener_persona(id_personal))
     if validador.validar_para_eliminar(id_personal):
@@ -115,16 +116,26 @@ def eliminar_persona(id_personal):
 @bp.get("/personal/tipos")
 @requiere_permiso_api("personal_index")
 def get_tipos_personal():
+    """
+    Obtiene la lista de tipos de personal.
+    """
     return jsonify(data=[{"id": t.id, "nombre": t.nombre} for t in servicio.get_tipos_personal()]), 200
 
 
 @bp.get("/personal/menus")
 @requiere_permiso_api("personal_index")
 def get_menus():
+    """
+    Obtiene la lista de menús disponibles para el personal.
+    """
     return jsonify(data=[{"id": m.id, "nombre": m.name, "descripcion": m.descripcion} for m in servicio.get_menus()]), 200
 
 
 def obtener_persona(id_personal):
+    """
+    Busca un personal usando su id.
+    Es un helper para get/modificar/elminiar-persona
+    """
     persona = servicio.get_personal_by_id(id_personal)
     if persona is None:
         raise NotFound("Persona no encontrada")
@@ -132,6 +143,10 @@ def obtener_persona(id_personal):
 
 
 def leer_cuerpo():
+    """
+    Lee el cuerpo de la solicitud y lo convierte a un diccionario.
+    Helper que usan el crear y modificar persona.
+    """
     cuerpo = request.get_json(silent=True)
     if not isinstance(cuerpo, dict):
         raise BadRequest("Se esperaba un objeto JSON")
