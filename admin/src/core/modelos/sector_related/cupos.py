@@ -28,6 +28,15 @@ class Cupo(BaseModel):
     tipo_de_comida: Mapped["TipoDeComida"] = relationship()
 
     def to_dict(self):
+        """
+        Convierte los datos de un cupo en un diccionario.
+
+        Incluye los ids del sector y del tipo de comida junto con sus nombres.
+
+        Returns:
+            dict: Diccionario con el id del cupo, el sector, el tipo de comida
+                y la cantidad de comensales, sin fecha de creación y modificación.
+        """
         return {
             "id": self.id,
             "id_sector": self.id_sector,

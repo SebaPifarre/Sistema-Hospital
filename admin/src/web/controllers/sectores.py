@@ -14,6 +14,12 @@ logger = logging.getLogger(__name__)
 @bp.get("/")
 @requiere_permiso("sector_index")
 def pagina_principal():
+    """
+    Pagina principal que lista los sectores con filtros, orden y paginacion
+
+    Requiere el permiso sector_index. Pasa los jefes con sector para el filtro
+    y los jefes de cada sector de la pagina para la columna de la tabla
+    """
     pagina, sectores, total, paginas = recibir_configuraciones()
     return render_template("sectores/index.html", sectores=sectores, total=total, pagina=pagina, paginas=paginas, jefes_con_sector=servicio.get_jefes_con_sector(),
                            jefes_por_sector=servicio.get_jefes_por_sector([s.id for s in sectores]))
@@ -22,6 +28,12 @@ def pagina_principal():
 @bp.get("/nuevo/")
 @requiere_permiso("sector_new")
 def formulario_alta():
+    """
+    Muestra el formulario para dar de alta un nuevo sector
+
+    Requiere el permiso sector_new. Pasa solo los jefes de servicio que todavia
+    no tienen sector, porque son los unicos que se pueden asociar
+    """
     jefes = servicio.get_jefes_disponibles()
     return render_template("sectores/form.html", datos=request.form, jefes_disponibles=jefes, accion=url_for("sectores.dar_de_alta"))
 
@@ -29,6 +41,12 @@ def formulario_alta():
 @bp.post("/nuevo/")
 @requiere_permiso("sector_new")
 def dar_de_alta():
+    """
+    Procesa el formulario para dar de alta un nuevo sector
+
+    Requiere el permiso sector_new. Si alguna validacion falla vuelve a mostrar
+    el formulario con lo que se cargo y el error, sino redirige al listado
+    """
     nom, desc = leer_form()
     jefes = leer_jefes()
     try:
@@ -46,6 +64,15 @@ def dar_de_alta():
 @bp.get("<int:id_sector>/modificar/")
 @requiere_permiso("sector_update")
 def boton_modificar(id_sector):
+    """
+    Muestra el formulario para modificar un sector existente
+
+    Requiere el permiso sector_update. Pasa los jefes que ya tiene el sector
+    y los que se le pueden agregar
+
+    Args:
+        id_sector: ID del sector que se desea modificar
+    """
     sector_modificar = servicio.get_sector_by_id(id_sector)
     validar_sector_existente(id_sector)
     return render_template("sectores/form.html", datos=sector_modificar, jefes_actuales=servicio.get_jefes_del_sector(id_sector), jefes_disponibles=servicio.get_jefes_disponibles(), accion=url_for("sectores.modificar", id_sector=id_sector))
@@ -54,6 +81,16 @@ def boton_modificar(id_sector):
 @bp.post("<int:id_sector>/modificar/")
 @requiere_permiso("sector_update")
 def modificar(id_sector):
+    """
+    Procesa el formulario para modificar un sector que ya existe
+
+    Requiere el permiso sector_update. Los jefes que se destildan quedan sin sector.
+    Si alguna validacion falla vuelve a mostrar el formulario con el error,
+    si no redirige al listado
+
+    Args:
+        id_sector: ID del sector que se desea modificar
+    """
     nom, desc = leer_form()
     jefes = leer_jefes()
     try:   # Lo hago aca porque no va a la pagina principal
@@ -74,6 +111,15 @@ def modificar(id_sector):
 @bp.post("<int:id_sector>/eliminar/")
 @requiere_permiso("sector_destroy")
 def eliminar(id_sector):
+    """
+    Procesa el formulario para eliminar un sector existente
+
+    Requiere el permiso sector_destroy. No se puede eliminar si tiene personal,
+    usuarios o pedidos asociados, en ese caso el manejador de errores avisa en el listado
+
+    Args:
+        id_sector: ID del sector que se desea eliminar
+    """
     validar_sector_existente(id_sector)
     validar_personal_asociado(id_sector)
     validar_usuarios_asociados(id_sector)
@@ -86,6 +132,14 @@ def eliminar(id_sector):
 @bp.post("<int:id_sector>/activar")
 @requiere_permiso("sector_update")
 def activar(id_sector):
+    """
+    Activa un sector existente
+
+    Requiere el permiso sector_update
+
+    Args:
+        id_sector: ID del sector que se va a activarr
+    """
     validar_sector_existente(id_sector)
     servicio.activate_sector(id_sector)
     flash("Sector activado correctamente", "success")
@@ -95,6 +149,14 @@ def activar(id_sector):
 @bp.post("<int:id_sector>/desactivar")
 @requiere_permiso("sector_update")
 def desactivar(id_sector):
+    """
+    Desactiva un sector existente
+
+    Requiere el permiso sector_update. No se puede desactivar si tiene usuarios asociados
+
+    Args:
+        id_sector: ID del sector que se desea desactivar
+    """
     validar_sector_existente(id_sector)
     validar_usuarios_asociados(id_sector)
     servicio.deactivate_sector(id_sector)
@@ -108,6 +170,14 @@ def desactivar(id_sector):
 @bp.errorhandler(HTTPException)
 @bp.errorhandler(NotFound)
 def error_HTTP(e):
+    """
+    Manejador de excepciones HTTP de las rutas de sectores
+
+    Muestra el mensaje del error en el listado en vez de una pagina de error
+
+    Args:
+        e: excepcion capturada con el detalle del error
+    """
     flash(e.description, "error")
     logger.warning("Error HTTP %s: %s", e.code, e.description)
     return redirect(url_for("sectores.pagina_principal"))
@@ -115,14 +185,32 @@ def error_HTTP(e):
 
 # metodos
 def leer_form():
+    """
+    Lee el nombre y la descripcion del formulario, le saco los espacioso al principio y al final
+
+    Returns:
+        Una tupla (nombre, descripcion)
+    """
     nom = request.form.get("nombre", "").strip()
     desc = request.form.get("descripcion", "").strip().replace("\r\n", "\n")   # el navegador manda cada salto de linea como dos caracteres
     return nom, desc
 
 def leer_jefes():
+    """
+    Lee los IDs de los jefes tildados en el formulario
+
+    Returns:
+        lista de IDs de jefes de servicio
+    """
     return request.form.getlist("jefes", type=int)
 
 def recibir_configuraciones():
+    """
+    Lee los criterios de busqueda desde los parametros de la URL y busca los sectores
+
+    Returns:
+        Una tupla (pagina, sectores, total, paginas), los parametros del filtro, orden y paginacion
+    """
     criterios = {
         "nombre": request.args.get("nombre", "").strip() or None,
         "activo": {"activo": True, "inactivo": False}.get(request.args.get("estado")),
