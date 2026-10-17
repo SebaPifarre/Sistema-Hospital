@@ -140,7 +140,7 @@ class ResumenService:
             select(columna_agrupador, columna_conteo)
             .join(Personal, Solicitud.id_personal == Personal.id)
             .join(Sector, Personal.sector_id == Sector.id)
-            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
+            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id).where( Solicitud.borrado_logico == False)
         )
 
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
@@ -189,7 +189,7 @@ class ResumenService:
             .join(Personal, Solicitud.id_personal == Personal.id)
             .join(Sector, Personal.sector_id == Sector.id)
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
-            .join(Estado, Solicitud.id_estado == Estado.id) 
+            .join(Estado, Solicitud.id_estado == Estado.id).where( Solicitud.borrado_logico == False)
         )
 
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
