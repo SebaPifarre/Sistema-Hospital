@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, request
 from src.web.api.sectores import bp as sectores
 from src.web.api.cupos_api import bp as cupos
 from src.web.api.personal import bp as personal
+from src.web.api.api_entregas import bp as entregas
 from src.web.api.auth import bp as auth
 from src.web.api.pedido_api import api_pedido_bp as pedidos
 from src.web.api.autorizacion_pedidos_api import api_autorizacion_bp as autorizacion
@@ -21,6 +22,7 @@ api_bp.register_blueprint(pedidos)
 api_bp.register_blueprint(autorizacion)
 api_bp.register_blueprint(resumenes)
 api_bp.register_blueprint(consultas_comidas)
+api_bp.register_blueprint(entregas)
 
 @api_bp.errorhandler(HTTPException)
 @api_bp.errorhandler(NotFound)
