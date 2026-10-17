@@ -1,6 +1,7 @@
 from flask import Blueprint, abort, flash,request, redirect, render_template, session, url_for
 from functools import wraps
 from src.core.servicios.servicio_roles import servicio_roles
+from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.database import db
 from src.core.modelos import Usuario
 from werkzeug.exceptions import HTTPException
@@ -37,7 +38,7 @@ def login_requerido(f):
             return redirect(url_for('auth.login'))
         
         #obtiene el usuario con el id de la sesión.
-        usuario = obtener_usuario_id(session['user_id'])
+        usuario = servicio_usuarios.obtener_usuario_id(session['user_id'])
 
         # si no es admin o esta dado de baja borra la sesión y redirige.
         if not usuario or not usuario_habilitado(usuario) or not es_admin(usuario):
@@ -47,12 +48,6 @@ def login_requerido(f):
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated_function
-
-
-def obtener_usuario_id(usuario_id):
-    # PLACEHOLDER: reemplazar por el servicio de usuarios cuando este implementado
-    return db.session.get(Usuario, usuario_id)
-
 
 def requiere_permiso(*nombres_permisos):
     """
@@ -72,7 +67,7 @@ def requiere_permiso(*nombres_permisos):
                 return redirect(url_for('auth.login'))
             
             usuario_id = session['user_id']
-            usuario = obtener_usuario_id(usuario_id)
+            usuario = servicio_usuarios.obtener_usuario_id(usuario_id)
             
             if not usuario or not usuario_habilitado(usuario):
                 logger.warning("Acceso rechazado: la sesion tiene un usuario invalido (id=%s) (%s %s)", usuario_id, request.method, request.path)
@@ -106,7 +101,7 @@ def login():
 @login_requerido
 def perfil():
     """Muestra los datos del administrador logueado."""
-    usuario = obtener_usuario_id(session['user_id'])
+    usuario = servicio_usuarios.obtener_usuario_id(session['user_id'])
     return render_template('auth/perfil.html', usuario=usuario)
 
 

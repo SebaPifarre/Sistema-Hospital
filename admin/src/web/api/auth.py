@@ -6,7 +6,7 @@ from werkzeug.exceptions import BadRequest, Unauthorized, Forbidden
 from src.core.validaciones.utils import validar_JSON
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
-from src.web.controllers.auth import obtener_usuario_id
+from src.core.servicios.servicio_usuarios import servicio_usuarios
 
 """Autenticación de la API por token.
 
@@ -63,7 +63,7 @@ def usuario_del_token():
         raise Unauthorized("Token inválido")
     
     # busca en la base con user_id y se fija que devuelva un dict, sino None
-    usuario = obtener_usuario_id(contenido.get("user_id")) if isinstance(contenido, dict) else None
+    usuario = servicio_usuarios.obtener_usuario_id(contenido.get("user_id")) if isinstance(contenido, dict) else None
     if usuario is None or not usuario_habilitado(usuario):
         raise Unauthorized("Token inválido")
     return usuario

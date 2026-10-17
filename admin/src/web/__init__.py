@@ -6,7 +6,7 @@ from src.core import database
 from src.web.controllers.controller_usuarios import bp as usuarios_bp
 from src.core.database import db, reset_db
 from sqlalchemy.exc import ProgrammingError
-from src.web.controllers.auth import auth_bp, obtener_usuario_id, login_requerido, es_admin
+from src.web.controllers.auth import auth_bp, login_requerido, es_admin
 from src.config import config
 from src.core.logs import configurar_logs
 import logging
@@ -21,6 +21,7 @@ from src.web.controllers.personal import bp as personal_bp
 from src.web.controllers.menus import bp as menus_bp
 from src.web.controllers.configuraciones import bp as config_bp
 from src.core.servicios.mantenimiento_service import Mantenimiento_Service
+from src.core.servicios.servicio_usuarios import servicio_usuarios
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
@@ -82,7 +83,7 @@ def create_app(env='development', static_folder="../../static"):
              return None    
        #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
            usuario_id = session.get('user_id')
-           usuario = obtener_usuario_id(usuario_id) if usuario_id else None
+           usuario = servicio_usuarios.obtener_usuario_id(usuario_id) if usuario_id else None
            if usuario and not usuario.borrado_logico and es_admin(usuario):
              return None 
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
