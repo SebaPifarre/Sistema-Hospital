@@ -47,7 +47,7 @@ def get_entregas():
     return jsonify({
         "total": total,
         "page": page,
-        "por_pagina": POR_PAGINA,
+        "por_pagina": por_pagina,
         "entregas": [e.to_dict() for e in entregas]
     }), 200
 
