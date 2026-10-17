@@ -1,3 +1,12 @@
+"""Validación y armado de los CSV de importación masiva de personal.
+
+El formato es el de la plantilla que se descarga: columnas ``COLUMNAS`` separadas
+por ``;`` (al leer también se acepta la coma), con un máximo de ``MAX_FILAS`` filas
+y ``MAX_BYTES`` bytes. Acá solo se valida la estructura del archivo; los datos de
+cada fila los valida ``validador_personal``.
+
+Las funciones de lectura lanzan ``BadRequest`` (400) con el motivo si el archivo no cumple.
+"""
 import csv
 import io
 import re
@@ -13,13 +22,27 @@ MAX_FILAS = 1000
 
 
 def plantilla_csv():
-    # la plantilla es el mismo formato, sin filas
+    """Arma la plantilla de importación: el encabezado y ninguna fila.
+
+    Returns:
+        El contenido del CSV, como texto, listo para descargar.
+    """
     return csv_con_filas([])
 
 
 def csv_con_filas(filas):
-    """Arma un CSV con el formato de la plantilla y las filas indicadas (dicts {columna: valor}).
-    Sirve para la plantilla y para devolver las filas que no se pudieron importar."""
+    """Arma un CSV con el formato de la plantilla y las filas indicadas.
+
+    Sirve para la plantilla y para devolver las filas que no se pudieron importar.
+    El texto empieza con la línea ``sep=;`` y con un BOM para que Excel abra bien
+    las columnas y las tildes.
+
+    Args:
+        filas: lista de dicts ``{columna: valor}``. Las columnas que falten quedan vacías.
+
+    Returns:
+        El contenido del CSV, como texto.
+    """
     salida = io.StringIO()
     escritor = csv.writer(salida, delimiter=SEPARADOR, lineterminator="\n")    # pone comillas cuando un valor tiene el separador
     escritor.writerow(COLUMNAS)
@@ -31,8 +54,23 @@ def csv_con_filas(filas):
 
 
 def validar_csv(archivo):
-    """Comprueba que el archivo tenga el formato de la plantilla y devuelve la lista de filas,
-    cada una como dict {columna: valor}. Si el formato no es correcto levanta BadRequest con el motivo."""
+    """Comprueba que el archivo tenga el formato de la plantilla y devuelve sus filas.
+
+    Controla el archivo (extensión, tamaño, codificación), que el encabezado sea
+    el de la plantilla y que cada fila tenga la cantidad de columnas correcta.
+    Las filas vacías se ignoran y los valores se devuelven sin espacios en los extremos.
+
+    Args:
+        archivo: archivo subido (``FileStorage``), o None si no se eligió ninguno.
+
+    Returns:
+        Lista de dicts ``{columna: valor}``, uno por fila, con todo en texto.
+
+    Raises:
+        BadRequest: 400, el archivo no existe, no es un CSV de texto, supera los
+            límites, el encabezado no es el de la plantilla, una fila tiene otra
+            cantidad de columnas o no tiene filas para importar.
+    """
     lector, salteadas = preparar_lectura(decodificar(leer_bytes(archivo)))
 
     encabezado = next(lector, None)
@@ -58,8 +96,20 @@ def validar_csv(archivo):
 
 
 def preparar_lectura(texto):
-    """Devuelve (lector, lineas_salteadas). Saltea la linea 'sep=;' que Excel pone antes del encabezado
-    y elige el separador (; o ,) segun el encabezado, porque Excel guarda con el de su configuracion regional."""
+    """Prepara la lectura del CSV a partir de su texto.
+
+    Saltea la línea ``sep=;`` que Excel pone antes del encabezado y elige el
+    separador (``;`` o ``,``) según el encabezado, porque Excel guarda con el de
+    su configuración regional.
+
+    Args:
+        texto: contenido del archivo, ya decodificado.
+
+    Returns:
+        Tupla ``(lector, lineas_salteadas)``: un ``csv.reader`` posicionado en el
+        encabezado, y la cantidad de líneas salteadas (0 o 1), para informar bien
+        el número de línea en los errores.
+    """
     archivo = io.StringIO(texto)
     salteadas = 0
     posicion = archivo.tell()
@@ -76,6 +126,18 @@ def preparar_lectura(texto):
 
 
 def leer_bytes(archivo):
+    """Controla el archivo subido y devuelve su contenido en bytes.
+
+    Args:
+        archivo: archivo subido (``FileStorage``), o None si no se eligió ninguno.
+
+    Returns:
+        El contenido del archivo.
+
+    Raises:
+        BadRequest: 400, no se eligió archivo, no termina en ``.csv``, supera
+            ``MAX_BYTES`` o parece binario (por ejemplo un ``.xlsx``).
+    """
     if archivo is None or not archivo.filename:
         raise BadRequest("Seleccione un archivo CSV")
     if not archivo.filename.lower().endswith(".csv"):
@@ -89,7 +151,19 @@ def leer_bytes(archivo):
 
 
 def decodificar(contenido):
-    # utf-8 (con o sin BOM) y, si no, el que usa Excel en Windows
+    """Convierte los bytes del archivo en texto.
+
+    Prueba UTF-8 (con o sin BOM) y, si no, cp1252, que es el que usa Excel en Windows.
+
+    Args:
+        contenido: bytes del archivo.
+
+    Returns:
+        El texto del archivo.
+
+    Raises:
+        BadRequest: 400, no se pudo decodificar con ninguna de las dos.
+    """
     for codificacion in ("utf-8-sig", "cp1252"):
         try:
             return contenido.decode(codificacion)
@@ -99,6 +173,16 @@ def decodificar(contenido):
 
 
 def normalizar(texto):
-    """Minusculas, sin tildes y con los espacios ordenados: ' Menú  ' -> 'menu'. Sirve tambien para comparar nombres del catalogo."""
+    """Pasa el texto a minúsculas, sin tildes y con los espacios ordenados.
+
+    Por ejemplo, ``' Menú  '`` pasa a ``'menu'``. Sirve para comparar el encabezado
+    y los nombres del catálogo (tipos, sectores y menús) sin depender de cómo estén escritos.
+
+    Args:
+        texto: texto a normalizar.
+
+    Returns:
+        El texto normalizado.
+    """
     sin_tildes = unicodedata.normalize("NFD", texto).encode("ascii", "ignore").decode()
     return " ".join(sin_tildes.lower().split())
