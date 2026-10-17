@@ -13,21 +13,24 @@ from flask import g
 # TODO: agregar permisos sobre entregas a los roles 
 
 bp = Blueprint("api_deliveries", __name__, url_prefix="/api/deliveries")
-POR_PAGINA = 25
 
 CAMPOS_ENTREGA = ("id_tipo_comida", "id_menu", "id_responsable","usuario_que_entrega", "id_sector", "personas")
+POR_PAGINA_DEFECTO = 25
+POR_PAGINA_MAXIMO = 50
 
 @bp.get("/")
 @requiere_permiso("delivery_index")
 def get_entregas():
-    page = request.args.get('page', 1, type=int)
+    # evito que lleguen valores <= 0 o demasiado altos
+    page = max(request.args.get('page', 1, type=int), 1)
+    por_pagina = min(max(request.args.get('por_pagina', POR_PAGINA_DEFECTO, type=int), 1), POR_PAGINA_MAXIMO)
     filtros = {
         # si no se ingresa una fecha muestro el día de hoy ? muestro todas?
         "fecha": leer_fecha("fecha") or date.today(),
         "id_sector": request.args.get("id_sector", type=int),
         "tipo_comida_id": request.args.get("tipo_comida_id", type=int),
     }
-    entregas, total = servicio_entregas.obtener_entregas_paginadas(filtros, page, POR_PAGINA)
+    entregas, total = servicio_entregas.obtener_entregas_paginadas(filtros, page, por_pagina)
 
     return jsonify({
         "total": total,

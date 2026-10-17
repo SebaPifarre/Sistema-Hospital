@@ -528,13 +528,13 @@ En `admin/src/web/api/consultas_comidas.py` existe un blueprint con prefijo `/ap
 ### Entregas 
  
 Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el prefijo `/api/deliveries`, para el rol **Sector Comedor** (y **Servicio de Alimentación** para consultas y reportes). Permiten registrar la entrega de una o varias comidas en una misma operación, indicando quién las retira, y evitan que se retire dos veces lo mismo. **Fecha, hora y usuario que entrega los completa siempre el servidor**: el cliente no los envía y, si llegan en el cuerpo, se descartan.
- 
-**`GET /api/deliveries/` — Listar entregas**
+
+ **`GET /api/deliveries/` — Listar entregas**
  
 - **Roles:** Sector Comedor y Servicio de Alimentación, con permiso `delivery_index`.
-- **Entrada:** parámetros opcionales `fecha` (formato `AAAA-MM-DD`; por defecto, el día actual), `id_sector`, `tipo_comida_id`, `usuario_id` (entregas realizadas por ese usuario del Sector Comedor) y `page` (por defecto `1`).
-- **Salida:** `total`, `page`, `por_pagina` (25) y `entregas`, con los datos de cada entrega, su responsable y las personas incluidas; HTTP `200`.
-- **Reglas de negocio:** si no se indica fecha se muestran las entregas del día; los resultados se ordenan por fecha de creación. La cantidad por página es fija (25) y no depende de los ajustes del sistema.
+- **Entrada:** parámetros opcionales `fecha` (formato `AAAA-MM-DD`; por defecto, el día actual), `id_sector`, `tipo_comida_id`, `page` (número de página; por defecto `1`) y `por_pagina` (cantidad de elementos por página; por defecto `25`, máximo `100`).
+- **Salida:** `total` (cantidad de entregas que cumplen los filtros), `page` (página actual), `pages` (cantidad de páginas), `por_pagina` y `entregas`, con los datos de cada entrega, su responsable y las personas incluidas; HTTP `200`.
+- **Reglas de negocio:** si no se indica fecha se muestran las entregas del día; los resultados se ordenan por fecha de creación. Los valores de paginación fuera de rango se ajustan: una `page` menor a 1 se toma como 1, y `por_pagina` se limita entre 1 y 50.
 - **Errores:** `400` si la fecha tiene un formato inválido; `401`/`403` por acceso.
 **`POST /api/deliveries/` — Registrar una entrega**
  
