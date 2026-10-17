@@ -91,6 +91,7 @@ El siguiente inventario incluye los archivos del proyecto.
 | `admin/src/core/modelos/sector_related/cupos.py` | Entidad ORM para límites de comensales por sector y comida. |
 | `admin/src/core/modelos/sector_related/sector.py` | Entidad ORM de sectores hospitalarios y sus relaciones. |
 | `admin/src/core/modelos/servicios_related/entregas.py` | Entidad ORM de retiros/entregas. |
+| `admin/src/core/modelos/servicios_related/entregas_personas.py` | Entidad ORM que relaciona cada entrega con las personas incluidas en el retiro. |
 | `admin/src/core/modelos/servicios_related/estados.py` | Entidad ORM de estados de los pedidos. |
 | `admin/src/core/modelos/servicios_related/pedido.py` | Entidad ORM que representa un pedido y sus relaciones. |
 | `admin/src/core/modelos/servicios_related/perioricidad.py` | Entidad ORM de periodicidades de pedidos (nombre conservado del código). |
@@ -107,6 +108,7 @@ El siguiente inventario incluye los archivos del proyecto.
 | Archivo | Función |
 |---|---|
 | `admin/src/core/servicios/consultas_comidas_service.py` | Consultas de comidas autorizadas y consulta por persona/fecha. |
+| `admin/src/core/servicios/servicio_entregas.py` | Listado paginado, detalle y registro de entregas (marca las solicitudes como entregadas) y resumen de comidas autorizadas vs. entregadas. |
 | `admin/src/core/servicios/mantenimiento_service.py` | Lectura y actualización de estado y mensaje de mantenimiento. |
 | `admin/src/core/servicios/paginacion_service.py` | Lectura y modificación de la cantidad global de elementos por página. |
 | `admin/src/core/servicios/resumen_service.py` | Agregaciones de solicitudes y autorizaciones por criterios y agrupamientos. |
@@ -118,6 +120,7 @@ El siguiente inventario incluye los archivos del proyecto.
 | `admin/src/core/servicios/servicio_personal.py` | CRUD lógico, búsqueda paginada y catálogos del personal. |
 | `admin/src/core/servicios/servicio_roles.py` | Consulta de roles y verificación de permisos asociados. |
 | `admin/src/core/servicios/servicio_sectores.py` | CRUD, asignación de jefes, búsqueda paginada y estados de sectores. |
+| `admin/src/core/servicios/servicio_solicitudes.py` | Búsqueda de solicitudes nominadas por persona, fecha, sector, tipo de comida y menú. |
 | `admin/src/core/servicios/servicio_tipo_comida.py` | Consulta del catálogo de desayuno, almuerzo, merienda y cena. |
 | `admin/src/core/servicios/servicio_usuarios.py` | Operaciones sobre usuarios y búsqueda/ordenamiento/paginación. |
 
@@ -132,6 +135,7 @@ El siguiente inventario incluye los archivos del proyecto.
 | `admin/src/core/validaciones/validador_config.py` | Validaciones de entrada y reglas para config. |
 | `admin/src/core/validaciones/validador_csv.py` | Validaciones de entrada y reglas para csv. |
 | `admin/src/core/validaciones/validador_cupo.py` | Validaciones de entrada y reglas para cupo. |
+| `admin/src/core/validaciones/validador_entregas.py` | Validaciones de entrada y reglas para entregas: campos, existencia de referencias, autorización vigente y retiros repetidos. |
 | `admin/src/core/validaciones/validador_pedido.py` | Validaciones de entrada y reglas para pedido. |
 | `admin/src/core/validaciones/validador_personal.py` | Validaciones de entrada y reglas para personal. |
 | `admin/src/core/validaciones/validador_resumen.py` | Validaciones de entrada y reglas para resumen. |
@@ -155,6 +159,7 @@ El siguiente inventario incluye los archivos del proyecto.
 |---|---|
 | `admin/src/web/__init__.py` | Factory create_app: inicialización, blueprints, errores, mantenimiento y comando reset-db. |
 | `admin/src/web/api/api_usuarios.py` | Rutas JSON para CRUD de usuarios. |
+| `admin/src/web/api/api_entregas.py` | Listado, registro y detalle de entregas, y resumen de autorizadas vs. entregadas. |
 | `admin/src/web/api/auth.py` | Login con token firmado, validación Bearer, permisos, datos del usuario y logout. |
 | `admin/src/web/api/autorizacion_pedidos_api.py` | Listado, detalle, autorización y rechazo de pedidos. |
 | `admin/src/web/api/configuraciones.py` | Consulta y modificación JSON de ajustes. |
@@ -521,10 +526,43 @@ En `admin/src/web/api/consultas_comidas.py` existe un blueprint con prefijo `/ap
 
 
 ### Entregas 
-
-La consigna contempla que el **Sector Comedor** consulte autorizaciones y registre la entrega de una o varias comidas, indicando quién las retiró y evitando duplicados. Propone rutas como `GET /api/deliveries`, `POST /api/deliveries`, `GET /api/deliveries/<id>` y `GET /api/deliveries/summary`.
-
-**Estado:** el repositorio incluye modelos relacionados con entregas.**.
+ 
+Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el prefijo `/api/deliveries`, para el rol **Sector Comedor** (y **Servicio de Alimentación** para consultas y reportes). Permiten registrar la entrega de una o varias comidas en una misma operación, indicando quién las retira, y evitan que se retire dos veces lo mismo. **Fecha, hora y usuario que entrega los completa siempre el servidor**: el cliente no los envía y, si llegan en el cuerpo, se descartan.
+ 
+**`GET /api/deliveries/` — Listar entregas**
+ 
+- **Roles:** Sector Comedor y Servicio de Alimentación, con permiso `delivery_index`.
+- **Entrada:** parámetros opcionales `fecha` (formato `AAAA-MM-DD`; por defecto, el día actual), `id_sector`, `tipo_comida_id`, `usuario_id` (entregas realizadas por ese usuario del Sector Comedor) y `page` (por defecto `1`).
+- **Salida:** `total`, `page`, `por_pagina` (25) y `entregas`, con los datos de cada entrega, su responsable y las personas incluidas; HTTP `200`.
+- **Reglas de negocio:** si no se indica fecha se muestran las entregas del día; los resultados se ordenan por fecha de creación. La cantidad por página es fija (25) y no depende de los ajustes del sistema.
+- **Errores:** `400` si la fecha tiene un formato inválido; `401`/`403` por acceso.
+**`POST /api/deliveries/` — Registrar una entrega**
+ 
+- **Roles:** Sector Comedor, con permiso `delivery_new`.
+- **Entrada:** JSON con `personas` (lista de IDs de personal incluidas en el retiro, sin repetidos), `id_tipo_comida`, `id_menu`, `id_responsable` (persona que retira; puede estar entre las incluidas o retirar en representación de otras) e `id_sector`.
+- **Salida:** mensaje de confirmación y `data` con la entrega registrada: fecha y hora, usuario del Sector Comedor que la efectuó, personas incluidas y responsable del retiro; HTTP `201`.
+- **Reglas de negocio:**
+  - Cada persona incluida debe tener una solicitud **autorizada** para el día de hoy, el tipo de comida, el menú y el sector indicados, que todavía no haya sido entregada.
+  - Una entrega tiene un único tipo de comida y menú: para entregar combinaciones distintas hay que registrar varias entregas.
+  - La entrega se registra en una sola operación: se guardan la entrega, las personas y la marca de entrega de cada solicitud, o no se guarda nada.
+  - Las solicitudes quedan asociadas a la entrega, lo que impide retirar la misma comida dos veces.
+- **Errores:** `400` si alguna persona no tiene una solicitud autorizada para esa comida y fecha; `409` si alguna persona ya retiró esa comida; `422` si faltan campos, la lista de personas está vacía o tiene IDs repetidos, o alguna referencia (persona, responsable, tipo de comida, menú o sector) no existe; `401`/`403` por acceso.
+**`GET /api/deliveries/<delivery_id>/` — Obtener una entrega**
+ 
+- **Roles:** Sector Comedor y Servicio de Alimentación, con permiso `delivery_show`.
+- **Entrada:** ID de la entrega en la URL.
+- **Salida:** detalle completo de la entrega; HTTP `200`.
+- **Reglas de negocio:** consulta de una entrega registrada.
+- **Errores:** `404` si no existe; `401`/`403` por acceso.
+**`GET /api/deliveries/summary/` — Resumen de entregas**
+ 
+- **Roles:** Sector Comedor (para ver el total autorizado y entregado durante el día) y Servicio de Alimentación, con permiso `delivery_summary`.
+- **Entrada:** parámetros opcionales `fecha` (`AAAA-MM-DD`), `tipo_comida_id` e `id_sector`.
+- **Salida:** `data` con `fecha`, `resumen` (una fila por tipo de comida y menú, con `tipo_comida_id`, `tipo_comida`, `tipo_menu_id`, `tipo_menu`, `autorizadas` y `entregadas`), `total_autorizadas` y `total_entregadas`; HTTP `200`.
+- **Reglas de negocio:** si no se indica fecha ni tipo de comida, se toma el día actual. Las autorizadas son las solicitudes en estado Autorizado; las entregadas se cuentan **por persona** (una entrega con varias personas suma una por cada una), no por cantidad de entregas. No se consideran registros con borrado lógico.
+- **Errores:** `400` si la fecha tiene un formato inválido; `401`/`403` por acceso.
+**Flujo de entrega:** `GET /api/authorized-meals` (consultar qué comidas están autorizadas) → `POST /api/deliveries/` → validación de campos, autorización vigente y retiros repetidos → registro de la entrega, de las personas incluidas y de la marca de entrega en cada solicitud → respuesta JSON → `GET /api/deliveries/summary/` para seguir el total autorizado vs. entregado del día.
+ 
 
 ### Resúmenes 
 
@@ -543,8 +581,6 @@ La consigna contempla que el **Sector Comedor** consulte autorizaciones y regist
 - **Salida:** datos del resumen de autorizaciones; HTTP `200`.
 - **Reglas de negocio:** consolida información autorizada para seguimiento del circuito.
 - **Errores:** `400`, `401`, `403` o `500`, según la causa.
-
-**Estado de los otros resúmenes:** la consigna propone también `GET /api/summaries/deliveries`.
 
 **`GET /api/summaries/deliveries — Resumen de entregas` **
 
