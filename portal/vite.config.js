@@ -15,4 +15,15 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    host:true,
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:5000', // fuera de Docker no está definida
+        changeOrigin: true,
+      },
+    },
+  },
 })

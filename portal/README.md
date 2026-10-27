@@ -1,38 +1,31 @@
-# portal
+# organizacion del front
 
-This template should help get you started developing with Vue 3 in Vite.
+Todo el código va en `portal/src/`. Afuera solo queda config (`vite.config.js`, `package.json`, `Dockerfile`),
 
-## Recommended IDE Setup
-
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
+```
+src/
+├── main.js          # arranca la aplicaciion
+├── App.vue          # componente raíz
+├── api/             # ecliente HTTP (token, URL, errores) + endpoints que usan varios módulos
+├── router/          # qué URL muestra qué pantalla y qué roles entran (en Vue: router)
+├── stores/          # datos que comparte toda la app: sesión, configuración, mensajes (en Vue: stores)
+├── layours/         # la aprte que no cambia: barra + menú, o kiosco (como el layout.html de Jinja)
+├── componentes/     # cosas generales: tabla, paginador, carga, diálogo de confirmación
+├── utils /          # funciones comunes sin Vue: fechas, validar DNI, constantes
+├── recursos/        # imágenes y CSS global
+├── views/           # partes sueltas: login, mantenimiento, 404 y asi
+└── modules/
+    ├── pedidos/       # Jefe de Servicio
+    ├── autorizacion/  # Servicio de Alimentación
+    ├── entregas/      # Sector Comedor (kiosco)
+    └── reportes/      # Servicio de Alimentación
 ```
 
-### Compile and Hot-Reload for Development
+cada modulo se haria asi
 
-```sh
-npm run dev
 ```
-
-### Compile and Minify for Production
-
-```sh
-npm run build
-```
+modulos/pedidos/
+├── rutas.js       # sus rutas, con los roles que pueden entrar
+├── servicio.js    # sus llamadas a la API
+├── vistas/        # sus pantallas
+└── componentes/   # piezas que usa solo este módulo
