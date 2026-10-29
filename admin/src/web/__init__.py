@@ -3,7 +3,7 @@ from flask import render_template
 from flask_session import Session
 from src.web.handlers import error
 from src.core import database
-from src.web.controllers.controller_usuarios import bp as usuarios_bp
+from src.web.controllers.usuarios import bp as usuarios_bp
 from src.core.database import db, reset_db
 from sqlalchemy.exc import ProgrammingError
 from src.web.controllers.auth import auth_bp, login_requerido, es_admin
