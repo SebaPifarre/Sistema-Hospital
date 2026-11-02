@@ -49,7 +49,7 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por):
          raise ValueError("El rango de fecha ingresado es incoherente")
     
     opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida']
-    opciones_comidas = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena']
+    opciones_comidas = ['desayuno', 'almuerzo', 'merienda', 'cena']
     if agrupar_por not in opciones_agrupacion_validas:
         raise ValueError(f"Parámetro para agrupar invalido, Opciones permitidas: {opciones_agrupacion_validas}")
     if tipo_comida and tipo_comida not in opciones_comidas:
