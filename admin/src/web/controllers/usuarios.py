@@ -69,7 +69,7 @@ def dar_de_alta():
                 # asigno valores por defecto ya que son necesarios para luego modificar el personal
                 "sector_id": usuario.sector_id,
                 "id_tipo_personal" : servicio_tipo_personal.get_tipo_nombre(FIJO).id,
-                "menu_id": ServicioMenu.get_menu_nombre(GENERAL)
+                "menu_id": ServicioMenu.get_menu_nombre(GENERAL).id
             }
             ServicioPersonal.create_personal(**datos_personal)
     
@@ -115,8 +115,7 @@ def modificar(id_usuario):
                                     "apellido": usuario.apellido,
                                     "dni": usuario.dni
                                 }
-        print(type(request.form))
-        validar_persona(request.form, perfil_personal.id)
+        # no valido los datos porque los unicos que modifico ya los valide para usuarios
         ServicioPersonal.modify_personal(perfil_personal.id,**datos_personal)
 
     flash("Usuario modificado correctamente", "success")
