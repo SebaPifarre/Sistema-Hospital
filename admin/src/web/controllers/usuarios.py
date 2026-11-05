@@ -5,9 +5,12 @@ from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_personal import ServicioPersonal
+from src.core.servicios.servicio_tipo_personal import servicio_tipo_personal
+from src.core.servicios.servicio_menu import ServicioMenu
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.validaciones.validador_usuario import validador_usuario
 from src.core.validaciones.validador_rol import validador_rol
+from src.core.validaciones.validador_personal import validar_persona
 
 from src.web.controllers.auth import requiere_permiso
 from src.core.database import db
@@ -20,7 +23,11 @@ import math
 
 bp = Blueprint("usuarios", __name__, url_prefix="/usuarios")
 
-JEFE_DE_SERVICIO = "Jefe de servicio"
+# Nombres seedeados de la BD, actualizar de ser necesario
+JEFE_DE_SERVICIO = "Jefe de Servicio"
+FIJO = "Residente"
+GENERAL = "General"
+
 CAMPOS_ORDENABLES = ("apellido", "correo", "fecha")
 
 # endpoints que muestran el formulario: si fallan, se vuelve a mostrar el formulario con los datos cargados
@@ -50,12 +57,23 @@ def dar_de_alta():
     validador_usuario.validar_mail_unico(datos["correo_electronico"])
     validador_usuario.validar_dni_unico(datos["dni"])
     validador_rol.validar_rol(datos.get("rol_id"))    # si no hay rol, es None
+    usuario = servicio_usuarios.crear_usuario(datos)
     #  si es jefe de servicio, hay que crearle un perfil personal también
-    if servicio_roles.obtener_rol(datos.get("rol_id")).rol.lower() == JEFE_DE_SERVICIO:
+    if servicio_roles.obtener_rol(datos.get("rol_id")).rol == JEFE_DE_SERVICIO:
        # solo crear si todavía no existe el perfil de personal de esa persona
         if ServicioPersonal.get_personal_by_dni(datos.get("dni")) is None:
-            ServicioPersonal.create_personal(datos)
-    servicio_usuarios.crear_usuario(datos)
+            datos_personal = {
+                "nombre": usuario.nombre,
+                "apellido": usuario.apellido,
+                "dni": usuario.dni,
+                # asigno valores por defecto ya que son necesarios para luego modificar el personal
+                "sector_id": usuario.sector_id,
+                "id_tipo_personal" : servicio_tipo_personal.get_tipo_nombre(FIJO).id,
+                "menu_id": ServicioMenu.get_menu_nombre(GENERAL)
+            }
+            ServicioPersonal.create_personal(**datos_personal)
+    
+    
     flash("Usuario creado exitosamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))
 
@@ -71,6 +89,7 @@ def detalle(id_usuario):
 def boton_modificar(id_usuario):
     validador_usuario.validar_id(id_usuario)
     usuario_modificar = servicio_usuarios.obtener_usuario_id(id_usuario)
+
     return render_template("usuarios/form.html", datos=usuario_modificar, roles=servicio_roles.obtener_roles(), accion=url_for("usuarios.modificar", id_usuario=id_usuario))
 
 
@@ -86,7 +105,20 @@ def modificar(id_usuario):
         validador_usuario.validar_mail_unico(datos['correo_electronico'], id_usuario)
     if 'dni' in datos:
             validador_usuario.validar_dni_unico(datos['dni'], id_usuario)
-    servicio_usuarios.actualizar_usuario(id_usuario, datos)
+    usuario = servicio_usuarios.actualizar_usuario(id_usuario, datos)
+    # si es JDS, actualizo su perfil como personal
+    if usuario.tipo_usuario.rol == JEFE_DE_SERVICIO:
+        # asumo que existe su perfil de personal
+        perfil_personal = ServicioPersonal.get_personal_by_dni(usuario.dni)
+        datos_personal =   {
+                                    "nombre": usuario.nombre,
+                                    "apellido": usuario.apellido,
+                                    "dni": usuario.dni
+                                }
+        print(type(request.form))
+        validar_persona(request.form, perfil_personal.id)
+        ServicioPersonal.modify_personal(perfil_personal.id,**datos_personal)
+
     flash("Usuario modificado correctamente", "success")
     return redirect(url_for("usuarios.pagina_principal"))
 
