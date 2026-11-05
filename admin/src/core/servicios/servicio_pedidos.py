@@ -362,8 +362,7 @@ class ServicioPedido:
                         )
 
             session.add(pedido)
-            session.flush() # Ejecuta los INSERT;
-
+            session.flush() # Envía las operaciones pendientes a la base de datos sin confirmar definitivamente la transacción
             session.commit() # Confirma los cambios.
 
             current_app.logger.info(
