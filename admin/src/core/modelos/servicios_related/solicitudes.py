@@ -39,6 +39,7 @@ class Solicitud(BaseModel):
             unique=True, postgresql_where=text("borrado_logico = false"),
         ),
     )
+    orden: Mapped[int] = mapped_column(int, nullable=False) #orden de la solicitud dentro del pedido
 
     id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=False) #fk al sector al que pertenece la solicitud
 
