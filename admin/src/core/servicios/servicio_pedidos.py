@@ -302,7 +302,7 @@ class ServicioPedido:
                 id_comida = mapa_comidas[nom_comida]
 
                 # Agrego la soli a la lista correspondiente.
-                por_comida[id_comida].append(soli)
+                por_comida[id_comida].append(soli) # Como uso append() -> se agregan las solis al final de la listaaaaaa
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
@@ -332,6 +332,7 @@ class ServicioPedido:
 
             # Crear solicitudes por cada combinación de fecha, comida y persona.
             for fecha in self._rango(inicio, fin):
+                orden = 1
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
 
                     # Calcular cuánto del cupo queda.
@@ -358,8 +359,10 @@ class ServicioPedido:
                                 id_estado = id_confirmado,
                                 id_tipo_solicitud = id_regular if es_regular else id_excepcion,
                                 fecha_para_retiro = fecha,
+                                orden = orden
                             )
                         )
+                        orden += 1
 
             session.add(pedido)
             session.flush() # Envía las operaciones pendientes a la base de datos sin confirmar definitivamente la transacción
