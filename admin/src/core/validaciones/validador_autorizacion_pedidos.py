@@ -98,4 +98,4 @@ def validar_rechazo(datos):
     if len(motivo) > 500:
         raise ValueError("El motivo del rechazo no puede superar los 500 caracteres.")
     
-    return motivo if motivo else None
+    return motivo 
