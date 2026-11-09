@@ -495,13 +495,13 @@ class ServicioAutorizacion:
         return self.obtener_detalle(pedido_id)
     
 
-    def rechazar_pedido(self, pedido_id: int, motivo_rechazo: str|None = None) -> dict:
+    def rechazar_pedido(self, pedido_id: int, motivo_rechazo: str) -> dict:
         """
             Rechaza completamente un pedido y todas sus solicitudes nominadas.
 
             Args:
                 pedido_id (int): Identificador del pedido.
-                motivo_rechazo (str | None): Motivo opcional del rechazo.
+                motivo_rechazo (str): Motivo del rechazo.
 
             Returns:
                 dict: Pedido actualizado con sus solicitudes y cantidades.
