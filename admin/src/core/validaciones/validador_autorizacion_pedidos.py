@@ -92,6 +92,15 @@ def validar_rechazo(datos):
     
     if not isinstance(motivo, str):
         raise ValueError("El motivo del rechazo debe ser un texto.")
+
+
+    motivo = motivo.strip()
+
+    if motivo == "":
+        raise ValueError("El motivo de rechazo no puede estar vacío.")
+
+    if not isinstance(motivo, str):
+        raise ValueError("El motivo del rechazo debe ser un texto.")
     
     motivo = motivo.strip()
 

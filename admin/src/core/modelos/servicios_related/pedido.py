@@ -40,7 +40,7 @@ class Pedido(BaseModel):
         back_populates="pedido", cascade="all, delete-orphan"
     )
 
-    motivo_rechazo: Mapped[str | None] = mapped_column(String(500), nullable=False)
+    motivo_rechazo: Mapped[str|None] = mapped_column(String(500), nullable=True)
 
 
     sector: Mapped["Sector"] = relationship("Sector")
@@ -60,6 +60,7 @@ class Pedido(BaseModel):
         
         return {
             "id": self.id,
+            "motivo rechazo:": self.motivo_rechazo,
             "id_sector": self.id_sector,
             "id_estado": self.id_estado,
             "id_periodicidad": self.id_periodicidad,
