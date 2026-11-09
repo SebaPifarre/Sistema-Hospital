@@ -80,7 +80,7 @@ def validar_rechazo(datos):
     """
 
     if datos is None: 
-        return None
+        raise ValueError("Se requiere un cuerpo JSON para el motivo de rechazo.")
 
     if not isinstance(datos, dict):
         raise ValueError("El cuerpo debe ser un objeto JSON.")
@@ -88,7 +88,7 @@ def validar_rechazo(datos):
     motivo = datos.get("motivo_rechazo")
 
     if motivo is None: 
-        return None
+        raise ValueError("Se requiere un motivo de rechazo para rechazar el pedido.")
     
     if not isinstance(motivo, str):
         raise ValueError("El motivo del rechazo debe ser un texto.")
