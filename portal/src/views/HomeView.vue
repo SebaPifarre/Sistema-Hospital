@@ -1,5 +1,7 @@
+<script setup>
+import PersonalView from '../modules/pedidos/views/PersonalView.vue'
+</script>
+
 <template>
-  <main>
-    <h1>Portal - Servicio de Alimentación</h1>
-  </main>
+    <PersonalView />
 </template>
