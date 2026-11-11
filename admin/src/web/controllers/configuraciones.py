@@ -1,6 +1,7 @@
 from src.core.modelos.configuracion.mantenimiento import Mantenimiento
 from src.core.modelos.configuracion.paginacion import Paginacion
 from src.core.servicios.paginacion_service import Paginacion_Service
+from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje
@@ -9,8 +10,7 @@ from src.web.controllers.auth import login_requerido
 import logging
 
 bp= Blueprint("configuracion", __name__, url_prefix="/configuracion")
-servicio_m = Mantenimiento_Service()
-servicio_p = Paginacion_Service()
+servicio = ConfiguracionesService()
 logger = logging.getLogger(__name__)
 
 
@@ -32,11 +32,16 @@ def pagina_principal():
         con el diccionario 'datos' cargado con los valores del sistema.
     """
     datos={}
-    mantenimiento= servicio_m.obtener_config()
-    datos['mensaje_mantenimiento']= mantenimiento.mensaje_mantenimiento
-    datos['mantenimiento_activo'] = mantenimiento.mantenimiento_activo
-    paginacion= servicio_p.obtener_paginacion()
-    datos['elementos_por_pagina']= paginacion.elementos_por_pagina
+    mantenimiento= servicio.obtener_config()
+    paginacion= servicio.obtener_paginacion()
+    horarios = servicio.obtener_horarios_comidas()
+    datos = {
+        "mantenimiento_activo": mantenimiento.mantenimiento_activo,
+        "mensaje_mantenimiento": mantenimiento.mensaje_mantenimiento,
+        "horario_corte_pedido": mantenimiento.horario_corte_pedido,
+        "elementos_por_pagina": paginacion.elementos_por_pagina,
+        "horarios_comidas": horarios
+    }
     return render_template("configuraciones/index.html", datos=datos)
  
 
@@ -59,9 +64,24 @@ def actualizar_config():
     datos['mantenimiento_activo'] = 'mantenimiento_activo' in request.form
     validar_mensaje(datos['mensaje_mantenimiento'])
     validar_cantidad_pag(paginacion)
-    servicio_m.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'])
-    servicio_p.actualizar_paginacion(paginacion)
-    flash("Configuraciones actualizadas", "sucess")
+    horarios_existentes = servicio.obtener_horarios_comidas()
+    horarios_comidas = {}
+    for horario in horarios_existentes:
+        id_comida = horario["id"]
+        horarios_comidas[id_comida] = {
+            "hora_inicio": request.form.get(
+                f"horarios_comidas[{id_comida}][hora_inicio]"
+            ),
+            "hora_fin": request.form.get(
+                f"horarios_comidas[{id_comida}][hora_fin]"
+            )
+        }
+    elementos_por_pagina = request.form.get(
+        "elementos_por_pagina", type=int
+    )
+    servicio.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'], horarios_comidas)
+    servicio.actualizar_paginacion(paginacion)
+    flash("Configuraciones actualizadas", "success")
     return redirect(url_for("configuracion.pagina_principal"))
 
 @bp.errorhandler(ValueError) 

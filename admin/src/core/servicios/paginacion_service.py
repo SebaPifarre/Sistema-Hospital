@@ -70,4 +70,5 @@ class Paginacion_Service():
             db.session.rollback()
             logger.error(f"Error interno al actualizar la configuración de paginación: {str(e)}")
             raise Exception(f"Error interno en la base de datos: {str(e)}")
+
         

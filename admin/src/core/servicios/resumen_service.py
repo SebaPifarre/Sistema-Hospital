@@ -7,6 +7,8 @@ from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.servicios_related.entregas import Entrega
+from src.core.modelos.servicios_related.tipos_solicitud import TipoSolicitud
+from src.core.modelos.comida_menu_related.menus import Menu;
 from datetime import datetime, date
 import logging
 
@@ -19,6 +21,25 @@ class ResumenService:
     de solicitudes y autorizaciones de comidas, aplicando filtros y 
     restricciones de seguridad por rol.
     """
+    def existe_comida(tipo_comida):
+        res=db.session.execute(select(TipoDeComida).where(func.lower(TipoDeComida.tipo)==func.lower(tipo_comida))).first();
+        if res:
+            return True;
+        return False;
+
+    def existe_menu(tipo_menu):
+            res=db.session.execute(select(Menu).where(func.lower(Menu.name)==func.lower(tipo_menu))).first();
+            if res:
+                return True;
+            return False;
+
+    def existe_sector(sector):
+            res=db.session.execute(select(Sector).where(func.lower(Sector.nombre)==func.lower(sector))).first();
+            if res:
+                return True;
+            return False;
+
+
     def _verificar_sector_jefe(self, usuario_id, sector_id):
         """
         Verifica si el usuario autenticado posee el rol de jefe de servicio.
@@ -48,7 +69,7 @@ class ResumenService:
         según el parámetro especificado.
 
         Args:
-            agrupar_por (str): Criterio de agrupación ('semana', 'mes', 'sector', 'tipo_comida', 'dia').
+            agrupar_por (str): Criterio de agrupación ('semana', 'mes', 'sector', 'tipo_comida', 'dia', 'tipo_solicitud').
 
         Returns:
             tuple: Una tupla que contiene:
@@ -67,13 +88,16 @@ class ResumenService:
         elif agrupar_por == 'tipo_comida':
             columna = TipoDeComida.tipo.label('agrupador')
             criterio = TipoDeComida.tipo
+        elif agrupar_por == 'tipo_solicitud':
+            columna = TipoSolicitud.nombre.label('agrupador')
+            criterio = TipoSolicitud.nombre
         else: # 'dia' o por defecto
             columna = Solicitud.fecha_para_retiro.label('agrupador')
             criterio = Solicitud.fecha_para_retiro
             
         return columna, criterio
 
-    def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu):
+    def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, condicion):
      """
         Aplica los filtros de búsqueda y restricciones sobre la consulta de SQLAlchemy.
 
@@ -107,12 +131,14 @@ class ResumenService:
             fecha_hasta = fecha_hasta.date()
         query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
      if tipo_comida:
-        query = query.where(func.lower(TipoDeComida.tipo) == tipo_comida)
+        query = query.where(Solicitud.id_tipo_comida == tipo_comida)
      if tipo_menu:
         query = query.where(Solicitud.id_menu == tipo_menu)
+     if condicion:
+         query = query.where(func.lower(TipoSolicitud.nombre) == func.lower(condicion))
      return query
 
-    def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id):
+    def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id, condicion):
         """
         Genera un resumen consolidado y agrupado de las solicitudes de comidas.
 
@@ -143,7 +169,7 @@ class ResumenService:
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id).where( Solicitud.borrado_logico == False)
         )
 
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, condicion)
         query = query.group_by(criterio_group).order_by(columna_conteo.desc())
 
         resultados = db.session.execute(query).all()
@@ -157,7 +183,7 @@ class ResumenService:
             for fila in resultados
         ]
 
-    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por):
+    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
         """
         Genera un resumen comparativo entre solicitudes totales y autorizadas, agrupadas por criterio.
 
@@ -189,10 +215,10 @@ class ResumenService:
             .join(Personal, Solicitud.id_personal == Personal.id)
             .join(Sector, Personal.sector_id == Sector.id)
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
-            .join(Estado, Solicitud.id_estado == Estado.id).where( Solicitud.borrado_logico == False)
+            .join(Estado, Solicitud.id_estado == Estado.id).join(TipoSolicitud, Solicitud.id_tipo_solicitud == TipoSolicitud.id).where( Solicitud.borrado_logico == False)
         )
 
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu,condicion)
         query = query.group_by(criterio_group).order_by(criterio_group)
 
         resultados = db.session.execute(query).all()
@@ -212,7 +238,7 @@ class ResumenService:
 
         return resumen_final
     
-    def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por):
+    def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
         """
         Genera un resumen comparativo entre solicitudes autorizadas y entregadas, agrupadas por criterio.
 
@@ -250,7 +276,7 @@ class ResumenService:
             .where(Solicitud.borrado_logico == False, func.lower(Estado.nombre) == 'autorizado')
         )
 
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, condicion)
         query = query.group_by(criterio_group).order_by(criterio_group)
 
         resultados = db.session.execute(query).all()

@@ -26,7 +26,50 @@
 
                         <hr>
 
-                        
+                        <h5 class="text-primary">Horarios de comidas</h5>
+                        <p class="form-text">
+                         Configurá los horarios de inicio y finalización de cada comida.
+                        </p>
+
+                     {% for horario in datos.horarios_comidas %}
+                     <div class="mb-3">
+                         <h6 class="fw-bold">{{ horario.nombre }}</h6>
+
+                    <input type="hidden"
+                        name="horarios_comidas[{{ horario.id }}][id]"
+                        value="{{ horario.id }}">
+
+                    <div class="row">
+                    <div class="col-md-6">
+                        <label for="inicio_{{ horario.id }}" class="form-label">
+                         Hora de inicio
+                         </label>
+
+                    <input type="time"
+                           class="form-control"
+                        id="inicio_{{ horario.id }}"
+                        name="horarios_comidas[{{ horario.id }}][hora_inicio]"
+                        value="{{ horario.hora_inicio }}"
+                        required>
+                 </div>
+
+                <div class="col-md-6">
+                 <label for="fin_{{ horario.id }}" class="form-label">
+                    Hora de finalización
+                         </label>
+
+                            <input type="time"
+                                 class="form-control"
+                                 id="fin_{{ horario.id }}"
+                                 name="horarios_comidas[{{ horario.id }}][hora_fin]"
+                                 value="{{ horario.hora_fin }}"
+                                 required>
+                             </div>
+                            </div>
+                          </div>
+                    {% endfor %}
+
+                        <hr>   
                         <h5 class="text-danger ">Zona de Mantenimiento</h5>
                         
                         <div class="mb-3 form-check form-switch">
@@ -42,6 +85,11 @@
                             <label for="mensaje_mantenimiento" class="form-label fw-bold">Mensaje público de mantenimiento</label>
                             <textarea class="form-control" id="mensaje_mantenimiento" name="mensaje_mantenimiento" rows="3" required>{{ datos.mensaje_mantenimiento }}</textarea>
                             <div class="form-text">Este mensaje se mostrará en pantalla a cualquier usuario que intente ingresar mientras el sitio esté deshabilitado.</div>
+                        </div>
+
+                        <div>
+                            <label for="horario_corte_pedido" class="form-label fw-bold">Horario de corte de pedidos</label>
+                            <input type="time" class="form-control" id="horario_corte_pedido" name="horario_corte_pedido" value="{{ datos.horario_corte_pedido }}" required>
                         </div>
 
                        
