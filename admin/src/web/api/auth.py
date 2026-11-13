@@ -12,6 +12,7 @@ from src.core.validaciones.utils import validar_JSON
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
 from src.core.servicios.servicio_usuarios import servicio_usuarios
+from src.core.servicios.servicio_sectores import ServicioSector
 
 """Autenticación de la API con JWT (Flask-JWT-Extended).
 
@@ -82,14 +83,18 @@ def usuario_del_token():
 def datos_usuario(u):
     """
     Datos del usuario que se devuelven al cliente (login y /me).
+    Incluye el nombre del sector para mostrarlo en la barra del portal
+    (solo los Jefes de Servicio tienen sector; los demás reciben None).
     """
+    sector = ServicioSector.get_sector_by_id(u.sector_id) if u.sector_id else None
     return {
         "id": u.id,
         "nombre": u.nombre,
         "apellido": u.apellido,
         "email": u.correo_electronico,
         "rol": u.tipo_usuario.rol,
-        "sector_id": u.sector_id
+        "sector_id": u.sector_id,
+        "sector": sector.nombre if sector else None
     }
 
 

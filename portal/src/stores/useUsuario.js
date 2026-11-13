@@ -16,8 +16,9 @@ import { useAuthStore } from './auth'
  *
  * @example
  * import { useUsuario } from '@/stores/useUsuario'
+ * import { ROLES } from '@/utils/roles'
  * const { nombre, sectorId, tieneRol } = useUsuario()
- * if (tieneRol('Servicio de Alimentación')) { ... }
+ * if (tieneRol(ROLES.SERVICIO_ALIMENTACION)) { ... }
  *
  * @returns {{
  *   logueado: import('vue').ComputedRef<boolean>,
@@ -26,6 +27,7 @@ import { useAuthStore } from './auth'
  *   email: import('vue').ComputedRef<string|undefined>,
  *   rol: import('vue').ComputedRef<string|undefined>,
  *   sectorId: import('vue').ComputedRef<number|null|undefined>,
+ *   sector: import('vue').ComputedRef<string|null|undefined>,
  *   tieneRol: (...roles: string[]) => boolean
  * }} los datos del usuario (undefined si no hay sesión) y tieneRol, que indica
  *   si el rol del usuario es alguno de los recibidos.
@@ -40,6 +42,7 @@ export function useUsuario() {
     email: computed(() => auth.usuario?.email),
     rol: computed(() => auth.usuario?.rol),
     sectorId: computed(() => auth.usuario?.sector_id),
+    sector: computed(() => auth.usuario?.sector),
     tieneRol: (...roles) => roles.includes(auth.usuario?.rol),
   }
 }
