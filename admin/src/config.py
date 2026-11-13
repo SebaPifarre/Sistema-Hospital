@@ -23,15 +23,17 @@ class Config:
     # --- JWT de la API (Flask-JWT-Extended) ---
     # clave que firma y verifica los JWT. Si no esta definida, la extension usa SECRET_KEY
     JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
-    # donde se busca el token: la cookie (portal Vue) o el header Authorization: Bearer (curl, Postman)
-    # tengo que preguntar a josué si dejamos las dos o no
-    JWT_TOKEN_LOCATION = ['headers', 'cookies']
+    # el token viaja solo en la cookie HttpOnly: JavaScript no lo puede leer (mitiga XSS).
+    # No se acepta el header Authorization: Bearer
+    JWT_TOKEN_LOCATION = ['cookies']
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
     JWT_ACCESS_COOKIE_PATH = '/api/'
     JWT_COOKIE_SAMESITE = 'Lax'
     # False: la cookie lleva fecha de expiracion (la misma que el token)
     JWT_SESSION_COOKIE = False
-    # cuando el token viene por cookie, POST/PUT/PATCH/DELETE exigen el header X-CSRF-TOKEN
+    # protección CSRF: POST/PUT/PATCH/DELETE exigen el header X-CSRF-TOKEN con el valor de la
+    # cookie csrf_access_token. Es necesaria porque el navegador manda la cookie del token solo,
+    # aunque el request lo arme otro sitio
     JWT_COOKIE_CSRF_PROTECT = True
     # True solo con HTTPS (ver ProductionConfig): con HTTP el navegador no guardaria la cookie
     JWT_COOKIE_SECURE = False

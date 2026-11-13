@@ -17,14 +17,14 @@ from src.core.servicios.servicio_sectores import ServicioSector
 """Autenticación de la API con JWT (Flask-JWT-Extended).
 
 El login crea un JWT firmado que lleva el id del usuario y su vencimiento, y lo
-manda al cliente de dos formas:
+manda al cliente solo en una cookie HttpOnly: el navegador la devuelve sola y
+JavaScript no puede leerla. El token no va en el cuerpo de la respuesta ni se
+acepta en el header Authorization.
 
-- en una cookie HttpOnly (el portal Vue): el navegador la devuelve sola y
-  JavaScript no puede leerla. Junto con ella va la cookie ``csrf_access_token``,
-  que sí es legible: en POST/PUT/PATCH/DELETE el cliente tiene que mandar su
-  valor en el header ``X-CSRF-TOKEN``.
-- en el cuerpo de la respuesta, para clientes que no son un navegador (curl,
-  Postman), que lo mandan en el header ``Authorization: Bearer <token>``.
+Junto con ella va la cookie ``csrf_access_token``, que sí es legible: en
+POST/PUT/PATCH/DELETE el cliente tiene que mandar su valor en el header
+``X-CSRF-TOKEN``. Así un sitio externo, que puede hacer que el navegador mande
+la cookie pero no puede leerla, no puede hacer requests en nombre del usuario.
 
 La configuración está en config.py (variables JWT_*).
 
@@ -51,9 +51,9 @@ def crear_token(usuario):
 
 def usuario_del_token():
     """
-    Convierte el JWT de la request (cookie o header Authorization) en un usuario autenticado.
+    Convierte el JWT de la cookie de la request en un usuario autenticado.
     Lanza 401 si falta el token, está mal formado, la firma no coincide, expiró,
-    falta el token CSRF (cuando vino por cookie), o el usuario ya no existe o no está habilitado.
+    falta el token CSRF, o el usuario ya no existe o no está habilitado.
 
     Las excepciones de la extensión se traducen a Unauthorized para que salgan
     con el mismo formato JSON que el resto de los errores de la API.
@@ -63,7 +63,7 @@ def usuario_del_token():
     except ExpiredSignatureError:
         raise Unauthorized("El token expiró")
     except NoAuthorizationError:
-        raise Unauthorized("Falta el token de acceso (cookie de sesión o header Authorization: Bearer <token>)")
+        raise Unauthorized("No hay una sesión iniciada (falta la cookie de sesión)")
     except CSRFError:
         raise Unauthorized("Falta el token CSRF o no coincide (header X-CSRF-TOKEN)")
     except (JWTExtendedException, PyJWTError):
@@ -146,7 +146,8 @@ def login():
     """
     Recibe request con email y password, valida las credenciales y
     crea el token de acceso.
-    El token va en la cookie HttpOnly (más la cookie CSRF) y también en el cuerpo.
+    El token va solo en la cookie HttpOnly (más la cookie CSRF); el cuerpo trae
+    los datos del usuario y cuántos segundos dura la sesión.
     Devuelve 400 si faltan datos, 401 si las credenciales no sirven.
     """
     datos = request.get_json(silent=True)
@@ -157,8 +158,6 @@ def login():
     # Estó tengo que ver todavía porque varía en un caso en particular.
     expira_en = int(current_app.config["JWT_ACCESS_TOKEN_EXPIRES"].total_seconds())
     respuesta = jsonify(data={
-        "token": token,
-        "tipo": "Bearer",
         "expira_en": expira_en,
         "usuario": datos_usuario(usuario),
     })
@@ -175,8 +174,8 @@ def login():
 def logout():
     """
     Cierra la sesión del usuario actual: borra las cookies del JWT y del CSRF.
-    El servidor no guarda los tokens, así que un token que se mandaba por header
-    sigue siendo válido hasta que expire; ese cliente tiene que descartarlo.
+    El servidor no guarda los tokens: si alguien copió el token antes del logout,
+    sigue siendo válido hasta que expire.
     """
     respuesta = jsonify(mensaje="Sesión cerrada")
     unset_jwt_cookies(respuesta)
