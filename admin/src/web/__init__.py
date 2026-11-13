@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 server_session = Session()
 from src.config import config
 from src.web.api.init import api_bp
+from src.web.api.auth import jwt
 from src.web.controllers.sectores import bp as sectores_bp
 from src.web.controllers.personal import bp as personal_bp
 from src.web.controllers.menus import bp as menus_bp
@@ -32,6 +33,7 @@ def create_app(env='development', static_folder="../../static"):
 
     database.init_app(app)
     server_session.init_app(app)
+    jwt.init_app(app)   # JWT de la API
 
     with app.app_context():   # Esto es para probar el deploy
         try:
