@@ -157,7 +157,9 @@ def login():
         "expira_en": expira_en,
         "usuario": datos_usuario(usuario),
     })
-    set_access_cookies(respuesta, token)    # cookie HttpOnly con el JWT + cookie csrf_access_token
+    # cookie HttpOnly con el JWT + cookie csrf_access_token. max_age: que las cookies venzan junto con
+    # el token (con JWT_SESSION_COOKIE = False la extension les pone un año por defecto)
+    set_access_cookies(respuesta, token, max_age=expira_en)
 
     logger.info("Login API exitoso (usuario=%s)", usuario.id)
     return respuesta, 200
