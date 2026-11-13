@@ -16,7 +16,8 @@ dependencies = [
     "flask-session (>=0.8.0,<0.9.0)",
     "sqlalchemy (>=2.1.3,<3.0.0)",
     "bcrypt (>=5.0.0,<6.0.0)",
-    "marshmallow (>=4.3.1,<5.0.0)"
+    "marshmallow (>=4.3.1,<5.0.0)",
+    "flask-jwt-extended (>=4.7.4,<5.0.0) ; python_version >= \"3.12\" and python_version < \"4\""
 ]
 
 [tool.poetry]
