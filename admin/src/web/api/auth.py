@@ -1,18 +1,31 @@
 import logging
 from functools import wraps
 from flask import Blueprint, request, jsonify, current_app, g
-from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
+from flask_jwt_extended import (
+    JWTManager, create_access_token, verify_jwt_in_request, get_jwt_identity,
+    set_access_cookies, unset_jwt_cookies,
+)
+from flask_jwt_extended.exceptions import JWTExtendedException, NoAuthorizationError, CSRFError
+from jwt.exceptions import PyJWTError, ExpiredSignatureError
 from werkzeug.exceptions import BadRequest, Unauthorized, Forbidden
 from src.core.validaciones.utils import validar_JSON
 from src.core.servicios.servicio_roles import servicio_roles
 from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 
-"""Autenticación de la API por token.
+"""Autenticación de la API con JWT (Flask-JWT-Extended).
 
-El login devuelve un token y el resto de la API lo recibe en el header
-``Authorization: Bearer <token>``. El token se firma con SECRET_KEY 
-e incluye su fecha, así que expira solo.
+El login crea un JWT firmado que lleva el id del usuario y su vencimiento, y lo
+manda al cliente de dos formas:
+
+- en una cookie HttpOnly (el portal Vue): el navegador la devuelve sola y
+  JavaScript no puede leerla. Junto con ella va la cookie ``csrf_access_token``,
+  que sí es legible: en POST/PUT/PATCH/DELETE el cliente tiene que mandar su
+  valor en el header ``X-CSRF-TOKEN``.
+- en el cuerpo de la respuesta, para clientes que no son un navegador (curl,
+  Postman), que lo mandan en el header ``Authorization: Bearer <token>``.
+
+La configuración está en config.py (variables JWT_*).
 
 Se registra dentro de api_bp para que los errores salgan como JSON:
 api_bp.register_blueprint(auth.bp)
@@ -23,50 +36,61 @@ logger = logging.getLogger(__name__)
 
 bp = Blueprint("api_auth", __name__, url_prefix="/auth")
 
-TOKEN_EXPIRA_SEGUNDOS = 3600    # igual que la duracion de la sesion de la app web
-
-
-def serializador():
-    """
-    Crea el objeto que firma y verifica los tokens de la API configurado con
-    secret_key.
-
-    salt="api-auth" separa los tokens de la API de cualquier otra cosa
-    firmada con la misma secret_key
-    """
-    return URLSafeTimedSerializer(current_app.secret_key, salt="api-auth")
+jwt = JWTManager()    # se inicializa en create_app con jwt.init_app(app)
 
 
 def crear_token(usuario):
     """
-    Devuleve un token firmado que identifica al usuario y expira solo
+    Devuelve un JWT firmado que identifica al usuario y expira solo.
+    Adentro va solo el id (campo "sub"); el contenido de un JWT se puede leer,
+    así que no hay que poner datos sensibles.
     """
-    return serializador().dumps({"user_id": usuario.id})
+    return create_access_token(identity=str(usuario.id))    # la extension exige que identity sea texto
 
 
 def usuario_del_token():
     """
-    Convierte el header de la request en un usuario autenticado.
-    Lanza 401 si falta el header, el token esta mal formado, la firma no coincide,
-    expiro, o el usuario ya no existe.
+    Convierte el JWT de la request (cookie o header Authorization) en un usuario autenticado.
+    Lanza 401 si falta el token, está mal formado, la firma no coincide, expiró,
+    falta el token CSRF (cuando vino por cookie), o el usuario ya no existe o no está habilitado.
+
+    Las excepciones de la extensión se traducen a Unauthorized para que salgan
+    con el mismo formato JSON que el resto de los errores de la API.
     """
-    
-    encabezado = request.headers.get("Authorization", "")
-    esquema, _, token = encabezado.partition(" ")
-    if esquema.lower() != "bearer" or not token.strip():
-        raise Unauthorized("Falta el token de acceso (header Authorization: Bearer <token>)")
     try:
-        contenido = serializador().loads(token.strip(), max_age=TOKEN_EXPIRA_SEGUNDOS)
-    except SignatureExpired:
+        verify_jwt_in_request()    # busca el token, verifica firma, vencimiento y CSRF
+    except ExpiredSignatureError:
         raise Unauthorized("El token expiró")
-    except BadSignature:
+    except NoAuthorizationError:
+        raise Unauthorized("Falta el token de acceso (cookie de sesión o header Authorization: Bearer <token>)")
+    except CSRFError:
+        raise Unauthorized("Falta el token CSRF o no coincide (header X-CSRF-TOKEN)")
+    except (JWTExtendedException, PyJWTError):
         raise Unauthorized("Token inválido")
-    
-    # busca en la base con user_id y se fija que devuelva un dict, sino None
-    usuario = servicio_usuarios.obtener_usuario_id(contenido.get("user_id")) if isinstance(contenido, dict) else None
+
+    try:
+        id_usuario = int(get_jwt_identity())
+    except (TypeError, ValueError):
+        raise Unauthorized("Token inválido")
+
+    usuario = servicio_usuarios.obtener_usuario_id(id_usuario)
     if usuario is None or not usuario_habilitado(usuario):
         raise Unauthorized("Token inválido")
     return usuario
+
+
+def datos_usuario(u):
+    """
+    Datos del usuario que se devuelven al cliente (login y /me).
+    """
+    return {
+        "id": u.id,
+        "nombre": u.nombre,
+        "apellido": u.apellido,
+        "email": u.correo_electronico,
+        "rol": u.tipo_usuario.rol,
+        "sector_id": u.sector_id
+    }
 
 
 def requiere_token(f):
@@ -109,15 +133,7 @@ def info():
     """
     Devuleve los datos del usuario autenticado en el token.
     """
-    u = g.usuario
-    return jsonify(data={
-        "id": u.id,
-        "nombre": u.nombre,
-        "apellido": u.apellido,
-        "email": u.correo_electronico,
-        "rol": u.tipo_usuario.rol,
-        "sector_id": u.sector_id
-    }), 200
+    return jsonify(data=datos_usuario(g.usuario)), 200
 
 
 @bp.post("/login")
@@ -125,24 +141,38 @@ def login():
     """
     Recibe request con email y password, valida las credenciales y
     crea el token de acceso.
+    El token va en la cookie HttpOnly (más la cookie CSRF) y también en el cuerpo.
     Devuelve 400 si faltan datos, 401 si las credenciales no sirven.
     """
     datos = request.get_json(silent=True)
     validar_JSON(datos)
     usuario = validar_credenciales(datos.get("email"), datos.get("password"))    # 400 si faltan datos, 401 si no sirven
 
+    token = crear_token(usuario)
+    # Estó tengo que ver todavía porque varía en un caso en particular.
+    expira_en = int(current_app.config["JWT_ACCESS_TOKEN_EXPIRES"].total_seconds())
+    respuesta = jsonify(data={
+        "token": token,
+        "tipo": "Bearer",
+        "expira_en": expira_en,
+        "usuario": datos_usuario(usuario),
+    })
+    set_access_cookies(respuesta, token)    # cookie HttpOnly con el JWT + cookie csrf_access_token
+
     logger.info("Login API exitoso (usuario=%s)", usuario.id)
-    return jsonify(data={"token": crear_token(usuario), "tipo": "Bearer", "expira_en": TOKEN_EXPIRA_SEGUNDOS}), 200
+    return respuesta, 200
 
 
 @bp.post("/logout")
 @requiere_token
 def logout():
     """
-    Cierra la sesión del usuario actual.
-    Medio que no hace nada porque el token expira solo.
-    Para esta etapa se deja así.
+    Cierra la sesión del usuario actual: borra las cookies del JWT y del CSRF.
+    El servidor no guarda los tokens, así que un token que se mandaba por header
+    sigue siendo válido hasta que expire; ese cliente tiene que descartarlo.
     """
+    respuesta = jsonify(mensaje="Sesión cerrada")
+    unset_jwt_cookies(respuesta)
     logger.info("Sesion API cerrada (usuario=%s)", g.usuario.id)
-    return jsonify(mensaje="Sesión cerrada"), 200
+    return respuesta, 200
 
