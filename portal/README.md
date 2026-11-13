@@ -21,6 +21,8 @@ src/
     └── reportes/      # Servicio de Alimentación
 ```
 
+Cómo conectar un módulo con la API, la sesión y el layout: ver [GUIA-CLIENTE.md](GUIA-CLIENTE.md).
+
 cada modulo se haria asi
 
 ```
