@@ -17,6 +17,10 @@ import { useAuthStore } from '@/stores/auth'
 
 const METODOS_CON_CSRF = ['post', 'put', 'patch', 'delete']
 
+// un 401 en estas rutas no redirige: en el login son credenciales incorrectas (las muestra
+// el formulario) y /auth/me lo llama el guard del router, que ya decide a dónde ir
+const RUTAS_SIN_REDIRECCION = ['/auth/login', '/auth/me']
+
 const cliente = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   withCredentials: true, // que viajen las cookies aunque la API esté en otro origen
@@ -57,8 +61,8 @@ function agregarCsrf(config) {
  * El detalle sale del cuerpo de la respuesta (formato de la API: { error, detalle };
  * algunos endpoints todavía responden { error: "mensaje" }). Si no hubo respuesta
  * del servidor, el status es 0. Ante un 401 limpia la sesión local y redirige al
- * login guardando la ruta actual para volver después; un 401 del propio login no
- * redirige, porque son credenciales incorrectas que muestra el formulario.
+ * login guardando la ruta actual para volver después, salvo en las rutas de
+ * RUTAS_SIN_REDIRECCION.
  *
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
  * @returns {Promise<never>} siempre rechazada.
@@ -72,11 +76,11 @@ function manejarError(error) {
     (typeof cuerpo?.error === 'string' ? cuerpo.error : null) ??
     (status === 0 ? 'No se pudo conectar con el servidor' : 'Ocurrió un error inesperado')
 
-  const esLogin = error.config?.url?.endsWith('/auth/login')
-  if (status === 401 && !esLogin) {
+  if (status === 401) {
     useAuthStore().limpiar()
+    const redirigir = !RUTAS_SIN_REDIRECCION.includes(error.config?.url)
     const actual = router.currentRoute.value
-    if (router.hasRoute('login') && actual.name !== 'login') {
+    if (redirigir && actual.name !== 'login') {
       router.push({ name: 'login', query: { volver: actual.fullPath } })
     }
   }

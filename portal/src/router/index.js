@@ -1,15 +1,42 @@
+/**
+ * Rutas del portal.
+ *
+ * Las pantallas con sesión van como hijas de LayoutPrincipal (barra superior). Cada
+ * módulo agrega las suyas importando su rutas.js y sumándolo a "children", con
+ * meta.roles indicando qué roles pueden entrar (usar las constantes de utils/roles).
+ * El login es la única ruta pública.
+ */
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
+import { protegerRutas } from './guards'
+import LayoutPrincipal from '@/layouts/LayoutPrincipal.vue'
+import HomeView from '@/views/HomeView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { publica: true },
+    },
+    {
       path: '/',
-      name: 'home',
-      component: HomeView,
+      name: 'portal',
+      component: LayoutPrincipal,
+      children: [
+        { path: '', name: 'inicio', component: HomeView },
+        {
+          path: 'acceso-denegado',
+          name: 'acceso-denegado',
+          component: () => import('@/views/AccesoDenegadoView.vue'),
+        },
+        // ...rutasPedidos, ...rutasAutorizacion, ...rutasEntregas, ...rutasReportes
+      ],
     },
   ],
 })
+
+protegerRutas(router)
 
 export default router

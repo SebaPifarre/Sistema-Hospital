@@ -12,10 +12,11 @@
  */
 import { defineStore } from 'pinia'
 import cliente from '@/api/cliente'
+import { ROLES_PORTAL } from '@/utils/roles'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    usuario: null, // { id, nombre, apellido, email, rol, sector_id }
+    usuario: null, // { id, nombre, apellido, email, rol, sector_id, sector }
   }),
 
   getters: {
@@ -33,16 +34,23 @@ export const useAuthStore = defineStore('auth', {
      * Inicia sesión con email y contraseña y carga los datos del usuario.
      *
      * El servidor responde con las cookies de la sesión (el JWT y la del CSRF);
-     * después se piden los datos del usuario a /api/auth/me.
+     * después se piden los datos del usuario a /api/auth/me. Solo pueden entrar al
+     * portal los roles de ROLES_PORTAL: con cualquier otro (el Admin) se cierra la
+     * sesión recién creada.
      *
      * @param {string} email - email ingresado.
      * @param {string} password - contraseña ingresada.
      * @returns {Promise<void>}
-     * @throws {{status: number, detalle: string}} 400 si faltan datos, 401 si las credenciales no sirven.
+     * @throws {{status: number, detalle: string}} 400 si faltan datos, 401 si las
+     *   credenciales no sirven, 403 si el rol no puede usar el portal.
      */
     async login(email, password) {
       await cliente.post('/auth/login', { email, password })
       await this.cargarUsuario()
+      if (!ROLES_PORTAL.includes(this.usuario.rol)) {
+        await this.logout()
+        throw { status: 403, detalle: 'Tu usuario no tiene acceso al portal. Usá la aplicación de administración.' }
+      }
     },
 
     /**
