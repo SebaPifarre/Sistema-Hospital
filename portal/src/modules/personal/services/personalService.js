@@ -43,3 +43,8 @@ export async function obtenerPersonalActivoDelSector(sectorId) {
     
     return personas
 }
+
+export async function obtenerTiposDeMenu() {
+    const { data } = await cliente.get('/personal/menus')
+    return data.data ?? []
+}
