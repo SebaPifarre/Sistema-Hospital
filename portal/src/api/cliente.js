@@ -5,15 +5,23 @@
  * la reenvía el proxy de Vite y en producción nginx). La sesión viaja en una
  * cookie HttpOnly que el navegador manda solo; JavaScript no puede leer el token,
  * solo la cookie csrf_access_token, cuyo valor se manda en el header X-CSRF-TOKEN
- * en los métodos que modifican datos. Los errores se devuelven siempre con la
- * forma { status, detalle }, y ante un 401 se cierra la sesión local y se va al login.
+ * en los métodos que modifican datos.
+ *
+ * El cliente maneja todos los errores antes que las vistas: los muestra en un aviso
+ * flotante (con "Reintentar" en errores de red y del servidor) y los entrega con la
+ * forma { status, detalle }. Ante un 401 cierra la sesión local y va al login. Las
+ * vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
  *
  * Los módulos lo usan desde su servicio.js:
  *   import cliente from '@/api/cliente'
+ *
+ * Para que un request no muestre aviso (porque la pantalla ya muestra el error):
+ *   cliente.post('/auth/login', datos, { sinAviso: true })
  */
 import axios from 'axios'
 import router from '@/router'
 import { useAuthStore } from '@/stores/auth'
+import { useAvisosStore } from '@/stores/avisos'
 
 const METODOS_CON_CSRF = ['post', 'put', 'patch', 'delete']
 
@@ -56,25 +64,43 @@ function agregarCsrf(config) {
 }
 
 /**
- * Convierte cualquier error de un request al formato único { status, detalle }.
+ * Arma el mensaje para el usuario según el código de la respuesta.
  *
- * El detalle sale del cuerpo de la respuesta (formato de la API: { error, detalle };
- * algunos endpoints todavía responden { error: "mensaje" }). Si no hubo respuesta
- * del servidor, el status es 0. Ante un 401 limpia la sesión local y redirige al
- * login guardando la ruta actual para volver después, salvo en las rutas de
- * RUTAS_SIN_REDIRECCION.
+ * Errores del servidor (5xx) y sin conexión: un mensaje fijo, porque el detalle de
+ * un 500 puede tener información interna del servidor. El resto: el detalle que
+ * manda la API (formato oficial { error, detalle }; algunos endpoints todavía
+ * responden { error: "mensaje" }).
+ *
+ * @param {number} status - código HTTP, o 0 si no hubo respuesta.
+ * @param {object|undefined} cuerpo - cuerpo de la respuesta de error.
+ * @returns {string} el mensaje.
+ */
+function mensajeDeError(status, cuerpo) {
+  if (status === 0) return 'No se pudo conectar con el servidor'
+  if (status >= 500) return 'Ocurrió un error en el servidor'
+  return cuerpo?.detalle ?? (typeof cuerpo?.error === 'string' ? cuerpo.error : null) ?? 'Ocurrió un error inesperado'
+}
+
+/**
+ * Maneja cualquier error de un request antes de que llegue a la vista.
+ *
+ * - 401: limpia la sesión local y lleva al login (guardando la ruta para volver),
+ *   salvo en RUTAS_SIN_REDIRECCION. No muestra aviso: el login explica lo que pasó.
+ * - Sin conexión o error del servidor (0 o 5xx): muestra un aviso con "Reintentar" y
+ *   espera. Si el usuario reintenta, repite el mismo request y la vista recibe su
+ *   resultado; si cierra el aviso, la vista recibe el error.
+ * - Cualquier otro (400, 403, 404, 409...): muestra un aviso con el detalle.
+ *
+ * Los requests con la opción { sinAviso: true } no muestran aviso.
  *
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
- * @returns {Promise<never>} siempre rechazada.
+ * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
  * @throws {{status: number, detalle: string}} el error con el formato único.
  */
-function manejarError(error) {
+async function manejarError(error) {
   const status = error.response?.status ?? 0
-  const cuerpo = error.response?.data
-  const detalle =
-    cuerpo?.detalle ??
-    (typeof cuerpo?.error === 'string' ? cuerpo.error : null) ??
-    (status === 0 ? 'No se pudo conectar con el servidor' : 'Ocurrió un error inesperado')
+  const detalle = mensajeDeError(status, error.response?.data)
+  const errorDelPortal = { status, detalle }
 
   if (status === 401) {
     useAuthStore().limpiar()
@@ -83,9 +109,19 @@ function manejarError(error) {
     if (redirigir && actual.name !== 'login') {
       router.push({ name: 'login', query: { volver: actual.fullPath } })
     }
+    throw errorDelPortal
   }
 
-  return Promise.reject({ status, detalle })
+  if (error.config?.sinAviso) throw errorDelPortal
+
+  const avisos = useAvisosStore()
+  if (status === 0 || status >= 500) {
+    if (await avisos.avisarConReintento(detalle)) return cliente.request(error.config)
+    throw errorDelPortal
+  }
+
+  avisos.avisar(detalle, 'error')
+  throw errorDelPortal
 }
 
 cliente.interceptors.request.use(agregarCsrf)

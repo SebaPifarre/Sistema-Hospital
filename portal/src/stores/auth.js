@@ -45,7 +45,7 @@ export const useAuthStore = defineStore('auth', {
      *   credenciales no sirven, 403 si el rol no puede usar el portal.
      */
     async login(email, password) {
-      await cliente.post('/auth/login', { email, password })
+      await cliente.post('/auth/login', { email, password }, { sinAviso: true }) // el error lo muestra el formulario
       await this.cargarUsuario()
       if (!ROLES_PORTAL.includes(this.usuario.rol)) {
         await this.logout()
@@ -60,7 +60,7 @@ export const useAuthStore = defineStore('auth', {
      * @throws {{status: number, detalle: string}} 401 si no hay sesión válida.
      */
     async cargarUsuario() {
-      const { data } = await cliente.get('/auth/me')
+      const { data } = await cliente.get('/auth/me', { sinAviso: true }) // sin sesión, el guard lleva al login
       this.usuario = data.data
     },
 
@@ -74,7 +74,7 @@ export const useAuthStore = defineStore('auth', {
      */
     async logout() {
       try {
-        await cliente.post('/auth/logout')
+        await cliente.post('/auth/logout', null, { sinAviso: true }) // si falla, igual se cierra la sesión local
       } catch {
         // la sesión ya no era válida: no hay nada que cerrar en el servidor
       }
