@@ -53,6 +53,30 @@ class ServicioCupo:
 
         return pagina, cupos, total, paginas
 
+    def buscar_cupos_por_sector(nombre=None, sentido="asc", pagina=1, por_pagina=25):
+
+        # Agregue este para que la paginacion sea por sectores y no por cupo, y para que se devuelvan tambien los sectores sin cupo
+        condiciones = [Sector.borrado_logico == False, Sector.activo == True, Sector.es_residentes == False]
+
+        if (nombre):   # Si se esta buscando por nombre
+            condiciones.append(Sector.nombre.ilike(f"%{nombre}%"))
+
+        if (sentido == "asc"):
+            orden = Sector.nombre
+        else:
+            orden = Sector.nombre.desc()
+
+        query = select(Sector).where(*condiciones).order_by(orden);
+        total = db.session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+        paginas = max(math.ceil(total / por_pagina), 1)
+        pagina = min(pagina, paginas)
+
+        sectores = db.session.scalars(query.offset((pagina - 1) * por_pagina).limit(por_pagina)).all()
+        ids = [s.id for s in sectores]
+        cupos = db.session.scalars(select(Cupo).where(Cupo.id_sector.in_(ids), Cupo.borrado_logico == False)).all()
+        return pagina, sectores, {(c.id_sector, c.id_tipo_comida): c for c in cupos}, total, paginas
+
+
     def get_cupo_by_id(id):
         """
         Obtiene un cupo a partir de su ID
