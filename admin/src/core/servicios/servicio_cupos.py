@@ -136,8 +136,12 @@ class ServicioCupo:
         logger.info("Cupo modificado (id=%s, cantidad=%s)", id, cantidad)
         return cupo
 
+    """
+
+    Josue dijo que no va
+
     def delete_cupo(id):
-        """
+        
         Da de baja logica al cupo
 
         Args:
@@ -145,7 +149,7 @@ class ServicioCupo:
 
         Returns:
             True si se elimino, False en caso contrario (no existe o ya estaba eliminado)
-        """
+        
         cupo = ServicioCupo.get_cupo_by_id(id)
         if (cupo is None):
             return False
@@ -153,4 +157,5 @@ class ServicioCupo:
         commit()
         logger.info("Cupo eliminado (id=%s)", id)
         return True
+    """
         
