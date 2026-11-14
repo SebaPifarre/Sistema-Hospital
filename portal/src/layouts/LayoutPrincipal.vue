@@ -3,9 +3,10 @@
  * Layout de las pantallas con sesión (maqueta v3, páginas 19, 27 y 29).
  *
  * Barra superior celeste con el logo del hospital, las secciones del rol como
- * pestañas, la fecha y hora y el usuario (nombre, rol y, para el Jefe de Servicio,
- * el sector), con un menú para cerrar sesión. En pantallas chicas la barra queda
- * con el logo y el usuario, y las secciones bajan a una barra inferior.
+ * pestañas, la fecha y hora, el botón de tema claro/oscuro y el usuario (nombre, rol
+ * y, para el Jefe de Servicio, el sector), con un menú para cerrar sesión. En
+ * pantallas chicas la barra queda con el logo, el tema y el usuario, y las secciones
+ * bajan a una barra inferior.
  * Debajo va la pantalla de la ruta (RouterView).
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -15,6 +16,7 @@ import { useUsuario } from '@/stores/useUsuario'
 import { ROLES } from '@/utils/roles'
 import { seccionesDelRol } from './secciones'
 import IconoLinea from '@/componentes/IconoLinea.vue'
+import BotonTema from '@/componentes/BotonTema.vue'
 import logo from '@/recursos/imagenes/logo-hospital.png'
 
 const auth = useAuthStore()
@@ -100,6 +102,8 @@ onBeforeUnmount(() => {
           <IconoLinea nombre="calendario" :tamano="16" />
           {{ fecha }}
         </span>
+
+        <BotonTema />
 
         <div ref="menu" class="usuario">
           <button
