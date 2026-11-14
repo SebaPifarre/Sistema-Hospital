@@ -97,6 +97,23 @@ def validar_personal_asociado(id_sector):
     if (personal_asociado):
         raise Conflict("El sector tiene personal asociado")
 
+def validar_no_es_residentes(id_sector):
+    """
+    Valida que el sector no sea el de Residentes, antes de eliminarlo.
+
+    Ese sector lo crea el seed con la marca es_residentes y desde la app no se puede
+    volver a crear con la marca, así que eliminarlo deja sin lugar a los almuerzos de residentes.
+
+    Args:
+        id_sector (int): Id del sector.
+
+    Raises:
+        Conflict: Si el sector es el de Residentes.
+    """
+    sector = servicio.get_sector_by_id(id_sector)
+    if (sector is not None and sector.es_residentes):
+        raise Conflict("El sector Residentes no se puede eliminar: ahí se registran los almuerzos de los residentes")
+
 def validar_usuarios_asociados(id_sector):
     """
     Valida que un sector no tenga usuarios asociados, antes de eliminarlo o desactivarlo.
