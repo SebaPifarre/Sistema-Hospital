@@ -1,14 +1,19 @@
 // Se va a comunicar con Flask.
 
-/**
- Recibir sectorId
- Consultar GET /api/sectores/{sectorId}/personal
- Leer la cant total de páginas
- Si hay más págians solicitarlas
- Devolver una única lista con todas las personas.
- */
 
 import cliente from '@/api/cliente'
+
+
+/**
+ * Obtiene todas las páginas del personal fijo activo de un sector.
+ *
+ * Flask pagina los resultados y devuelve { data, pagina, paginas, total }.
+ * El endpoint específico del sector ya filtra por activo=True y el backend
+ * verifica que un Jefe de Servicio solo consulte su propio sector.
+ *
+ * @param {number|string} sectorId ID del sector del usuario autenticado.
+ * @returns {Promise<Array>} Personal fijo activo del sector.
+ */
 
 export async function obtenerPersonalActivoDelSector(sectorId) {
     if(sectorId === null || sectorId === undefined) {
@@ -44,6 +49,15 @@ export async function obtenerPersonalActivoDelSector(sectorId) {
     return personas
 }
 
+
+/**
+ * Obtiene el catálogo de menús para traducir menu_id al nombre visible.
+ * El endpoint devuelve { data: [{ id, nombre, descripcion }] }.
+ *
+ * @returns {Promise<Array>} Catálogo de menús.
+ */
+
+// Porque el endpoint del personal ret menu_id, no el nombre del menú. Y necesito relacionar ese id con el nomrbe correcto.
 export async function obtenerTiposDeMenu() {
     const { data } = await cliente.get('/personal/menus')
     return data.data ?? []
