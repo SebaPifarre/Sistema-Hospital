@@ -6,25 +6,28 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [
-    vue(),
-    vueDevTools(),
-  ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
-  server: {
-    host:true,
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      '/api': {
-        target: process.env.API_PROXY_TARGET ?? 'http://localhost:5000', // fuera de Docker no está definida
-        changeOrigin: true,
+export default defineConfig(({ command }) => {
+  // en desarrollo fuera de Docker no está definida (en Docker la pone compose.yaml);
+  // el build de producción la toma de .env.production
+  if (command === 'serve') process.env.VITE_API_URL ??= '/api'
+
+  return {
+    plugins: [vue(), vueDevTools()],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
-  },
+    server: {
+      host: true,
+      port: 5173,
+      strictPort: true,
+      proxy: {
+        '/api': {
+          target: process.env.API_PROXY_TARGET ?? 'http://localhost:5000', // fuera de Docker no está definida
+          changeOrigin: true,
+        },
+      },
+    },
+  }
 })
