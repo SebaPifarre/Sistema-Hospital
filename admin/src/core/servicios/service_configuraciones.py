@@ -123,7 +123,7 @@ class ConfiguracionesService:
              config.mensaje_mantenimiento = mensaje  
              config.horario_corte_pedido = horario_corte    
              for id_comida, horario in horarios_comidas.items():
-                  registro = db.session.query(HorarioComida).filter_by(
+                  registro = db.session.query(HorariosComidas).filter_by(
                   id_comida=id_comida).first()
                   if registro is None:
                      raise ValueError(f"No existe un horario para la comida {id_comida}")
@@ -154,15 +154,15 @@ class ConfiguracionesService:
 
      def obtener_horarios_comidas(self):
           try:
-                consulta = (select(TipoDeComida.id,TipoDeComida.tipo,HorariosComidas.hora_inicio,HorariosComidas.hora_fin).join(HorariosComidas,TipoDeComida.id == HorariosComidas.id_comida).order_by(TipoDeComida.id))
+                consulta = (select(TipoDeComida.id,TipoDeComida.tipo,HorariosComidas.horario_inicio,HorariosComidas.horario_fin).join(HorariosComidas,TipoDeComida.id == HorariosComidas.id_comida).order_by(TipoDeComida.id))
                 resultados = db.session.execute(consulta).all()
                 return [{
                  "id": id_comida,
                  "nombre": nombre,
-                 "hora_inicio": hora_inicio.strftime("%H:%M"),
-                 "hora_fin": hora_fin.strftime("%H:%M")
+                 "horario_inicio": horario_inicio.strftime("%H:%M"),
+                 "horario_fin": horario_fin.strftime("%H:%M")
                 }
-             for id_comida, nombre, hora_inicio, hora_fin in resultados
+             for id_comida, nombre, horario_inicio, horario_fin in resultados
                     ]
           except Exception as e:
                raise Exception(f"Error interno en la base de datos: {str(e)}")

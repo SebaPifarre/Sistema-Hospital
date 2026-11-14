@@ -4,7 +4,7 @@ from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje
+from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje, validar_horarios_comidas, validar_hora_cierre
 from sqlalchemy.exc import SQLAlchemyError
 from src.web.controllers.auth import login_requerido
 import logging
@@ -69,16 +69,12 @@ def actualizar_config():
     for horario in horarios_existentes:
         id_comida = horario["id"]
         horarios_comidas[id_comida] = {
-            "hora_inicio": request.form.get(
-                f"horarios_comidas[{id_comida}][hora_inicio]"
-            ),
-            "hora_fin": request.form.get(
-                f"horarios_comidas[{id_comida}][hora_fin]"
-            )
+            "nombre": horario["nombre"],
+            "horario_inicio": horario["horario_inicio"],
+            "horario_fin": horario["horario_fin"]
         }
-    elementos_por_pagina = request.form.get(
-        "elementos_por_pagina", type=int
-    )
+    validar_horarios_comidas(horarios_comidas, [h["id"] for h in horarios_existentes])
+    validar_hora_cierre(datos['horario_corte_pedido'])
     servicio.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'], horarios_comidas)
     servicio.actualizar_paginacion(paginacion)
     flash("Configuraciones actualizadas", "success")
