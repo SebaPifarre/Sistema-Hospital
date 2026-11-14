@@ -4,6 +4,7 @@ from src.core.validaciones.validador_cupo import *
 from src.core.validaciones.utils import validar_JSON, NUMERO_MAXIMO_POSTGRE
 from src.web.api.auth import requiere_permiso_api
 from flask import Blueprint, request, jsonify, g
+from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import BadRequest
 
 bp = Blueprint("cupos", __name__, url_prefix="/quotas")
@@ -93,6 +94,7 @@ def crear_cupo():
     validar_tipo_comida_existente(comida)
     validar_cupo_repetido(sec, comida)
     cupo_nuevo = servicio.create_cupo(sec, comida, cant)
+
     return jsonify(data=cupo_nuevo.to_dict()), 201
 
 @bp.put("/<int:id_cupo>")
@@ -129,6 +131,7 @@ def modificar_cupo(id_cupo):
     validar_cupo_repetido(sec, comida, id_cupo)
 
     cupo_cambiado = servicio.modify_cupo(id_cupo, sec, comida, cant)
+    
     return jsonify(data=cupo_cambiado.to_dict()), 200
 
 @bp.get("/by-sector")
@@ -182,6 +185,18 @@ def borrar_cupo(id_cupo):
     servicio.delete_cupo(id_cupo)
     return "", 204
 """
+
+# Para la concurrencia, si dos cambian o agregan el mismo cupo a la vez
+@bp.errorhandler(IntegrityError)
+def cupo_repetido(e):
+    """
+    Responde 409 si la base rechaza un cupo repetido.
+
+    Pasa cuando dos usuarios crean o modifican el mismo cupo a la vez: los dos pasan
+    validar_cupo_repetido y el segundo choca con el UniqueConstraint de sector y tipo de comida.
+    commit() ya hizo el rollback.
+    """
+    return jsonify(error="Conflict", detalle="Ya existe un cupo para ese sector y tipo de comida"), 409
 
 # metodos
 def get_config():
