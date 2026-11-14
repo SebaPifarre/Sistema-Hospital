@@ -131,6 +131,35 @@ def modificar_cupo(id_cupo):
     cupo_cambiado = servicio.modify_cupo(id_cupo, sec, comida, cant)
     return jsonify(data=cupo_cambiado.to_dict()), 200
 
+@bp.get("/by-sector")
+@requiere_permiso_api("cupo_index")
+def get_cupos_by_sector():
+    if (es_jefe_de_servicio(g.usuario)):
+        raise Forbidden("Un Jefe de Servicio no tiene permiso para asignar cupos")
+
+    nombre = request.args.get("nombre", "").strip() or None
+    sentido = request.args.get("sentido", "asc")
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+    por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
+
+    pagina, sectores, cupos, total, paginas = servicio.buscar_cupos_por_sector(nombre, sentido, pagina, por_pagina)
+    tipos = servicio_comida.get_all_tipos_de_comida()
+
+    data=[]
+    for sector in sectores:
+        fila = [];
+        for tipo in tipos:
+            cupo = cupos.get((sector.id, tipo.id))
+            fila.append({
+                "id_tipo_comida": tipo.id,
+                "comida": tipo.tipo,
+                "id_cupo": cupo.id if cupo else None,
+                "cantidad": cupo.cantidad_de_comensales if cupo else None,
+            });
+        data.append({"id_sector": sector.id, "sector": sector.nombre, "cupos": fila})
+
+    return jsonify(data=data, pagina=pagina, paginas=paginas, total=total, por_pagina=por_pagina), 200
+
 """
 @bp.delete("/<int:id_cupo>")
 @requiere_permiso_api("cupo_destroy")
