@@ -44,6 +44,8 @@ def validar_sector_existente_y_activo(id_sector):
         raise BadRequest("El sector no existe")
     if (sector.activo == False):
         raise BadRequest("El sector se encuentra desactivado")
+    if (sector.es_residentes):
+        raise BadRequest("El sector de residentes no puede tener cupos asignados")
 
 def validar_tipo_comida_existente(id_tipo_comida):
     """

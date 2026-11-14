@@ -70,7 +70,9 @@ def validar_jefes(ids, id_sector=None):
     """
     if (ids and id_sector is not None and not servicio.get_sector_by_id(id_sector).activo):
         raise BadRequest("No se pueden asociar usuarios a un sector inactivo")
-    
+    if (ids and id_sector is not None and servicio.get_sector_by_id(id_sector).es_residentes):
+        raise BadRequest("No se pueden asociar Jefes de Servicio al sector Residentes")
+        
     jefes = servicio.get_jefes_by_id(ids)
     if (len(jefes) != len(set(ids))):
         raise BadRequest("Alguno de los usuarios seleccionados no existe")

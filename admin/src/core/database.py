@@ -54,6 +54,7 @@ def init_db():
         seed_personal_pruebas,
         seed_cupos_pruebas, 
         seed_usuario_servicio_alimentacion, 
+        seed_sector_residentes,
     )
 
     BaseModel.metadata.create_all(db.engine)
@@ -75,6 +76,7 @@ def init_db():
     seed_Estado()
     seed_Periodicidad()
     seed_permisos_roles()
+    seed_sector_residentes()
     
     seed_sectores_prueba()
     seed_jefes_servicio()

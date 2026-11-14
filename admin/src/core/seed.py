@@ -236,6 +236,34 @@ SECTORES_PRUEBA = {
     }
 }
 
+SECTOR_RESIDENTES = {
+    "Residentes": {
+        "descripcion": "Almuerzos de los residentes generados por el Servicio de Alimentación. No tiene Jefes de Servicio ni cupos; no consume cupos de otros sectores.",
+        "activo": True,
+        "es_residentes": True
+    }
+}
+
+
+def seed_sector_residentes():
+    from src.core.modelos import Sector
+    
+    for nombre, datos in SECTOR_RESIDENTES.items():
+        existente = db.session.scalar(
+            select(Sector).where(Sector.nombre == nombre)
+        )
+
+        if existente is None:
+            db.session.add(
+                Sector(
+                    nombre=nombre,
+                    descripcion=datos["descripcion"],
+                    activo=datos["activo"],
+                    es_residentes=datos["es_residentes"],
+                )
+            )
+
+    commit()
 
 def seed_sectores_prueba():
     """Carga los sectores necesarios para probar la API de pedidos."""

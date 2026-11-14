@@ -19,6 +19,7 @@ class Sector(BaseModel):
     nombre: Mapped[str] = mapped_column(String(100))  
     descripcion: Mapped[str] = mapped_column(String(200))
     activo: Mapped[bool] = mapped_column(default=True)
+    es_residentes: Mapped[bool] = mapped_column(default=False)
     
     cupos: Mapped[list["Cupo"]] = relationship( back_populates="sector")
    
@@ -32,7 +33,7 @@ class Sector(BaseModel):
         Returns:
             dict: Diccionario con los datos del sector, sin fecha de creacion y modificacion.
         """
-        return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "estado": "activo" if self.activo else "inactivo"}
+        return {"id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "estado": "activo" if self.activo else "inactivo", "es_residentes": self.es_residentes}
 
     def to_dict_completo(self):
         """
