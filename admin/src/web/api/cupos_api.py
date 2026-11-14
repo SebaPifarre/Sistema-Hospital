@@ -131,10 +131,11 @@ def modificar_cupo(id_cupo):
     cupo_cambiado = servicio.modify_cupo(id_cupo, sec, comida, cant)
     return jsonify(data=cupo_cambiado.to_dict()), 200
 
+"""
 @bp.delete("/<int:id_cupo>")
 @requiere_permiso_api("cupo_destroy")
 def borrar_cupo(id_cupo):
-    """
+    
     DELETE /api/quotas/<id_cupo>: elimina un cupo (borrado lógico).
 
     Requiere el permiso cupo_destroy
@@ -147,11 +148,11 @@ def borrar_cupo(id_cupo):
 
     Raises:
         NotFound: Si el cupo no existe o ya fue eliminado (404).
-    """
+    
     validar_cupo_existente(id_cupo)
     servicio.delete_cupo(id_cupo)
     return "", 204
-
+"""
 
 # metodos
 def get_config():
