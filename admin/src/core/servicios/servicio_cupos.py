@@ -22,7 +22,7 @@ class ServicioCupo:
     def buscar_cupos(criterios, sentido="asc", pagina=1, por_pagina=25):
         """
         Busca cupos con filtros, orden y paginacion. Excluye los eliminados logicamente
-        y los de sectores eliminados
+        y los de sectores eliminados o inactivos
 
         Args:
             criterios: dict con sector y comida (ids). Un valor None no filtra por ese campo
@@ -34,7 +34,7 @@ class ServicioCupo:
             Una tupla (pagina, cupos, total, paginas) con la pagina devuelta, los cupos de esa pagina,
             el total de resultados y la cantidad de paginas
         """
-        condiciones = [Sector.borrado_logico == False, Cupo.borrado_logico == False]
+        condiciones = [Sector.borrado_logico == False, Cupo.borrado_logico == False, Sector.activo == True]
         for crit, valor in criterios.items():
             if (valor is not None and crit in FILTROS):
                 condiciones.append(FILTROS[crit](valor))
