@@ -1,7 +1,7 @@
 # Ejemplo: conectar un módulo con la API
 
-Todas las llamadas a la API pasan por `@/api/cliente`. El cliente manda la sesión, pone la URL base
-y, si la sesión venció, lleva al login. Las rutas van sin `/api`.
+Todas las llamadas a la API pasan por `@/api/cliente`. El cliente manda la sesión, pone la URL base,
+muestra los errores y, si la sesión venció, lleva al login. Las rutas van sin `/api`.
 
 ## 1. `src/modules/pedidos/servicio.js`: una función por endpoint
 
@@ -28,20 +28,33 @@ export async function eliminarPedido(id) {
 ```vue
 <script setup>
 import { onMounted, ref } from 'vue'
-import { listarPedidos } from '../servicio'
+import { listarPedidos, eliminarPedido } from '../servicio'
 
 const pedidos = ref([])
-const error = ref('')
 
-onMounted(async () => {
+async function cargar() {
+  pedidos.value = (await listarPedidos({ page: 1 })).pedidos
+}
+
+async function eliminar(id) {
   try {
-    pedidos.value = (await listarPedidos({ page: 1 })).pedidos
+    await eliminarPedido(id)
+    await cargar()
   } catch (e) {
-    error.value = e.detalle // los errores siempre llegan como { status, detalle }
+    if (e.status === 409) await cargar() // conflicto: los datos cambiaron, se recargan
   }
-})
+}
+
+onMounted(cargar)
 </script>
 ```
+
+**Los errores los muestra el cliente**, en un aviso flotante (con "Reintentar" si falla la conexión o el
+servidor). La vista no muestra nada: solo recarga sus datos ante un **409**. Si llegan al `catch`, los
+errores tienen la forma `{ status, detalle }`.
+
+Para un aviso propio (por ejemplo, de éxito): `useAvisosStore().avisar('Pedido eliminado', 'exito')`,
+importando `useAvisosStore` de `@/stores/avisos`.
 
 ## 3. `src/modules/pedidos/rutas.js`: la ruta con sus roles
 
