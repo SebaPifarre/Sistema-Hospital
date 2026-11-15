@@ -6,35 +6,23 @@
  * respuesta y muestra el error de la API. Si el login sale bien vuelve a la ruta
  * que se quería abrir (query "volver", la pone el guard) o al inicio.
  */
-import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useFormulario } from '@/composables/useFormulario'
+import { requerido, email } from '@/utils/validaciones'
+import CampoFormulario from '@/componentes/CampoFormulario.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const email = ref('')
-const password = ref('')
-const errores = ref({})
-const errorGeneral = ref('')
-const enviando = ref(false)
-
-const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/**
- * Valida los campos del formulario y deja los mensajes en errores.
- *
- * @returns {boolean} true si se puede enviar.
- */
-function validar() {
-  const e = {}
-  if (!email.value.trim()) e.email = 'Ingresá tu email'
-  else if (!FORMATO_EMAIL.test(email.value.trim())) e.email = 'El email no tiene un formato válido'
-  if (!password.value) e.password = 'Ingresá tu contraseña'
-  errores.value = e
-  return Object.keys(e).length === 0
-}
+const { valores, errores, enviando, enviar, cargar } = useFormulario(
+  { email: '', password: '' },
+  {
+    email: [requerido('Ingresá tu email'), email()],
+    password: [requerido('Ingresá tu contraseña')],
+  },
+)
 
 /**
  * Ruta a la que volver después del login.
@@ -46,25 +34,24 @@ function validar() {
  */
 function rutaDeVuelta() {
   const volver = route.query.volver
-  return typeof volver === 'string' && volver.startsWith('/') && !volver.startsWith('//') ? volver : '/'
+  return typeof volver === 'string' && volver.startsWith('/') && !volver.startsWith('//')
+    ? volver
+    : '/'
 }
 
 /**
  * Envía las credenciales y, si son válidas, entra al portal.
+ *
+ * Los errores del login (credenciales incorrectas, rol sin acceso) no son de un
+ * campo: se muestran arriba del formulario y se borra la contraseña.
  */
 async function iniciarSesion() {
-  errorGeneral.value = ''
-  if (!validar()) return
-
-  enviando.value = true
   try {
-    await auth.login(email.value.trim(), password.value)
-    router.replace(rutaDeVuelta())
+    const ok = await enviar((datos) => auth.login(datos.email.trim(), datos.password))
+    if (ok) router.replace(rutaDeVuelta())
   } catch (e) {
-    errorGeneral.value = e.detalle
-    password.value = ''
-  } finally {
-    enviando.value = false
+    cargar({ email: valores.email }) // borra la contraseña sin marcarla como faltante
+    errores.value = { general: e.detalle }
   }
 }
 </script>
@@ -75,37 +62,34 @@ async function iniciarSesion() {
       <h1>Portal de Viandas</h1>
       <p class="subtitulo">Iniciá sesión para continuar</p>
 
-      <p v-if="errorGeneral" class="aviso aviso-error" role="alert">{{ errorGeneral }}</p>
+      <p v-if="errores.general" class="aviso aviso-error" role="alert">{{ errores.general }}</p>
 
-      <div class="campo">
-        <label for="email">Email</label>
-        <div class="control" :class="{ invalido: errores.email }">
-          <input
-            id="email"
-            v-model="email"
-            type="email"
-            autocomplete="username"
-            :aria-invalid="!!errores.email"
-            :disabled="enviando"
-          />
-        </div>
-        <p v-if="errores.email" class="error-campo">{{ errores.email }}</p>
-      </div>
+      <CampoFormulario id="email" etiqueta="Email" :error="errores.email" v-slot="{ aria }">
+        <input
+          id="email"
+          v-model="valores.email"
+          v-bind="aria"
+          type="email"
+          autocomplete="username"
+          :disabled="enviando"
+        />
+      </CampoFormulario>
 
-      <div class="campo">
-        <label for="password">Contraseña</label>
-        <div class="control" :class="{ invalido: errores.password }">
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            :aria-invalid="!!errores.password"
-            :disabled="enviando"
-          />
-        </div>
-        <p v-if="errores.password" class="error-campo">{{ errores.password }}</p>
-      </div>
+      <CampoFormulario
+        id="password"
+        etiqueta="Contraseña"
+        :error="errores.password"
+        v-slot="{ aria }"
+      >
+        <input
+          id="password"
+          v-model="valores.password"
+          v-bind="aria"
+          type="password"
+          autocomplete="current-password"
+          :disabled="enviando"
+        />
+      </CampoFormulario>
 
       <button type="submit" class="boton boton-primario" :disabled="enviando">
         {{ enviando ? 'Ingresando…' : 'Ingresar' }}
