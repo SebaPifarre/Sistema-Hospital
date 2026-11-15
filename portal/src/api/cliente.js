@@ -9,8 +9,12 @@
  *
  * El cliente maneja todos los errores antes que las vistas: los muestra en un aviso
  * flotante (con "Reintentar" en errores de red y del servidor) y los entrega con la
- * forma { status, detalle }. Ante un 401 cierra la sesión local y va al login. Las
- * vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
+ * forma { status, detalle, campo }. Ante un 401 cierra la sesión local y va al login.
+ * Las vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
+ *
+ * La excepción es el 400 que la API informa con "campo" (el dato que no pasó la
+ * validación): no muestra aviso, porque lo muestra el formulario junto a ese campo
+ * (lo hace useFormulario, en @/composables/useFormulario).
  *
  * Los módulos lo usan desde su servicio.js:
  *   import cliente from '@/api/cliente'
@@ -78,7 +82,11 @@ function agregarCsrf(config) {
 function mensajeDeError(status, cuerpo) {
   if (status === 0) return 'No se pudo conectar con el servidor'
   if (status >= 500) return 'Ocurrió un error en el servidor'
-  return cuerpo?.detalle ?? (typeof cuerpo?.error === 'string' ? cuerpo.error : null) ?? 'Ocurrió un error inesperado'
+  return (
+    cuerpo?.detalle ??
+    (typeof cuerpo?.error === 'string' ? cuerpo.error : null) ??
+    'Ocurrió un error inesperado'
+  )
 }
 
 /**
@@ -89,18 +97,21 @@ function mensajeDeError(status, cuerpo) {
  * - Sin conexión o error del servidor (0 o 5xx): muestra un aviso con "Reintentar" y
  *   espera. Si el usuario reintenta, repite el mismo request y la vista recibe su
  *   resultado; si cierra el aviso, la vista recibe el error.
+ * - 400 con "campo": no muestra aviso; el formulario lo muestra junto al campo.
  * - Cualquier otro (400, 403, 404, 409...): muestra un aviso con el detalle.
  *
  * Los requests con la opción { sinAviso: true } no muestran aviso.
  *
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
  * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
- * @throws {{status: number, detalle: string}} el error con el formato único.
+ * @throws {{status: number, detalle: string, campo: string|null}} el error con el formato
+ *   único; campo es el dato inválido que informó la API en un 400, o null.
  */
 async function manejarError(error) {
   const status = error.response?.status ?? 0
   const detalle = mensajeDeError(status, error.response?.data)
-  const errorDelPortal = { status, detalle }
+  const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
+  const errorDelPortal = { status, detalle, campo }
 
   if (status === 401) {
     useAuthStore().limpiar()
@@ -113,6 +124,7 @@ async function manejarError(error) {
   }
 
   if (error.config?.sinAviso) throw errorDelPortal
+  if (campo) throw errorDelPortal // lo muestra el formulario junto al campo
 
   const avisos = useAvisosStore()
   if (status === 0 || status >= 500) {
