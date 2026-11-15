@@ -3,26 +3,32 @@
 
 import cliente from '@/api/cliente'
 
-
 /**
- * Obtiene todas las páginas del personal fijo activo de un sector.
+ * Obtiene el personal fijo activo de un sector.
+ * Permite buscar por nombre, apellido o DNI.
  *
- * Flask pagina los resultados y devuelve { data, pagina, paginas, total }.
- * El endpoint específico del sector ya filtra por activo=True y el backend
- * verifica que un Jefe de Servicio solo consulte su propio sector.
- *
- * @param {number|string} sectorId ID del sector del usuario autenticado.
- * @returns {Promise<Array>} Personal fijo activo del sector.
+ * @param {number|string} sectorId ID del sector.
+ * @param {string} busqueda Texto ingresado en el buscador.
+ * @returns {Promise<Array>} Personal encontrado.
  */
-
-export async function obtenerPersonalActivoDelSector(sectorId) {
+export async function obtenerPersonalActivoDelSector(sectorId, busqueda = '') {
     if(sectorId === null || sectorId === undefined) {
         throw new Error('El usuario autenticado no tiene un sector asociado.')
     }
 
+    const termino = busqueda.trim()
+    
+    // Si el término contiene solamente números, buscamos por DNI.
+    // En caso contrario, buscamos por nombre o apellido.
+    const filtros = termino
+        ? /^\d+$/.test(termino) // Esta expresión comprueba que la cadena tenga 1 o + dígitos.
+            ? { dni: termino }
+            : { texto: termino }
+        : {} // Si termino está vacío queda {}
+
     // Obtengo la primera página.
     const primeraRespuesta = await cliente.get(`/sectores/${sectorId}/personal`, {
-        params: { pagina: 1 },
+        params: { pagina: 1, ...filtros },
     })
 
     const primeraPagina = primeraRespuesta.data
@@ -36,7 +42,7 @@ export async function obtenerPersonalActivoDelSector(sectorId) {
     const respuestasRestantes = await Promise.all(
         Array.from({ length: totalPaginas - 1 }, (_, indice) =>
           cliente.get(`/sectores/${sectorId}/personal`, {
-            params: { pagina: indice + 2 },
+            params: { pagina: indice + 2, ...filtros },
           }),
         ),
     )
