@@ -7,7 +7,8 @@ y la API la devuelve como JSON con su código.
 from src.core.servicios.servicio_sectores import ServicioSector as servicio_sector
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida as servicio_comida
 from src.core.servicios.servicio_cupos import ServicioCupo as servicio
-from werkzeug.exceptions import BadRequest, Conflict, NotFound, Forbidden
+from werkzeug.exceptions import Conflict, NotFound, Forbidden
+from src.core.validaciones.utils import CampoInvalido
 from src.core.validaciones.validador_personal import es_jefe_de_servicio
 
 def validar_datos_cupo(datos):
@@ -18,14 +19,14 @@ def validar_datos_cupo(datos):
         datos (dict): Body con id_sector, id_tipo_comida y cantidad.
 
     Raises:
-        BadRequest: Si falta algún campo, si alguno no es un entero mayor,  si la cantidad llega a 10000.
+        CampoInvalido: 400 si falta algún campo, si alguno no es un entero mayor a cero o si la cantidad llega a 10000.
     """
     for campo in ("id_sector", "id_tipo_comida", "cantidad"):
         valor = datos.get(campo)
         if (not isinstance(valor, int) or isinstance(valor, bool) or valor <= 0):
-            raise BadRequest(f"{campo} es obligatorio y tiene que ser mayor a cero")
+            raise CampoInvalido(campo, f"{campo} es obligatorio y tiene que ser mayor a cero")
     if (datos["cantidad"] >= 10000):
-        raise BadRequest("La cantidad tiene que ser menor a 10000")
+        raise CampoInvalido("cantidad", "La cantidad tiene que ser menor a 10000")
 
 def validar_sector_existente_y_activo(id_sector):
     """
@@ -37,13 +38,13 @@ def validar_sector_existente_y_activo(id_sector):
         id_sector (int): Id del sector.
 
     Raises:
-        BadRequest: Si el sector no existe, fue eliminado o está inactivo.
+        CampoInvalido: 400 si el sector no existe, fue eliminado o está inactivo.
     """
     sector = servicio_sector.get_sector_by_id(id_sector)
     if (sector is None):
-        raise BadRequest("El sector no existe")
+        raise CampoInvalido("id_sector", "El sector no existe")
     if (sector.activo == False):
-        raise BadRequest("El sector se encuentra desactivado")
+        raise CampoInvalido("id_sector", "El sector se encuentra desactivado")
 
 def validar_tipo_comida_existente(id_tipo_comida):
     """
@@ -53,11 +54,11 @@ def validar_tipo_comida_existente(id_tipo_comida):
         id_tipo_comida (int): Id del tipo de comida.
 
     Raises:
-        BadRequest: Si el tipo de comida no existe.
+        CampoInvalido: 400 si el tipo de comida no existe.
     """
     comida = servicio_comida.get_tipo_de_comida_by_id(id_tipo_comida)
     if (comida is None):
-        raise BadRequest("El tipo de comida no existe")
+        raise CampoInvalido("id_tipo_comida", "El tipo de comida no existe")
 
 def validar_cupo_existente(id_cupo):
     """

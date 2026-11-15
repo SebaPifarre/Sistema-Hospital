@@ -29,5 +29,14 @@ api_bp.register_blueprint(entregas)
 @api_bp.errorhandler(Unauthorized)
 @api_bp.errorhandler(Forbidden)
 def error_HTTP(e):
+    """Devuelve cualquier error HTTP como JSON: ``{"error", "detalle"}``.
+
+    Si el error es un ``CampoInvalido`` agrega ``"campo"``, para que el portal muestre
+    el mensaje junto al campo del formulario.
+    """
     logger.warning("%s %s %s motivo=%s", e.code, request.method, request.path, e.description)
-    return jsonify(error=e.name, detalle=e.description), e.code
+    cuerpo = {"error": e.name, "detalle": e.description}
+    campo = getattr(e, "campo", None)
+    if campo:
+        cuerpo["campo"] = campo
+    return jsonify(cuerpo), e.code
