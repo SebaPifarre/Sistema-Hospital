@@ -13,7 +13,7 @@ Manejar los estados de carga y error.
  * Muestra únicamente personal activo de su sector.
  */
 
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu } from '../services/personalService';
@@ -24,6 +24,7 @@ const personal = ref([])
 const menus = ref([])
 const cargando = ref(false)
 const error = ref('')
+const busqueda = ref('')
 
 
 const menusPorId = computed(() =>
@@ -35,6 +36,43 @@ function nombreMenu(persona) {
   return menusPorId.value.get(Number(persona.menu_id)) ?? 'Menú no especificado'
 }
 
+/*
+ * Identificador de la última petición.
+ * Para ignorar respuestas de búsquedas anteriores.
+ */
+let numeroSolicitud = 0
+
+/** Consulta el personal según el término ingresado. */
+async function cargarPersonal(termino = '') {
+  const solicitud = ++numeroSolicitud
+
+  cargando.value = true
+  error.value = ''
+
+  try {
+    if (sectorId.value === null || sectorId.value === undefined) {
+      throw new Error('No se pudo obtener el sector del Jefe de Servicio autenticado.')
+    }
+
+    const personas = await obtenerPersonalActivoDelSector(
+      sectorId.value,
+      termino,
+    )
+
+    // Solo actualizamos los resultados si esta sigue siendo la última petición.
+    if (solicitud === numeroSolicitud) {
+      personal.value = personas
+    }
+  } catch (err) {
+    if (solicitud === numeroSolicitud) {
+      error.value = err?.detalle ?? err?.message ?? 'No se pudo cargar el personal del sector.'
+    }
+  } finally {
+    if (solicitud === numeroSolicitud) {
+      cargando.value = false
+    }
+  }
+}
 
 /** Consulta el personal y el catálogo de menús al entrar a la pantalla. */
 async function cargarDatos() {
@@ -46,19 +84,37 @@ async function cargarDatos() {
       throw new Error('No se pudo obtener el sector del Jefe de Servicio autenticado.')
     }
 
-    const [personas, tiposDeMenu] = await Promise.all([
-      obtenerPersonalActivoDelSector(sectorId.value),
-      obtenerTiposDeMenu(),
-    ])
+    menus.value = await obtenerTiposDeMenu()
+    await cargarPersonal()
 
-    personal.value = personas
-    menus.value = tiposDeMenu
   } catch (err) {
     error.value = err?.detalle ?? err?.message ?? 'No se pudo cargar el personal del sector.'
-  } finally {
-    cargando.value = false
   }
 }
+
+/*
+ * DEBOUNCE:
+ * Esperamos 400 ms desde el último cambio en el buscador
+ * antes de consultar nuevamente al backend.
+ */
+let temporizador = null
+
+watch(busqueda, (nuevoValor) => {
+  console.log('Cambió la búsqueda:', nuevoValor)
+
+  clearTimeout(temporizador)
+
+  temporizador = setTimeout(() => {
+    console.log('Ejecutando búsqueda:', nuevoValor)
+    cargarPersonal(nuevoValor.trim())
+  }, 400)
+})
+
+/** Al salir de la pantalla, cancelamos el temporizador pendiente. */
+onBeforeUnmount(() => {
+  clearTimeout(temporizador)
+})
+
 
 onMounted(cargarDatos)
 </script>
@@ -71,11 +127,38 @@ onMounted(cargarDatos)
             :bajada="sector ? `Personal fijo activo de ${sector}` : 'Personal fijo activo de tu sector'"
         />
 
+    <!-- BUSCADOR -->
+    <div class="buscador-personal">
+      <label for="buscar-personal">Buscar personal</label>
+
+      <div class="campo-busqueda">
+        <input
+          id="buscar-personal"
+          v-model="busqueda"
+          type="search"
+          placeholder="Nombre, apellido o DNI..."
+          autocomplete="off"
+        />
+
+        <button
+          v-if="busqueda"
+          type="button"
+          class="boton-limpiar"
+          aria-label="Limpiar búsqueda"
+          @click="busqueda = ''"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+    
+    <!-- CARGANDO -->
     <div v-if="cargando" class="tarjeta estado-listado" role="status" aria-live="polite">
       <span class="indicador-carga" aria-hidden="true"></span>
       <p>Cargando personal del sector…</p>
     </div>
 
+    <!-- ERROR -->
     <div v-else-if="error" class="tarjeta estado-listado" role="alert">
       <p class="aviso aviso-error">{{ error }}</p>
       <button class="boton boton-secundario" type="button" @click="cargarDatos">
@@ -83,11 +166,24 @@ onMounted(cargarDatos)
       </button>
     </div>
 
+    <!-- SIN RESULTADOS -->
     <div v-else-if="personal.length === 0" class="tarjeta estado-listado">
-      <p class="vacio-titulo">Todavía no hay personal activo en este sector.</p>
-      <p class="texto-suave">Cuando haya personas registradas, aparecerán en este listado.</p>
+      <p class="vacio-titulo">
+        {{ busqueda.trim()
+          ? 'No se encontraron personas.'
+          : 'Todavía no hay personal activo en este sector.'
+        }}
+      </p>
+
+      <p class="texto-suave">
+        {{ busqueda.trim()
+          ? 'Probá con otro nombre, apellido o DNI.'
+          : 'Cuando haya personas registradas, aparecerán en este listado.'
+        }}
+      </p>
     </div>
 
+    <!-- LISTADO -->
     <div v-else class="listado-personal" aria-label="Personal fijo activo">
       <article v-for="persona in personal" :key="persona.id" class="tarjeta fila-personal">
         <div class="avatar-personal" aria-hidden="true">
@@ -111,6 +207,46 @@ onMounted(cargarDatos)
 .pantalla-personal {
   width: min(100%, 1050px);
   margin: 0 auto;
+}
+
+.buscador-personal {
+  margin-bottom: 20px;
+}
+
+.buscador-personal label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+
+.campo-busqueda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: white;
+}
+
+.campo-busqueda input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+}
+
+.boton-limpiar {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--revisar-fondo);
+  color: var(--marino);
+  cursor: pointer;
+  font: inherit;
 }
 
 .listado-personal {
@@ -188,7 +324,9 @@ onMounted(cargarDatos)
 }
 
 @keyframes girar {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 767px) {
