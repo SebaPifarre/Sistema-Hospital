@@ -16,7 +16,8 @@ Manejar los estados de carga y error.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
-import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu } from '../services/personalService';
+import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId } from '../services/personalService'
+
 
 const { sectorId, sector } = useUsuario()
 
@@ -25,6 +26,11 @@ const menus = ref([])
 const cargando = ref(false)
 const error = ref('')
 const busqueda = ref('')
+
+const personaSeleccionada = ref(null) // Datos de la persona que queremos ver.
+const cargandoDetalle = ref(false)
+const errorDetalle = ref('')
+
 
 
 const menusPorId = computed(() =>
@@ -73,6 +79,34 @@ async function cargarPersonal(termino = '') {
     }
   }
 }
+
+/**
+ * Obtiene y muestra los datos de una persona seleccionada.
+ * Mientras consulta los datos, limpia la selección y el error anterior y activa
+ * el indicador de carga. Si la consulta falla, guarda un mensaje de error.
+ *
+ * @param {number|string} personaId ID de la persona que se quiere consultar.
+ * @returns {Promise<void>} Promesa que se resuelve cuando finaliza la consulta.
+ */
+async function verPersona(personaId) {
+    personaSeleccionada.value = null
+    errorDetalle.value = ''
+    cargandoDetalle.value = true
+
+    try {
+        personaSeleccionada.value = await obtenerPersonaPorId(personaId)
+    } catch (err) {
+        errorDetalle.value =
+            err?.response?.data?.detalle ??
+            err?.message ??
+            'No se pudieron obtener los datos de la persona.'
+    } finally {
+        cargandoDetalle.value = false
+    }
+}
+
+
+
 
 /** Consulta el personal y el catálogo de menús al entrar a la pantalla. */
 async function cargarDatos() {
@@ -192,13 +226,83 @@ onMounted(cargarDatos)
         <div class="datos-personal">
           <h2>{{ persona.nombre }} {{ persona.apellido }}</h2>
           <p>{{ nombreMenu(persona) }}</p>
-        </div>
+      </div>
+
+      <button
+          type="button"
+          class="boton boton-secundario"
+          @click="verPersona(persona.id)"
+      >
+          Ver
+      </button>
       </article>
     </div>
 
     <p v-if="!cargando && !error && personal.length" class="total-personal">
       {{ personal.length }} {{ personal.length === 1 ? 'persona activa' : 'personas activas' }}
     </p>
+
+    <!-- MODAL VER PERSONA -->
+    <div
+        v-if="cargandoDetalle || errorDetalle || personaSeleccionada"
+        class="fondo-modal"
+        @click.self="personaSeleccionada = null; errorDetalle = ''"
+    >
+        <div
+            class="modal-personal tarjeta"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal"
+        >
+            <h2 id="titulo-modal">Información del personal</h2>
+
+            <p v-if="cargandoDetalle">Cargando información...</p>
+
+            <p v-else-if="errorDetalle" class="aviso aviso-error">
+                {{ errorDetalle }}
+            </p>
+
+            <div v-else-if="personaSeleccionada" class="detalle-personal">
+                <p>
+                    <strong>Nombre:</strong>
+                    {{ personaSeleccionada.nombre }}
+                </p>
+
+                <p>
+                    <strong>Apellido:</strong>
+                    {{ personaSeleccionada.apellido }}
+                </p>
+
+                <p>
+                    <strong>DNI:</strong>
+                    {{ personaSeleccionada.dni }}
+                </p>
+
+                <p>
+                    <strong>Tipo de menú:</strong>
+                    {{ nombreMenu(personaSeleccionada) }}
+                </p>
+
+                <p>
+                    <strong>Estado:</strong>
+                    {{ personaSeleccionada.estado }}
+                </p>
+
+                <p>
+                    <strong>Sector:</strong>
+                    {{ personaSeleccionada.sector?.nombre ?? 'Sin sector' }}
+                </p>
+            </div>
+
+            <button
+                type="button"
+                class="boton boton-secundario"
+                @click="personaSeleccionada = null; errorDetalle = ''"
+            >
+                Cerrar
+            </button>
+        </div>
+    </div>
   </section>
 </template>
 
@@ -321,6 +425,36 @@ onMounted(cargarDatos)
   border-top-color: var(--datos);
   border-radius: 50%;
   animation: girar 0.8s linear infinite;
+}
+
+.fondo-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(13, 42, 71, 0.55);
+}
+
+.modal-personal {
+  width: min(100%, 480px);
+  padding: 26px;
+}
+
+.modal-personal h2 {
+  margin-bottom: 20px;
+}
+
+.detalle-personal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.detalle-personal p {
+  margin: 0;
 }
 
 @keyframes girar {
