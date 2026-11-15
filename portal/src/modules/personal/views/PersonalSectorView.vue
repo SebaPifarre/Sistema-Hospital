@@ -184,6 +184,11 @@ async function guardarEdicion() {
   }
 }
 
+function cerrarEdicion() {
+  personaEditando.value = null
+  errorEdicion.value = ''
+  cargandoEdicion.value = false
+}
 
 
 
@@ -390,6 +395,7 @@ onMounted(cargarDatos)
         </div>
     </div>
 
+
     <!-- MODAL EDITAR PERSONA -->
     <div
       v-if="cargandoEdicion || personaEditando || errorEdicion"
@@ -408,9 +414,19 @@ onMounted(cargarDatos)
           Cargando información...
         </p>
 
-        <p v-else-if="errorEdicion" class="aviso aviso-error">
-          {{ errorEdicion }}
-        </p>
+        <div v-else-if="errorEdicion" class="estado-error-modal">
+          <p class="aviso aviso-error" role="alert">
+            {{ errorEdicion }}
+          </p>
+
+          <button
+            type="button"
+            class="boton boton-secundario"
+            @click="cerrarEdicion"
+          >
+            Cerrar
+          </button>
+        </div>
 
         <form
           v-else-if="personaEditando"
@@ -473,10 +489,6 @@ onMounted(cargarDatos)
               </option>
             </select>
           </div>
-
-          <p v-if="errorEdicion" class="aviso aviso-error">
-            {{ errorEdicion }}
-          </p>
 
           <div class="acciones-formulario">
             <button
