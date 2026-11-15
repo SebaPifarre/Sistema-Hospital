@@ -10,6 +10,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { protegerRutas } from './guards'
 import LayoutPrincipal from '@/layouts/LayoutPrincipal.vue'
 import HomeView from '@/views/HomeView.vue'
+import { ROLES } from '@/utils/roles'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,6 +27,14 @@ const router = createRouter({
       component: LayoutPrincipal,
       children: [
         { path: '', name: 'inicio', component: HomeView },
+
+        {
+          path: 'personal',
+          name: 'personal',
+          component: () => import('@/modules/personal/views/PersonalSectorView.vue'),
+          meta: { roles: [ROLES.JEFE_SERVICIO] },
+        },
+
         {
           path: 'acceso-denegado',
           name: 'acceso-denegado',

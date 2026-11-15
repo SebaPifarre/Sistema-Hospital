@@ -64,11 +64,11 @@ onMounted(cargarDatos)
 </script>
 
 <template>
-    <section class="pantalla-persoal">
+    <section class="pantalla-personal">
         <EncabezadoPagina 
             icono="personal" 
             titulo="Personal del sector"
-            :bajada"sector ? `Personal fijo activo de ${sector}` : 'Personal fijo activo de tu sector'"
+            :bajada="sector ? `Personal fijo activo de ${sector}` : 'Personal fijo activo de tu sector'"
         />
 
     <div v-if="cargando" class="tarjeta estado-listado" role="status" aria-live="polite">
