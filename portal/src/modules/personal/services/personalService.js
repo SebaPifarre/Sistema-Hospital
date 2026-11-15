@@ -68,3 +68,14 @@ export async function obtenerTiposDeMenu() {
     const { data } = await cliente.get('/personal/menus')
     return data.data ?? []
 }
+
+/**
+ * Obtiene los datos completos de una persona por su ID.
+ *
+ * @param {number} personaId ID de la persona.
+ * @returns {Promise<Object>} Datos de la persona.
+ */
+export async function obtenerPersonaPorId(personaId) {
+    const { data } = await cliente.get(`/personal/${personaId}`)
+    return data.data
+}
