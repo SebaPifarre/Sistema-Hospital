@@ -16,7 +16,7 @@ Manejar los estados de carga y error.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
-import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId } from '../services/personalService'
+import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona } from '../services/personalService'
 
 
 const { sectorId, sector } = useUsuario()
@@ -30,6 +30,17 @@ const busqueda = ref('')
 const personaSeleccionada = ref(null) // Datos de la persona que queremos ver.
 const cargandoDetalle = ref(false)
 const errorDetalle = ref('')
+
+const personaEditando = ref(null)
+const cargandoEdicion = ref(false)
+const guardandoEdicion = ref(false)
+const errorEdicion = ref('')
+const formularioEdicion = ref({
+  nombre: '',
+  apellido: '',
+  dni: '',
+  menu_id: ''
+})
 
 
 
@@ -103,6 +114,74 @@ async function verPersona(personaId) {
     } finally {
         cargandoDetalle.value = false
     }
+}
+
+
+async function iniciarEdicion(personaId) {
+  personaEditando.value = null
+  errorEdicion.value = ''
+  cargandoEdicion.value = true
+
+  try {
+    const persona = await obtenerPersonaPorId(personaId)
+
+    personaEditando.value = persona
+
+    // Guardamos los datos en formularioEdicion
+    formularioEdicion.value = {
+      nombre: persona.nombre ?? '',
+      apellido: persona.apellido ?? '',
+      dni: String(persona.dni ?? ''),
+      menu_id: persona.menu_id ?? ''
+    }
+  } catch (err) {
+    errorEdicion.value =
+      err?.response?.data?.detalle ??
+      err?.response?.data?.message ??
+      err?.message ??
+      'No se pudieron cargar los datos de la persona.'
+  } finally {
+    cargandoEdicion.value = false
+  }
+}
+
+
+async function guardarEdicion() {
+  if (!personaEditando.value) return
+
+  guardandoEdicion.value = true
+  errorEdicion.value = ''
+
+  try {
+    const datos = {
+      nombre: formularioEdicion.value.nombre.trim(),
+      apellido: formularioEdicion.value.apellido.trim(),
+      dni: formularioEdicion.value.dni.trim(),
+
+      // El tipo de personal y el sector se conservan.
+      id_tipo_personal: personaEditando.value.tipo.id,
+      sector_id: personaEditando.value.sector.id,
+
+      menu_id: Number(formularioEdicion.value.menu_id)
+    }
+
+    await editarPersona(personaEditando.value.id, datos)
+
+    // Cerramos el formulario.
+    personaEditando.value = null
+
+    // Actualizamos el listado conservando la búsqueda.
+    await cargarPersonal(busqueda.value.trim())
+
+  } catch (err) {
+    errorEdicion.value =
+      err?.response?.data?.detalle ??
+      err?.response?.data?.message ??
+      err?.message ??
+      'No se pudieron guardar los cambios.'
+  } finally {
+    guardandoEdicion.value = false
+  }
 }
 
 
@@ -235,6 +314,13 @@ onMounted(cargarDatos)
       >
           Ver
       </button>
+      <button
+          type="button"
+          class="boton boton-secundario"
+          @click="iniciarEdicion(persona.id)"
+      >
+          Editar
+      </button>
       </article>
     </div>
 
@@ -303,6 +389,116 @@ onMounted(cargarDatos)
             </button>
         </div>
     </div>
+
+    <!-- MODAL EDITAR PERSONA -->
+    <div
+      v-if="cargandoEdicion || personaEditando || errorEdicion"
+      class="fondo-modal"
+      @click.self="!guardandoEdicion && (personaEditando = null)"
+    >
+      <div
+        class="modal-personal tarjeta"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-edicion"
+      >
+        <h2 id="titulo-edicion">Editar personal</h2>
+
+        <p v-if="cargandoEdicion">
+          Cargando información...
+        </p>
+
+        <p v-else-if="errorEdicion" class="aviso aviso-error">
+          {{ errorEdicion }}
+        </p>
+
+        <form
+          v-else-if="personaEditando"
+          class="formulario-personal"
+          @submit.prevent="guardarEdicion"
+        >
+          <div class="campo-formulario">
+            <label for="nombre">Nombre</label>
+            <input
+              id="nombre"
+              v-model="formularioEdicion.nombre"
+              type="text"
+              maxlength="100"
+              required
+            />
+          </div>
+
+          <div class="campo-formulario">
+            <label for="apellido">Apellido</label>
+            <input
+              id="apellido"
+              v-model="formularioEdicion.apellido"
+              type="text"
+              maxlength="100"
+              required
+            />
+          </div>
+
+          <div class="campo-formulario">
+            <label for="dni">DNI</label>
+            <input
+              id="dni"
+              v-model="formularioEdicion.dni"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{7,8}"
+              maxlength="8"
+              minlength="7"
+              required
+            />
+          </div>
+
+          <div class="campo-formulario">
+            <label for="menu">Tipo de menú</label>
+            <select
+              id="menu"
+              v-model="formularioEdicion.menu_id"
+              required
+            >
+              <option value="" disabled>
+                Seleccioná un menú
+              </option>
+
+              <option
+                v-for="menu in menus"
+                :key="menu.id"
+                :value="menu.id"
+              >
+                {{ menu.nombre }}
+              </option>
+            </select>
+          </div>
+
+          <p v-if="errorEdicion" class="aviso aviso-error">
+            {{ errorEdicion }}
+          </p>
+
+          <div class="acciones-formulario">
+            <button
+              type="button"
+              class="boton boton-secundario"
+              :disabled="guardandoEdicion"
+              @click="personaEditando = null"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="submit"
+              class="boton"
+              :disabled="guardandoEdicion"
+            >
+              {{ guardandoEdicion ? 'Guardando...' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </div>
+</div>
   </section>
 </template>
 
@@ -455,6 +651,38 @@ onMounted(cargarDatos)
 
 .detalle-personal p {
   margin: 0;
+}
+
+.formulario-personal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.campo-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.campo-formulario label {
+  font-weight: 650;
+}
+
+.campo-formulario input,
+.campo-formulario select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.acciones-formulario {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 @keyframes girar {
