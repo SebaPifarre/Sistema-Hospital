@@ -79,3 +79,15 @@ export async function obtenerPersonaPorId(personaId) {
     const { data } = await cliente.get(`/personal/${personaId}`) // Petición a GET /api/personal/{id}, el back ret los datos de esa persona
     return data.data
 }
+
+/**
+ * Modifica los datos de una persona.
+ *
+ * @param {number} personaId ID de la persona.
+ * @param {Object} datos Datos modificados.
+ * @returns {Promise<Object>} Persona actualizada.
+ */
+export async function editarPersona(personaId, datos) {
+    const { data } = await cliente.put(`/personal/${personaId}`, datos)
+    return data.data
+}
