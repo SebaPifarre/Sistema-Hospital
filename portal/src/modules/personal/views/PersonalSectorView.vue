@@ -17,7 +17,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona, 
-         obtenerTiposDePersonal, crearPersona } from '../services/personalService'
+         obtenerTiposDePersonal, crearPersona, eliminarPersona } from '../services/personalService'
 
 
 const { sectorId, sector } = useUsuario()
@@ -55,6 +55,10 @@ const formularioCreacion = ref({
   dni: '',
   menu_id: ''
 })
+
+const personaEliminando = ref(null)
+const eliminandoPersona = ref(false)
+const errorEliminacion = ref('')
 
 
 
@@ -298,6 +302,70 @@ function cerrarCreacion() {
 }
 
 
+
+/**
+ * Prepara la eliminación de una persona.
+ *
+ * Guarda la persona seleccionada y limpia los errores anteriores
+ * para mostrar el modal de confirmación.
+ *
+ * @param {Object} persona - Persona que se desea eliminar.
+ */
+function iniciarEliminacion(persona) {
+  personaEliminando.value = persona
+  errorEliminacion.value = ''
+}
+
+
+/**
+ * Confirma la eliminación de la persona seleccionada.
+ *
+ * Solicita la eliminación al backend y, si es exitosa,
+ * cierra el modal y actualiza el listado de personal activo.
+ *
+ * Si ocurre un error, lo muestra y mantiene abierto el modal.
+ */
+async function confirmarEliminacion() {
+  if (!personaEliminando.value || eliminandoPersona.value) return
+
+  eliminandoPersona.value = true
+  errorEliminacion.value = ''
+
+  try {
+    // Solicito la eliminación al backend.
+    await eliminarPersona(personaEliminando.value.id)
+
+    // Ya eliminé
+    personaEliminando.value = null
+
+  } catch (err) {
+    errorEliminacion.value =
+      err?.detalle ?? err?.message ?? 'No se pudo eliminar la persona.'
+
+    return
+  } finally {
+    eliminandoPersona.value = false
+  }
+
+  // Actualizo el listado.
+  await cargarPersonal(busqueda.value.trim())
+}
+
+/**
+ * Cierra el modal de confirmación de eliminación.
+ *
+ * Descarta la persona seleccionada y limpia los errores
+ * sin realizar ninguna operación en el backend.
+ */
+function cerrarEliminacion() {
+  if (eliminandoPersona.value) return // Para q no se cierre el modal mientras el back está procesando la eliminación.
+
+  personaEliminando.value = null
+  errorEliminacion.value = ''
+}
+
+
+
 /** Consulta el personal y el catálogo de menús al entrar a la pantalla. */
 async function cargarDatos() {
   cargando.value = true
@@ -420,28 +488,46 @@ onMounted(cargarDatos)
     <!-- LISTADO -->
     <div v-else class="listado-personal" aria-label="Personal fijo activo">
       <article v-for="persona in personal" :key="persona.id" class="tarjeta fila-personal">
-        <div class="avatar-personal" aria-hidden="true">
-          {{ persona.nombre?.charAt(0) }}{{ persona.apellido?.charAt(0) }}
-        </div>
-        <div class="datos-personal">
-          <h2>{{ persona.nombre }} {{ persona.apellido }}</h2>
-          <p>{{ nombreMenu(persona) }}</p>
-      </div>
 
-      <button
-          type="button"
-          class="boton boton-secundario"
-          @click="verPersona(persona.id)"
-      >
-          Ver
-      </button>
-      <button
-          type="button"
-          class="boton boton-secundario"
-          @click="iniciarEdicion(persona.id)"
-      >
-          Editar
-      </button>
+        <!-- Info personal -->
+         <div class="informacion-personal">
+
+            <div class="avatar-personal" aria-hidden="true">
+              {{ persona.nombre?.charAt(0) }}{{ persona.apellido?.charAt(0) }}
+            </div>
+            <div class="datos-personal">
+              <h2>{{ persona.nombre }} {{ persona.apellido }}</h2>
+              <p>{{ nombreMenu(persona) }}</p>
+          </div>
+        </div>
+
+        <!-- Botones junto a persona -->
+         <div class="acciones-personal">
+
+            <button
+                type="button"
+                class="boton boton-secundario"
+                @click="verPersona(persona.id)"
+            >
+                Ver
+            </button>
+            <button
+                type="button"
+                class="boton boton-secundario"
+                @click="iniciarEdicion(persona.id)"
+            >
+                Editar
+            </button>
+            <button
+              type="button"
+              class="boton boton-eliminar"
+              @click="iniciarEliminacion(persona)"
+            >
+              Eliminar
+            </button>
+         </div>
+
+      
       </article>
     </div>
 
@@ -738,6 +824,68 @@ onMounted(cargarDatos)
         </form>
       </div>
     </div>
+
+    <!-- MODAL ELIMINAR PERSONAL FIJO -->
+    <div
+      v-if="personaEliminando"
+      class="fondo-modal"
+      @click.self="cerrarEliminacion"
+    >
+      <div
+        class="modal-personal tarjeta"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-eliminacion"
+      >
+        <h2 id="titulo-eliminacion">
+          Eliminar personal fijo
+        </h2>
+
+        <p>
+          ¿Estás seguro de que querés eliminar a
+          <strong>
+            {{ personaEliminando.nombre }}
+            {{ personaEliminando.apellido }}
+          </strong>?
+        </p>
+
+        <p>
+          Esta persona dejará de aparecer en el listado de personal activo.
+        </p>
+
+        <!-- MENSAJE DE ERROR -->
+        <p
+          v-if="errorEliminacion"
+          class="aviso aviso-error"
+          role="alert"
+        >
+          {{ errorEliminacion }}
+        </p>
+
+        <!-- BOTONES -->
+        <div class="acciones-formulario">
+          <button
+            type="button"
+            class="boton boton-secundario"
+            :disabled="eliminandoPersona"
+            @click="cerrarEliminacion"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            class="boton boton-eliminar"
+            :disabled="eliminandoPersona"
+            @click="confirmarEliminacion"
+          >
+            {{ eliminandoPersona ? 'Eliminando...' : 'Sí, eliminar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+
   </section>
 </template>
 
@@ -791,17 +939,35 @@ onMounted(cargarDatos)
 
 .listado-personal {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: 12px;
 }
 
 .fila-personal {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 14px;
   min-width: 0;
   padding: 16px 18px;
 }
+
+.informacion-personal { /* Mantiene el avatar y los datos juntos*/
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.acciones-personal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+
 
 .avatar-personal {
   display: grid;
@@ -821,8 +987,10 @@ onMounted(cargarDatos)
 }
 
 .datos-personal h2 {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal; /* Ahora el naveador va a tratar de mantener las palabras completas (sin partirlas en cualquier carácter)*/
+  word-break: normal;
   font-size: 1rem;
+  margin: 0;
 }
 
 .datos-personal p,
@@ -927,7 +1095,7 @@ onMounted(cargarDatos)
 
 /* Botón para agregar personal fijo */
 .boton-agregar {
-  background-color: rgba(13, 42, 71, 0.55);
+  background-color: rgba(3, 201, 169);
   color: white;
   border: none;
   transition: background-color 0.2s ease;
@@ -939,11 +1107,29 @@ onMounted(cargarDatos)
 }
 
 .boton-agregar:hover {
-  background-color: rgba(29, 108, 188, 0.55);
+  background-color: rgba(27, 163, 156);
 }
 
 .boton-agregar:active {
-  background-color: rgba(18, 64, 111, 0.55);
+  background-color: rgba(27, 163, 156);
+}
+
+
+/* Botones de eliminación */
+.boton-eliminar {
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  transition: background-color 0.2s ease;
+}
+
+.boton-eliminar:hover:not(:disabled) {
+  background-color: #b02a37;
+}
+
+.boton-eliminar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @keyframes girar {
