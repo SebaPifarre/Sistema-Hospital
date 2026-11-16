@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
 
@@ -495,13 +495,13 @@ class ServicioAutorizacion:
         return self.obtener_detalle(pedido_id)
     
 
-    def rechazar_pedido(self, pedido_id: int, motivo_rechazo: str|None = None) -> dict:
+    def rechazar_pedido(self, pedido_id: int, motivo_rechazo: str) -> dict:
         """
             Rechaza completamente un pedido y todas sus solicitudes nominadas.
 
             Args:
                 pedido_id (int): Identificador del pedido.
-                motivo_rechazo (str | None): Motivo opcional del rechazo.
+                motivo_rechazo (str): Motivo del rechazo.
 
             Returns:
                 dict: Pedido actualizado con sus solicitudes y cantidades.
@@ -522,6 +522,16 @@ class ServicioAutorizacion:
             if pedido is None or pedido.borrado_logico: 
                 raise NotFound("El pedido solicitado no existe.")
             
+            fecha_pedido = pedido.fecha_inicio
+
+            if isinstance(fecha_pedido, datetime):
+                fecha_pedido = fecha_pedido.date()
+            
+            if fecha_pedido < date.today():
+                raise Conflict(
+                    "No se pueden rechazar pedidos de días anteriores."
+                )
+
             if pedido.estado.nombre.casefold() != "confirmado":
                 raise Conflict("El pedido ya fue autorizado o rechazado.")
         
