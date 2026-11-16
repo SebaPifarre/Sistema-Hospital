@@ -120,3 +120,17 @@ export async function crearPersona(datos) {
   const { data } = await cliente.post('/personal', datos)
   return data.data
 }
+
+
+/**
+ * Solicita la eliminación de una persona.
+ *
+ * El backend determina si corresponde eliminarla lógicamente
+ * o desactivarla, según sus registros históricos asociados.
+ *
+ * @param {number} personaId - Identificador de la persona.
+ * @returns {Promise<void>} Promesa que se resuelve cuando finaliza la operación.
+ */
+export async function eliminarPersona(personaId) {
+  await cliente.delete(`/personal/${personaId}`)
+}

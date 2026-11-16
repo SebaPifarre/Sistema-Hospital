@@ -17,7 +17,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona, 
-         obtenerTiposPersonal, crearPersona } from '../services/personalService'
+         obtenerTiposDePersonal, crearPersona } from '../services/personalService'
 
 
 const { sectorId, sector } = useUsuario()
@@ -214,6 +214,90 @@ async function cargarTiposPersonal() {
 }
 
 
+
+/**
+ * Inicializa el formulario para registrar una nueva persona.
+ *
+ * Abre el modal de creación, limpia los errores anteriores
+ * y restablece los campos del formulario a sus valores iniciales.
+ */
+function iniciarCreacion() {
+  personaNueva.value = true
+  errorCreacion.value = ''
+
+  formularioCreacion.value = {
+    nombre: '',
+    apellido: '',
+    dni: '',
+    menu_id: ''
+  }
+}
+
+
+/**
+ * Registra una nueva persona de tipo Personal Fijo.
+ *
+ * Obtiene los datos ingresados en el formulario, identifica el tipo
+ * de personal correspondiente y envía la información al backend.
+ *
+ * Si la operación es exitosa, cierra el modal y actualiza
+ * el listado de personal del sector.
+ *
+ * Si ocurre un error, muestra un mensaje y mantiene abierto
+ * el formulario para permitir su corrección.
+ */
+async function guardarCreacion() {
+  guardandoCreacion.value = true
+  errorCreacion.value = ''
+
+  try {
+    // Identifico el tipo de Personal Fijo.
+    const tipoFijo = tiposPersonal.value.find(
+      tipo => tipo.nombre.toLowerCase() === 'personal fijo'
+    )
+
+    if (!tipoFijo) { // Pq el find() me puede devolver un undefined.
+      throw new Error('No se encontró el tipo de Personal Fijo.')
+    }
+
+    // Armo el objeto que espera el backend.
+    const datos = {
+      nombre: formularioCreacion.value.nombre.trim(),
+      apellido: formularioCreacion.value.apellido.trim(),
+      dni: formularioCreacion.value.dni.trim(),
+      id_tipo_personal: tipoFijo.id,
+      menu_id: Number(formularioCreacion.value.menu_id)
+    }
+
+    // Creo la persona en el backend.
+    await crearPersona(datos)
+
+    // Cierro el modal.
+    personaNueva.value = false
+
+    // Actualizo el listado de personal -> para q se pueda ver al toque la personita nueva que agreamos.
+    await cargarPersonal(busqueda.value.trim())
+
+  } catch (err) {
+    errorCreacion.value =
+      err?.detalle ?? err?.message ?? 'No se pudo crear la persona.'
+  } finally {
+    guardandoCreacion.value = false
+  }
+}
+
+/**
+ * Cierra el modal de creación de personal fijo.
+ *
+ * Oculta el formulario y limpia los errores anteriores
+ * sin realizar modificaciones en la base de datos.
+ */
+function cerrarCreacion() {
+  personaNueva.value = false
+  errorCreacion.value = ''
+}
+
+
 /** Consulta el personal y el catálogo de menús al entrar a la pantalla. */
 async function cargarDatos() {
   cargando.value = true
@@ -225,6 +309,8 @@ async function cargarDatos() {
     }
 
     menus.value = await obtenerTiposDeMenu()
+    tiposPersonal.value = await obtenerTiposDePersonal()
+
     await cargarPersonal()
 
   } catch (err) {
@@ -266,6 +352,14 @@ onMounted(cargarDatos)
             titulo="Personal del sector"
             :bajada="sector ? `Personal fijo activo de ${sector}` : 'Personal fijo activo de tu sector'"
         />
+
+      <button
+        type="button"
+        class="boton boton-agregar"
+        @click="iniciarCreacion"
+      >
+        Agregar personal fijo
+      </button>
 
     <!-- BUSCADOR -->
     <div class="buscador-personal">
@@ -532,12 +626,124 @@ onMounted(cargarDatos)
           </div>
         </form>
       </div>
-</div>
+    </div>
+
+    <!-- MODAL AGREGAR PERSONAL FIJO -->
+    <div
+      v-if="personaNueva"
+      class="fondo-modal"
+      @click.self="!guardandoCreacion && cerrarCreacion()"
+    >
+      <div
+        class="modal-personal tarjeta"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-creacion"
+      >
+        <h2 id="titulo-creacion">Agregar personal fijo</h2>
+
+        <form
+          class="formulario-personal"
+          @submit.prevent="guardarCreacion"
+        >
+          <!-- NOMBRE -->
+          <div class="campo-formulario">
+            <label for="nuevo-nombre">Nombre</label>
+            <input
+              id="nuevo-nombre"
+              v-model="formularioCreacion.nombre"
+              type="text"
+              maxlength="100"
+              required
+            />
+          </div>
+
+          <!-- APELLIDO -->
+          <div class="campo-formulario">
+            <label for="nuevo-apellido">Apellido</label>
+            <input
+              id="nuevo-apellido"
+              v-model="formularioCreacion.apellido"
+              type="text"
+              maxlength="100"
+              required
+            />
+          </div>
+
+          <!-- DNI -->
+          <div class="campo-formulario">
+            <label for="nuevo-dni">DNI</label>
+            <input
+              id="nuevo-dni"
+              v-model="formularioCreacion.dni"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{7,8}"
+              maxlength="8"
+              minlength="7"
+              required
+            />
+          </div>
+
+          <!-- TIPO DE MENÚ -->
+          <div class="campo-formulario">
+            <label for="nuevo-menu">Tipo de menú</label>
+            <select
+              id="nuevo-menu"
+              v-model="formularioCreacion.menu_id"
+              required
+            >
+              <option value="" disabled>
+                Seleccioná un menú
+              </option>
+
+              <option
+                v-for="menu in menus"
+                :key="menu.id"
+                :value="menu.id"
+              >
+                {{ menu.nombre }}
+              </option>
+            </select>
+          </div>
+
+          <!-- MENSAJE DE ERROR -->
+          <p
+            v-if="errorCreacion"
+            class="aviso aviso-error"
+            role="alert"
+          >
+            {{ errorCreacion }}
+          </p>
+
+          <!-- BOTONES -->
+          <div class="acciones-formulario">
+            <button
+              type="button"
+              class="boton boton-secundario"
+              :disabled="guardandoCreacion"
+              @click="cerrarCreacion"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="submit"
+              class="boton"
+              :disabled="guardandoCreacion"
+            >
+              {{ guardandoCreacion ? 'Guardando...' : 'Agregar personal' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </section>
 </template>
 
 
 <style scoped>
+
 .pantalla-personal {
   width: min(100%, 1050px);
   margin: 0 auto;
@@ -717,6 +923,27 @@ onMounted(cargarDatos)
   justify-content: flex-end;
   gap: 10px;
   margin-top: 10px;
+}
+
+/* Botón para agregar personal fijo */
+.boton-agregar {
+  background-color: rgba(13, 42, 71, 0.55);
+  color: white;
+  border: none;
+  transition: background-color 0.2s ease;
+  padding: 6px 10px;
+  margin: 16px;
+  margin-bottom: 25px;
+  margin-left: 0;
+
+}
+
+.boton-agregar:hover {
+  background-color: rgba(29, 108, 188, 0.55);
+}
+
+.boton-agregar:active {
+  background-color: rgba(18, 64, 111, 0.55);
 }
 
 @keyframes girar {
