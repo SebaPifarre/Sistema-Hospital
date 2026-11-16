@@ -21,6 +21,7 @@ from src.web.controllers.personal import bp as personal_bp
 from src.web.controllers.menus import bp as menus_bp
 from src.web.controllers.configuraciones import bp as config_bp
 from src.core.servicios.service_configuraciones import ConfiguracionesService
+from src.core.servicios.servicio_usuarios import servicio_usuarios
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)

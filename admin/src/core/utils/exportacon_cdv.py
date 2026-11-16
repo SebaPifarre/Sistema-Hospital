@@ -26,3 +26,36 @@ def crear_respuesta_csv(filas, columnas, nombre_archivo):
             "Content-Disposition": f'attachment; filename="{nombre_archivo}"'
         }
     )
+
+def preparar_filas_csv(resultados):
+
+    personas = {}
+
+    for solicitud, personal in resultados:
+
+        clave = (personal.id, solicitud.fecha_para_retiro)
+
+        if clave not in personas:
+            personas[clave] = {
+                "fecha": solicitud.fecha_para_retiro,
+                "apellido y nombre": (
+                    f"{personal.apellido}, {personal.nombre}"
+                ),
+                "DNI": personal.dni,
+                "sector": (
+                    personal.sector.nombre
+                    if personal.sector else "Residentes"
+                ),
+                "desayuno": "",
+                "almuerzo": "",
+                "merienda": "",
+                "cena": "",
+                "tipo de menú": solicitud.menu.name
+            }
+
+        comida = solicitud.tipo_comida.tipo.lower()
+
+        if comida in ("desayuno", "almuerzo", "merienda", "cena"):
+            personas[clave][comida] = "Sí"
+
+    return list(personas.values())
