@@ -94,7 +94,10 @@ export async function editarPersona(personaId, datos) {
 
 
 /**
- * Consulta los tipos de personal disponibles.
+ * Obtiene el catálogo de tipos de personal disponibles.
+ *
+ * @returns {Promise<Array>} Lista de tipos de personal
+ * con sus respectivos identificadores y nombres.
  */
 export async function obtenerTiposDePersonal() {
   const { data } = await cliente.get('/personal/tipos')
