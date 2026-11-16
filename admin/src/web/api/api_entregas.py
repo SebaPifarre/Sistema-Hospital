@@ -88,6 +88,7 @@ def post_entrega():
     datos = {k: v for k, v in datos.items() if k in CAMPOS_ENTREGA}    # descarto lo que no corresponda
     datos["fecha"] = date.today() 
     validador_entrega.validar_campos(datos)
+    validador_entrega.validar_responsable(datos)
     validador_entrega.validar_autorizaciones(datos)
     validador_entrega.validar_no_entregadas(datos)
 

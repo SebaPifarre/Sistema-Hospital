@@ -12,7 +12,7 @@ from datetime import date
 FILTROS_PERMITIDOS = {
     'fecha': lambda v: cast(Entrega.created_at, Date) == v,
     'tipo_comida_id': lambda v: Entrega.id_tipo_comida == v,  
-    'id_sector': lambda v: Entrega.id_sector == v,
+    'id_sector': lambda v: exists().where(Solicitud.id_entrega == Entrega.id, Solicitud.id_sector == v),
     }
 
 AUTORIZADO = "autorizado"
@@ -107,7 +107,7 @@ class servicio_entregas:
 
         Args:
             datos (dict): Datos validados de la entrega (personas, tipo de comida,
-                menú, responsable, sector y fecha).
+                fecha y responsable: id_responsable o responsable_dni/nombre/apellido).
             usuario_que_entrega (int): Identificador del usuario del Sector Comedor
                 que registra la entrega.
 
@@ -122,10 +122,12 @@ class servicio_entregas:
         nueva_entrega = Entrega(
             usuario_que_entrega=usuario_que_entrega,
             id_tipo_comida=datos["id_tipo_comida"],
-            # id_menu=datos["id_menu"],
-            id_responsable=datos["id_responsable"],
-            # id_sector=datos["id_sector"],
+            id_responsable=datos.get("id_responsable"),
+            responsable_dni=datos.get("responsable_dni"),
+            responsable_nombre=datos.get("responsable_nombre"),
+            responsable_apellido=datos.get("responsable_apellido"),
         )
+
         db.session.add(nueva_entrega)
         db.session.flush()    # asigna nueva_entrega.id
 
@@ -167,10 +169,10 @@ class servicio_entregas:
             cond_entrega.append(cast(Entrega.created_at, Date) == fecha)
         if tipo_comida_id is not None:
             cond_solicitud.append(Solicitud.id_tipo_comida == tipo_comida_id)
-            cond_entrega.append(Entrega.id_tipo_comida == tipo_comida_id)
+            cond_entrega.append(Solicitud.id_tipo_comida == tipo_comida_id)
         if id_sector is not None:
             cond_solicitud.append(Solicitud.id_sector == id_sector)
-            cond_entrega.append(Entrega.id_sector == id_sector)
+            cond_entrega.append(Solicitud.id_sector == id_sector)
 
         # AUTORIZADAS: una solicitud autorizada = una persona autorizada para esa comida.
         # GROUP BY (comida, menu) y count(*) hace que la base devuelva una fila por cada combinacion
@@ -181,13 +183,13 @@ class servicio_entregas:
             .group_by(Solicitud.id_tipo_comida, Solicitud.id_menu)
         ).all()
 
-        # ENTREGADAS: se cuentan PERSONAS, no entregas (una entrega puede incluir varias personas),
-        # por eso se une con la tabla intermedia y se cuenta sobre ella
+        # ENTREGADAS: se cuentan PERSONAS, no entregas (una entrega puede incluir varias personas).
+        # Cada solicitud con id_entrega es una persona que retiro; de ahi salen el menu y el sector
         entregadas = db.session.execute(
-            select(Entrega.id_tipo_comida, Entrega.id_menu, func.count(EntregasPersonas.id_personal))
-            .join(EntregasPersonas, EntregasPersonas.id_entrega == Entrega.id)
+            select(Solicitud.id_tipo_comida, Solicitud.id_menu, func.count())
+            .join(Entrega, Solicitud.id_entrega == Entrega.id)
             .where(*cond_entrega)
-            .group_by(Entrega.id_tipo_comida, Entrega.id_menu)
+            .group_by(Solicitud.id_tipo_comida, Solicitud.id_menu)
         ).all()
 
         # junto los dos resultados por (comida, menu): una combinacion puede estar en una consulta y no en la otra

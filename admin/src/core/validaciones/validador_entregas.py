@@ -9,7 +9,7 @@ from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequ
 from datetime import date
 import re
 
-CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "responsable", "usuario_que_entrega")
+CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "usuario_que_entrega")
 AUTORIZADO = "autorizado"
 DNI_RE = re.compile(r"^\d{7,8}$")
 
@@ -52,8 +52,11 @@ class validador_entrega:
         if (any(not datos.get(campo) for campo in CAMPOS_NECESARIOS)):
             errores.append("error: todos los campos deben ser completados")
             raise UnprocessableEntity(errores)
-        if not isinstance(datos["personas"], list) or len(set(datos["personas"])) != len(datos["personas"]):
-            raise UnprocessableEntity(["error: las personas deben ser una lista sin ids repetidos"])
+        personas = datos["personas"]
+        if (not isinstance(personas, list)
+                or not all(isinstance(p, int) and not isinstance(p, bool) for p in personas)
+                or len(set(personas)) != len(personas)):
+            raise UnprocessableEntity(["error: las personas deben ser una lista de ids enteros sin repetidos"])
         for persona_id in datos["personas"]:
             if ServicioPersonal.get_personal_by_id(persona_id) is None:
                 errores.append(f"error: no existe el personal con id {persona_id} (solicitud de retiro)")
@@ -66,7 +69,7 @@ class validador_entrega:
             errores.append(f"error: no existe un usuario con id {datos['usuario_que_entrega']}")
         
         if ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]) is None:
-            errores.append(f"error: no existe un tipo de comida con id {datos["id_tipo_comida"]}")
+            errores.append(f"error: no existe un tipo de comida con id {datos['id_tipo_comida']}")
 
         if errores:
             raise UnprocessableEntity(errores)
@@ -90,7 +93,7 @@ class validador_entrega:
         if resp is None:
             if len(personas) > 1:
                 raise BadRequest("El responsable es obligatorio si hay más de una persona.")
-            datos["responsable"] = {"id_responsable":personas[0], }     # por defecto, la única persona
+            datos["id_responsable"] = personas[0]    # por defecto, la única persona
             return
         if not isinstance(resp, dict):
             raise BadRequest("'responsable' debe ser un objeto.")
@@ -100,7 +103,6 @@ class validador_entrega:
         if tiene_id == tiene_tercero:
             raise BadRequest("Indicá personal o tercero responsable de la entrega, pero no ambos.")
 
-        # TODO: preguntar si este chequeo es correcto
         if tiene_id:
             if resp["person_id"] not in personas:
                 raise BadRequest("El responsable debe estar entre las personas de la entrega.")
@@ -113,7 +115,7 @@ class validador_entrega:
             if not nombre or not apellido or not dni:
                 raise BadRequest("Nombre, apellido, y DNI del tercero son obligatorios.")
             if not DNI_RE.match(dni):
-                            raise BadRequest("DNI inválido.")
+                raise BadRequest("DNI inválido.")
             datos.update(responsable_dni=dni, responsable_nombre=nombre, responsable_apellido=apellido)
 
 
