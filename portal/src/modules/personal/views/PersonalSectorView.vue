@@ -1,12 +1,3 @@
-<!-- Pantalla ppal. 
- 
-Obtener el sectorId mediante useUsuario().
-Solicitar el personal mediante personalService.js.
-Guardar los resultados en una variable reactiva.
-Mostrar el listado.
-Manejar los estados de carga y error.
--->
-
 <script setup>
 /**
  * Pantalla inicial de gestión del personal fijo del Jefe de Servicio.
@@ -16,6 +7,12 @@ Manejar los estados de carga y error.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
+import BuscarPersonal from '../components/BuscarPersonal.vue'
+import ListarPersonal from '../components/ListarPersonal.vue'
+import VerPersonalModal from '../components/VerPersonalModal.vue'
+import EditarPersonalModal from '../components/EditarPersonalModal.vue'
+import AgregarPersonalModal from '../components/AgregarPersonalModal.vue'
+import EliminarPersonalModal from '../components/EliminarPersonalModal.vue'
 import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona, 
          obtenerTiposDePersonal, crearPersona, eliminarPersona } from '../services/personalService'
 
@@ -429,32 +426,11 @@ onMounted(cargarDatos)
         Agregar personal fijo
       </button>
 
-    <!-- BUSCADOR -->
-    <div class="buscador-personal">
-      <label for="buscar-personal">Buscar personal</label>
+    <BuscarPersonal
+      :busqueda="busqueda"
+      @actualizar-busqueda="busqueda = $event"
+    />
 
-      <div class="campo-busqueda">
-        <input
-          id="buscar-personal"
-          v-model="busqueda"
-          type="search"
-          placeholder="Nombre, apellido o DNI..."
-          autocomplete="off"
-        />
-
-        <button
-          v-if="busqueda"
-          type="button"
-          class="boton-limpiar"
-          aria-label="Limpiar búsqueda"
-          @click="busqueda = ''"
-        >
-          Limpiar
-        </button>
-      </div>
-    </div>
-    
-    <!-- CARGANDO -->
     <div v-if="cargando" class="tarjeta estado-listado" role="status" aria-live="polite">
       <span class="indicador-carga" aria-hidden="true"></span>
       <p>Cargando personal del sector…</p>
@@ -485,512 +461,65 @@ onMounted(cargarDatos)
       </p>
     </div>
 
-    <!-- LISTADO -->
-    <div v-else class="listado-personal" aria-label="Personal fijo activo">
-      <article v-for="persona in personal" :key="persona.id" class="tarjeta fila-personal">
+    <ListarPersonal
+      v-else
+      :personal="personal"
+      :nombre-menu="nombreMenu"
+      @ver="verPersona"
+      @editar="iniciarEdicion"
+      @eliminar="iniciarEliminacion"
+    />
 
-        <!-- Info personal -->
-         <div class="informacion-personal">
+    <VerPersonalModal
+      v-if="cargandoDetalle || errorDetalle || personaSeleccionada"
+      :persona-seleccionada="personaSeleccionada"
+      :cargando-detalle="cargandoDetalle"
+      :error-detalle="errorDetalle"
+      :nombre-menu="nombreMenu"
+      @cerrar="personaSeleccionada = null; errorDetalle = ''"
+    />
 
-            <div class="avatar-personal" aria-hidden="true">
-              {{ persona.nombre?.charAt(0) }}{{ persona.apellido?.charAt(0) }}
-            </div>
-            <div class="datos-personal">
-              <h2>{{ persona.nombre }} {{ persona.apellido }}</h2>
-              <p>{{ nombreMenu(persona) }}</p>
-          </div>
-        </div>
-
-        <!-- Botones junto a persona -->
-         <div class="acciones-personal">
-
-            <button
-                type="button"
-                class="boton boton-secundario"
-                @click="verPersona(persona.id)"
-            >
-                Ver
-            </button>
-            <button
-                type="button"
-                class="boton boton-secundario"
-                @click="iniciarEdicion(persona.id)"
-            >
-                Editar
-            </button>
-            <button
-              type="button"
-              class="boton boton-eliminar"
-              @click="iniciarEliminacion(persona)"
-            >
-              Eliminar
-            </button>
-         </div>
-
-      
-      </article>
-    </div>
-
-    <p v-if="!cargando && !error && personal.length" class="total-personal">
-      {{ personal.length }} {{ personal.length === 1 ? 'persona activa' : 'personas activas' }}
-    </p>
-
-    <!-- MODAL VER PERSONA -->
-    <div
-        v-if="cargandoDetalle || errorDetalle || personaSeleccionada"
-        class="fondo-modal"
-        @click.self="personaSeleccionada = null; errorDetalle = ''"
-    >
-        <div
-            class="modal-personal tarjeta"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="titulo-modal"
-        >
-            <h2 id="titulo-modal">Información del personal</h2>
-
-            <p v-if="cargandoDetalle">Cargando información...</p>
-
-            <p v-else-if="errorDetalle" class="aviso aviso-error">
-                {{ errorDetalle }}
-            </p>
-
-            <div v-else-if="personaSeleccionada" class="detalle-personal">
-                <p>
-                    <strong>Nombre:</strong>
-                    {{ personaSeleccionada.nombre }}
-                </p>
-
-                <p>
-                    <strong>Apellido:</strong>
-                    {{ personaSeleccionada.apellido }}
-                </p>
-
-                <p>
-                    <strong>DNI:</strong>
-                    {{ personaSeleccionada.dni }}
-                </p>
-
-                <p>
-                    <strong>Tipo de menú:</strong>
-                    {{ nombreMenu(personaSeleccionada) }}
-                </p>
-
-                <p>
-                    <strong>Estado:</strong>
-                    {{ personaSeleccionada.estado }}
-                </p>
-
-                <p>
-                    <strong>Sector:</strong>
-                    {{ personaSeleccionada.sector?.nombre ?? 'Sin sector' }}
-                </p>
-            </div>
-
-            <button
-                type="button"
-                class="boton boton-secundario"
-                @click="personaSeleccionada = null; errorDetalle = ''"
-            >
-                Cerrar
-            </button>
-        </div>
-    </div>
-
-
-    <!-- MODAL EDITAR PERSONA -->
-    <div
+    <EditarPersonalModal
       v-if="cargandoEdicion || personaEditando || errorEdicion"
-      class="fondo-modal"
-      @click.self="!guardandoEdicion && (personaEditando = null)"
-    >
-      <div
-        class="modal-personal tarjeta"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-edicion"
-      >
-        <h2 id="titulo-edicion">Editar personal</h2>
+      :persona-editando="personaEditando"
+      :cargando-edicion="cargandoEdicion"
+      :guardando-edicion="guardandoEdicion"
+      :error-edicion="errorEdicion"
+      :formulario="formularioEdicion"
+      :menus="menus"
+      @guardar="guardarEdicion"
+      @cerrar="cerrarEdicion"
+      @cancelar="personaEditando = null"
+      @cerrar-fondo="!guardandoEdicion && (personaEditando = null)"
+    />
 
-        <p v-if="cargandoEdicion">
-          Cargando información...
-        </p>
-
-        <div v-else-if="errorEdicion" class="estado-error-modal">
-          <p class="aviso aviso-error" role="alert">
-            {{ errorEdicion }}
-          </p>
-
-          <button
-            type="button"
-            class="boton boton-secundario"
-            @click="cerrarEdicion"
-          >
-            Cerrar
-          </button>
-        </div>
-
-        <form
-          v-else-if="personaEditando"
-          class="formulario-personal"
-          @submit.prevent="guardarEdicion"
-        >
-          <div class="campo-formulario">
-            <label for="nombre">Nombre</label>
-            <input
-              id="nombre"
-              v-model="formularioEdicion.nombre"
-              type="text"
-              maxlength="100"
-              required
-            />
-          </div>
-
-          <div class="campo-formulario">
-            <label for="apellido">Apellido</label>
-            <input
-              id="apellido"
-              v-model="formularioEdicion.apellido"
-              type="text"
-              maxlength="100"
-              required
-            />
-          </div>
-
-          <div class="campo-formulario">
-            <label for="dni">DNI</label>
-            <input
-              id="dni"
-              v-model="formularioEdicion.dni"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]{7,8}"
-              maxlength="8"
-              minlength="7"
-              required
-            />
-          </div>
-
-          <div class="campo-formulario">
-            <label for="menu">Tipo de menú</label>
-            <select
-              id="menu"
-              v-model="formularioEdicion.menu_id"
-              required
-            >
-              <option value="" disabled>
-                Seleccioná un menú
-              </option>
-
-              <option
-                v-for="menu in menus"
-                :key="menu.id"
-                :value="menu.id"
-              >
-                {{ menu.nombre }}
-              </option>
-            </select>
-          </div>
-
-          <div class="acciones-formulario">
-            <button
-              type="button"
-              class="boton boton-secundario"
-              :disabled="guardandoEdicion"
-              @click="personaEditando = null"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              class="boton"
-              :disabled="guardandoEdicion"
-            >
-              {{ guardandoEdicion ? 'Guardando...' : 'Guardar cambios' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- MODAL AGREGAR PERSONAL FIJO -->
-    <div
+    <AgregarPersonalModal
       v-if="personaNueva"
-      class="fondo-modal"
-      @click.self="!guardandoCreacion && cerrarCreacion()"
-    >
-      <div
-        class="modal-personal tarjeta"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-creacion"
-      >
-        <h2 id="titulo-creacion">Agregar personal fijo</h2>
+      :formulario="formularioCreacion"
+      :menus="menus"
+      :guardando-creacion="guardandoCreacion"
+      :error-creacion="errorCreacion"
+      @guardar="guardarCreacion"
+      @cerrar="cerrarCreacion"
+    />
 
-        <form
-          class="formulario-personal"
-          @submit.prevent="guardarCreacion"
-        >
-          <!-- NOMBRE -->
-          <div class="campo-formulario">
-            <label for="nuevo-nombre">Nombre</label>
-            <input
-              id="nuevo-nombre"
-              v-model="formularioCreacion.nombre"
-              type="text"
-              maxlength="100"
-              required
-            />
-          </div>
-
-          <!-- APELLIDO -->
-          <div class="campo-formulario">
-            <label for="nuevo-apellido">Apellido</label>
-            <input
-              id="nuevo-apellido"
-              v-model="formularioCreacion.apellido"
-              type="text"
-              maxlength="100"
-              required
-            />
-          </div>
-
-          <!-- DNI -->
-          <div class="campo-formulario">
-            <label for="nuevo-dni">DNI</label>
-            <input
-              id="nuevo-dni"
-              v-model="formularioCreacion.dni"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]{7,8}"
-              maxlength="8"
-              minlength="7"
-              required
-            />
-          </div>
-
-          <!-- TIPO DE MENÚ -->
-          <div class="campo-formulario">
-            <label for="nuevo-menu">Tipo de menú</label>
-            <select
-              id="nuevo-menu"
-              v-model="formularioCreacion.menu_id"
-              required
-            >
-              <option value="" disabled>
-                Seleccioná un menú
-              </option>
-
-              <option
-                v-for="menu in menus"
-                :key="menu.id"
-                :value="menu.id"
-              >
-                {{ menu.nombre }}
-              </option>
-            </select>
-          </div>
-
-          <!-- MENSAJE DE ERROR -->
-          <p
-            v-if="errorCreacion"
-            class="aviso aviso-error"
-            role="alert"
-          >
-            {{ errorCreacion }}
-          </p>
-
-          <!-- BOTONES -->
-          <div class="acciones-formulario">
-            <button
-              type="button"
-              class="boton boton-secundario"
-              :disabled="guardandoCreacion"
-              @click="cerrarCreacion"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              class="boton"
-              :disabled="guardandoCreacion"
-            >
-              {{ guardandoCreacion ? 'Guardando...' : 'Agregar personal' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- MODAL ELIMINAR PERSONAL FIJO -->
-    <div
+    <EliminarPersonalModal
       v-if="personaEliminando"
-      class="fondo-modal"
-      @click.self="cerrarEliminacion"
-    >
-      <div
-        class="modal-personal tarjeta"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-eliminacion"
-      >
-        <h2 id="titulo-eliminacion">
-          Eliminar personal fijo
-        </h2>
-
-        <p>
-          ¿Estás seguro de que querés eliminar a
-          <strong>
-            {{ personaEliminando.nombre }}
-            {{ personaEliminando.apellido }}
-          </strong>?
-        </p>
-
-        <p>
-          Esta persona dejará de aparecer en el listado de personal activo.
-        </p>
-
-        <!-- MENSAJE DE ERROR -->
-        <p
-          v-if="errorEliminacion"
-          class="aviso aviso-error"
-          role="alert"
-        >
-          {{ errorEliminacion }}
-        </p>
-
-        <!-- BOTONES -->
-        <div class="acciones-formulario">
-          <button
-            type="button"
-            class="boton boton-secundario"
-            :disabled="eliminandoPersona"
-            @click="cerrarEliminacion"
-          >
-            Cancelar
-          </button>
-
-          <button
-            type="button"
-            class="boton boton-eliminar"
-            :disabled="eliminandoPersona"
-            @click="confirmarEliminacion"
-          >
-            {{ eliminandoPersona ? 'Eliminando...' : 'Sí, eliminar' }}
-          </button>
-        </div>
-      </div>
-    </div>
+      :persona-eliminando="personaEliminando"
+      :eliminando-persona="eliminandoPersona"
+      :error-eliminacion="errorEliminacion"
+      @cerrar="cerrarEliminacion"
+      @confirmar="confirmarEliminacion"
+    />
 
 
   </section>
 </template>
 
-
 <style scoped>
-
 .pantalla-personal {
   width: min(100%, 1050px);
   margin: 0 auto;
-}
-
-.buscador-personal {
-  margin-bottom: 20px;
-}
-
-.buscador-personal label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 650;
-}
-
-.campo-busqueda {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--borde);
-  border-radius: 12px;
-  background: white;
-}
-
-.campo-busqueda input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px;
-  border: none;
-  outline: none;
-  background: transparent;
-  font: inherit;
-}
-
-.boton-limpiar {
-  padding: 6px 10px;
-  border: none;
-  border-radius: 8px;
-  background: var(--revisar-fondo);
-  color: var(--marino);
-  cursor: pointer;
-  font: inherit;
-}
-
-.listado-personal {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 12px;
-}
-
-.fila-personal {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  min-width: 0;
-  padding: 16px 18px;
-}
-
-.informacion-personal { /* Mantiene el avatar y los datos juntos*/
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-
-.acciones-personal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-
-
-.avatar-personal {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: var(--marino);
-  background: var(--revisar-fondo);
-  font-weight: 750;
-  text-transform: uppercase;
-}
-
-.datos-personal {
-  min-width: 0;
-}
-
-.datos-personal h2 {
-  overflow-wrap: normal; /* Ahora el naveador va a tratar de mantener las palabras completas (sin partirlas en cualquier carácter)*/
-  word-break: normal;
-  font-size: 1rem;
-  margin: 0;
 }
 
 .datos-personal p,
@@ -1016,12 +545,6 @@ onMounted(cargarDatos)
   font-weight: 650;
 }
 
-.total-personal {
-  margin: 14px 2px 0;
-  color: var(--texto-suave);
-  font-size: 0.88rem;
-}
-
 .indicador-carga {
   width: 26px;
   height: 26px;
@@ -1031,67 +554,6 @@ onMounted(cargarDatos)
   animation: girar 0.8s linear infinite;
 }
 
-.fondo-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(13, 42, 71, 0.55);
-}
-
-.modal-personal {
-  width: min(100%, 480px);
-  padding: 26px;
-}
-
-.modal-personal h2 {
-  margin-bottom: 20px;
-}
-
-.detalle-personal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.detalle-personal p {
-  margin: 0;
-}
-
-.formulario-personal {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.campo-formulario {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.campo-formulario label {
-  font-weight: 650;
-}
-
-.campo-formulario input,
-.campo-formulario select {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  font: inherit;
-}
-
-.acciones-formulario {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 10px;
-}
 
 /* Botón para agregar personal fijo */
 .boton-agregar {
@@ -1115,32 +577,9 @@ onMounted(cargarDatos)
 }
 
 
-/* Botones de eliminación */
-.boton-eliminar {
-  background-color: #dc3545;
-  color: white;
-  border: none;
-  transition: background-color 0.2s ease;
-}
-
-.boton-eliminar:hover:not(:disabled) {
-  background-color: #b02a37;
-}
-
-.boton-eliminar:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 @keyframes girar {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 767px) {
-  .listado-personal {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
