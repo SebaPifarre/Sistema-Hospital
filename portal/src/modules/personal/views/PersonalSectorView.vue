@@ -16,11 +16,13 @@ Manejar los estados de carga y error.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
-import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona } from '../services/personalService'
+import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona, 
+         obtenerTiposPersonal, crearPersona } from '../services/personalService'
 
 
 const { sectorId, sector } = useUsuario()
 
+// Vars reactivas.
 const personal = ref([])
 const menus = ref([])
 const cargando = ref(false)
@@ -36,6 +38,18 @@ const cargandoEdicion = ref(false)
 const guardandoEdicion = ref(false)
 const errorEdicion = ref('')
 const formularioEdicion = ref({
+  nombre: '',
+  apellido: '',
+  dni: '',
+  menu_id: ''
+})
+
+const tiposPersonal = ref([])
+const personaNueva = ref(false)
+const cargandoCreacion = ref(false)
+const guardandoCreacion = ref(false)
+const errorCreacion = ref('')
+const formularioCreacion = ref({
   nombre: '',
   apellido: '',
   dni: '',
@@ -190,6 +204,14 @@ function cerrarEdicion() {
   cargandoEdicion.value = false
 }
 
+
+async function cargarTiposPersonal() {
+  try {
+    tiposPersonal.value = await obtenerTiposDePersonal()
+  } catch (err) {
+    error.value = 'No se pudieron cargar los tipos de personal.'
+  }
+}
 
 
 /** Consulta el personal y el catálogo de menús al entrar a la pantalla. */
