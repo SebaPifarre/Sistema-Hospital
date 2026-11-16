@@ -90,7 +90,7 @@ class validador_entrega:
         personas = datos["personas"]
         resp = datos.get("responsable", None)
 
-        if resp is None:
+        if resp is None or resp == {}:    # sin responsable (o vacio)
             if len(personas) > 1:
                 raise BadRequest("El responsable es obligatorio si hay más de una persona.")
             datos["id_responsable"] = personas[0]    # por defecto, la única persona
@@ -100,8 +100,10 @@ class validador_entrega:
 
         tiene_id = "person_id" in resp
         tiene_tercero = any(k in resp for k in ("dni", "nombre", "apellido"))
-        if tiene_id == tiene_tercero:
+        if tiene_id and tiene_tercero:
             raise BadRequest("Indicá personal o tercero responsable de la entrega, pero no ambos.")
+        if not tiene_id and not tiene_tercero:
+            raise BadRequest("El responsable debe tener 'person_id' o 'dni', 'nombre' y 'apellido'.")
 
         if tiene_id:
             if resp["person_id"] not in personas:
