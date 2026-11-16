@@ -91,3 +91,29 @@ export async function editarPersona(personaId, datos) {
     const { data } = await cliente.put(`/personal/${personaId}`, datos)
     return data.data
 }
+
+
+/**
+ * Consulta los tipos de personal disponibles.
+ */
+export async function obtenerTiposDePersonal() {
+  const { data } = await cliente.get('/personal/tipos')
+  return data.data
+}
+
+
+/**
+ * Envía los datos del formulario mediante un POST y devuelve la persona creada.
+ * El objeto que envía al backend tiene la estructura (los valores de los campos son ilustrativos): 
+     {
+        nombre: 'Ana',
+        apellido: 'Martínez',
+        dni: '40111222',
+        id_tipo_personal: 1,
+        menu_id: 1
+    }
+ */
+export async function crearPersona(datos) {
+  const { data } = await cliente.post('/personal', datos)
+  return data.data
+}
