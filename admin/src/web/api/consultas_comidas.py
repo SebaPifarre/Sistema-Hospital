@@ -10,7 +10,7 @@ from src.core.validaciones.validador_comidas import validar_id
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.servicios_related.solicitudes import Solicitud
 from src.core.validaciones.validador_consultas_comidas import validar_parametros
-from src.core.utils.exportacon_cdv import crear_respuesta_csv
+from src.core.utils.exportacon_cdv import crear_respuesta_csv, preparar_filas_csv
 from src.core.validaciones.validador_csv import validar_formato
 from sqlalchemy.exc import SQLAlchemyError
 from src.web.api.auth import requiere_permiso_api
