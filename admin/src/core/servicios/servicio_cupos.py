@@ -22,7 +22,7 @@ class ServicioCupo:
     def buscar_cupos(criterios, sentido="asc", pagina=1, por_pagina=25):
         """
         Busca cupos con filtros, orden y paginacion. Excluye los eliminados logicamente
-        y los de sectores eliminados
+        y los de sectores eliminados o inactivos
 
         Args:
             criterios: dict con sector y comida (ids). Un valor None no filtra por ese campo
@@ -34,7 +34,7 @@ class ServicioCupo:
             Una tupla (pagina, cupos, total, paginas) con la pagina devuelta, los cupos de esa pagina,
             el total de resultados y la cantidad de paginas
         """
-        condiciones = [Sector.borrado_logico == False, Cupo.borrado_logico == False]
+        condiciones = [Sector.borrado_logico == False, Cupo.borrado_logico == False, Sector.activo == True]
         for crit, valor in criterios.items():
             if (valor is not None and crit in FILTROS):
                 condiciones.append(FILTROS[crit](valor))
@@ -52,6 +52,30 @@ class ServicioCupo:
         cupos = db.session.scalars(query.options(joinedload(Cupo.sector), joinedload(Cupo.tipo_de_comida)).offset((pagina - 1) * por_pagina).limit(por_pagina)).all()
 
         return pagina, cupos, total, paginas
+
+    def buscar_cupos_por_sector(nombre=None, sentido="asc", pagina=1, por_pagina=25):
+
+        # Agregue este para que la paginacion sea por sectores y no por cupo, y para que se devuelvan tambien los sectores sin cupo
+        condiciones = [Sector.borrado_logico == False, Sector.activo == True, Sector.es_residentes == False]
+
+        if (nombre):   # Si se esta buscando por nombre
+            condiciones.append(Sector.nombre.ilike(f"%{nombre}%"))
+
+        if (sentido == "asc"):
+            orden = Sector.nombre
+        else:
+            orden = Sector.nombre.desc()
+
+        query = select(Sector).where(*condiciones).order_by(orden);
+        total = db.session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+        paginas = max(math.ceil(total / por_pagina), 1)
+        pagina = min(pagina, paginas)
+
+        sectores = db.session.scalars(query.offset((pagina - 1) * por_pagina).limit(por_pagina)).all()
+        ids = [s.id for s in sectores]
+        cupos = db.session.scalars(select(Cupo).where(Cupo.id_sector.in_(ids), Cupo.borrado_logico == False)).all()
+        return pagina, sectores, {(c.id_sector, c.id_tipo_comida): c for c in cupos}, total, paginas
+
 
     def get_cupo_by_id(id):
         """
@@ -136,8 +160,12 @@ class ServicioCupo:
         logger.info("Cupo modificado (id=%s, cantidad=%s)", id, cantidad)
         return cupo
 
+    """
+
+    Josue dijo que no va
+
     def delete_cupo(id):
-        """
+        
         Da de baja logica al cupo
 
         Args:
@@ -145,7 +173,7 @@ class ServicioCupo:
 
         Returns:
             True si se elimino, False en caso contrario (no existe o ya estaba eliminado)
-        """
+        
         cupo = ServicioCupo.get_cupo_by_id(id)
         if (cupo is None):
             return False
@@ -153,4 +181,5 @@ class ServicioCupo:
         commit()
         logger.info("Cupo eliminado (id=%s)", id)
         return True
+    """
         

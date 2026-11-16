@@ -1,0 +1,142 @@
+/**
+ * Cliente HTTP único del portal: todas las llamadas a la API pasan por acá.
+ *
+ * La URL base sale de la variable de entorno VITE_API_URL ("/api": en desarrollo
+ * la reenvía el proxy de Vite y en producción nginx). La sesión viaja en una
+ * cookie HttpOnly que el navegador manda solo; JavaScript no puede leer el token,
+ * solo la cookie csrf_access_token, cuyo valor se manda en el header X-CSRF-TOKEN
+ * en los métodos que modifican datos.
+ *
+ * El cliente maneja todos los errores antes que las vistas: los muestra en un aviso
+ * flotante (con "Reintentar" en errores de red y del servidor) y los entrega con la
+ * forma { status, detalle, campo }. Ante un 401 cierra la sesión local y va al login.
+ * Las vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
+ *
+ * La excepción es el 400 que la API informa con "campo" (el dato que no pasó la
+ * validación): no muestra aviso, porque lo muestra el formulario junto a ese campo
+ * (lo hace useFormulario, en @/composables/useFormulario).
+ *
+ * Los módulos lo usan desde su servicio.js:
+ *   import cliente from '@/api/cliente'
+ *
+ * Para que un request no muestre aviso (porque la pantalla ya muestra el error):
+ *   cliente.post('/auth/login', datos, { sinAviso: true })
+ */
+import axios from 'axios'
+import router from '@/router'
+import { useAuthStore } from '@/stores/auth'
+import { useAvisosStore } from '@/stores/avisos'
+
+const METODOS_CON_CSRF = ['post', 'put', 'patch', 'delete']
+
+// un 401 en estas rutas no redirige: en el login son credenciales incorrectas (las muestra
+// el formulario) y /auth/me lo llama el guard del router, que ya decide a dónde ir
+const RUTAS_SIN_REDIRECCION = ['/auth/login', '/auth/me']
+
+const cliente = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true, // que viajen las cookies aunque la API esté en otro origen
+})
+
+/**
+ * Lee el valor de una cookie que no sea HttpOnly.
+ *
+ * @param {string} nombre - nombre de la cookie.
+ * @returns {string|null} el valor decodificado, o null si la cookie no existe.
+ */
+function leerCookie(nombre) {
+  const fila = document.cookie.split('; ').find((c) => c.startsWith(`${nombre}=`))
+  return fila ? decodeURIComponent(fila.split('=')[1]) : null
+}
+
+/**
+ * Agrega el header X-CSRF-TOKEN a los requests que modifican datos.
+ *
+ * Cuando el token viaja en la cookie, la API exige en POST, PUT, PATCH y DELETE
+ * el mismo valor que la cookie csrf_access_token. Un sitio externo puede hacer que
+ * el navegador mande la cookie, pero no puede leerla para armar este header.
+ *
+ * @param {import('axios').InternalAxiosRequestConfig} config - el request que está por salir.
+ * @returns {import('axios').InternalAxiosRequestConfig} el mismo request, con el header si corresponde.
+ */
+function agregarCsrf(config) {
+  if (METODOS_CON_CSRF.includes(config.method)) {
+    const csrf = leerCookie('csrf_access_token')
+    if (csrf) config.headers['X-CSRF-TOKEN'] = csrf
+  }
+  return config
+}
+
+/**
+ * Arma el mensaje para el usuario según el código de la respuesta.
+ *
+ * Errores del servidor (5xx) y sin conexión: un mensaje fijo, porque el detalle de
+ * un 500 puede tener información interna del servidor. El resto: el detalle que
+ * manda la API (formato oficial { error, detalle }; algunos endpoints todavía
+ * responden { error: "mensaje" }).
+ *
+ * @param {number} status - código HTTP, o 0 si no hubo respuesta.
+ * @param {object|undefined} cuerpo - cuerpo de la respuesta de error.
+ * @returns {string} el mensaje.
+ */
+function mensajeDeError(status, cuerpo) {
+  if (status === 0) return 'No se pudo conectar con el servidor'
+  if (status >= 500) return 'Ocurrió un error en el servidor'
+  return (
+    cuerpo?.detalle ??
+    (typeof cuerpo?.error === 'string' ? cuerpo.error : null) ??
+    'Ocurrió un error inesperado'
+  )
+}
+
+/**
+ * Maneja cualquier error de un request antes de que llegue a la vista.
+ *
+ * - 401: limpia la sesión local y lleva al login (guardando la ruta para volver),
+ *   salvo en RUTAS_SIN_REDIRECCION. No muestra aviso: el login explica lo que pasó.
+ * - Sin conexión o error del servidor (0 o 5xx): muestra un aviso con "Reintentar" y
+ *   espera. Si el usuario reintenta, repite el mismo request y la vista recibe su
+ *   resultado; si cierra el aviso, la vista recibe el error.
+ * - 400 con "campo": no muestra aviso; el formulario lo muestra junto al campo.
+ * - Cualquier otro (400, 403, 404, 409...): muestra un aviso con el detalle.
+ *
+ * Los requests con la opción { sinAviso: true } no muestran aviso.
+ *
+ * @param {import('axios').AxiosError} error - el error que devolvió axios.
+ * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
+ * @throws {{status: number, detalle: string, campo: string|null}} el error con el formato
+ *   único; campo es el dato inválido que informó la API en un 400, o null.
+ */
+async function manejarError(error) {
+  const status = error.response?.status ?? 0
+  const detalle = mensajeDeError(status, error.response?.data)
+  const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
+  const errorDelPortal = { status, detalle, campo }
+
+  if (status === 401) {
+    useAuthStore().limpiar()
+    const redirigir = !RUTAS_SIN_REDIRECCION.includes(error.config?.url)
+    const actual = router.currentRoute.value
+    if (redirigir && actual.name !== 'login') {
+      router.push({ name: 'login', query: { volver: actual.fullPath } })
+    }
+    throw errorDelPortal
+  }
+
+  if (error.config?.sinAviso) throw errorDelPortal
+  if (campo) throw errorDelPortal // lo muestra el formulario junto al campo
+
+  const avisos = useAvisosStore()
+  if (status === 0 || status >= 500) {
+    if (await avisos.avisarConReintento(detalle)) return cliente.request(error.config)
+    throw errorDelPortal
+  }
+
+  avisos.avisar(detalle, 'error')
+  throw errorDelPortal
+}
+
+cliente.interceptors.request.use(agregarCsrf)
+cliente.interceptors.response.use((respuesta) => respuesta, manejarError)
+
+export default cliente

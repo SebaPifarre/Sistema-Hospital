@@ -1,0 +1,310 @@
+/*
+ * Estilos globales del portal, según la maqueta v3 (docs/agents/Maquetas_v3_Sistema_de_Alimentacion-1.pdf, página 3).
+ *
+ * Todos los colores son variables (tokens): las vistas usan var(--...) y nunca un color fijo,
+ * así el modo oscuro (página 48) solo redefine las variables.
+ * Se importa una sola vez en main.js.
+ *
+ * El tema lo indica el atributo data-tema="claro" | "oscuro" de <html>. Lo pone un script de
+ * index.html antes de dibujar la página (según lo elegido con el botón de tema o, si nunca se
+ * eligió, el tema del dispositivo). Para estilos propios del modo oscuro en una vista:
+ *   :global([data-tema='oscuro']) .mi-clase { ... }
+ */
+
+:root {
+  /* base institucional */
+  --barra: #61adc1;
+  --marino: #1e3a5f;
+  --tinta: #0d2a47;
+  --agua: #e7f2f3;
+  --datos: #16789e;
+
+  /* superficies y texto */
+  --fondo: var(--agua);
+  --superficie: #ffffff;
+  --superficie-suave: #f4f9fa;
+  --borde: #d3e3e8;
+  --texto: var(--tinta);
+  --texto-suave: #4f6578;
+  --texto-tenue: #7d91a2;
+  --enlace: var(--datos);
+
+  /* un color por comida */
+  --desayuno: #e2713f;
+  --almuerzo: #1a86ae;
+  --merienda: #4e9532;
+  --cena: #5457c2;
+
+  /* estados (pastillas) */
+  --revisar: #1a86ae;
+  --revisar-fondo: #dbeef6;
+  --autorizado: #2f7d32;
+  --autorizado-fondo: #def1dc;
+  --rechazado: #b42318;
+  --rechazado-fondo: #fbe1df;
+  --excepcion: #b26a00;
+  --excepcion-fondo: #fdecc8;
+
+  /* forma y profundidad: radios de 12, 18 y 24 px y sombra en dos capas */
+  --radio-chico: 12px;
+  --radio: 18px;
+  --radio-grande: 24px;
+  --sombra: 0 1px 2px rgb(13 42 71 / 6%), 0 8px 24px rgb(13 42 71 / 8%);
+  --sombra-boton: 0 1px 1px rgb(13 42 71 / 20%), 0 4px 10px rgb(13 42 71 / 18%);
+  --foco: 0 0 0 3px rgb(22 120 158 / 30%);
+
+  /* tipografía */
+  --fuente: 'Encode Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  color-scheme: light;
+}
+
+:root[data-tema='oscuro'] {
+  --marino: #2b5482;
+  --fondo: #0b1b2e;
+  --superficie: #12263d;
+  --superficie-suave: #172f4a;
+  --borde: #284563;
+  --texto: #e6eef5;
+  --texto-suave: #a9bccd;
+  --texto-tenue: #7f97ad;
+  --enlace: #6cc0dd;
+
+  --revisar: #7cc6e3;
+  --revisar-fondo: #163a52;
+  --autorizado: #8fd18f;
+  --autorizado-fondo: #1d3b24;
+  --rechazado: #f4a39b;
+  --rechazado-fondo: #4a1f1c;
+  --excepcion: #f2c26b;
+  --excepcion-fondo: #4a3613;
+
+  --sombra: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
+  --sombra-boton: 0 1px 1px rgb(0 0 0 / 30%), 0 4px 10px rgb(0 0 0 / 30%);
+  --foco: 0 0 0 3px rgb(108 192 221 / 40%);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fuente);
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* títulos expandidos (ancho 125 %, peso 780) */
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-stretch: 125%;
+  font-weight: 780;
+  line-height: 1.15;
+  color: var(--texto);
+}
+
+a {
+  color: var(--enlace);
+}
+
+/* números tabulares para DNI, horas y totales */
+.numeros {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- botones ---------- */
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--radio-chico);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    filter 0.15s,
+    box-shadow 0.15s;
+}
+
+.boton:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.boton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.boton-primario {
+  color: #fff;
+  background: linear-gradient(180deg, var(--marino), var(--tinta));
+  box-shadow: var(--sombra-boton);
+}
+
+.boton-primario:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.boton-secundario {
+  color: var(--texto);
+  background: var(--superficie);
+  border-color: var(--borde);
+}
+
+.boton-secundario:hover:not(:disabled) {
+  background: var(--superficie-suave);
+}
+
+.boton-peligro {
+  color: var(--rechazado);
+  background: var(--superficie);
+  border-color: color-mix(in srgb, var(--rechazado) 45%, transparent);
+}
+
+/* ---------- campos de formulario ---------- */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.campo label {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.control:focus-within {
+  border-color: var(--datos);
+  box-shadow: var(--foco);
+}
+
+.control.invalido {
+  border-color: var(--rechazado);
+}
+
+.control input,
+.control select,
+.control textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  font: inherit;
+  color: var(--texto);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.control input::placeholder {
+  color: var(--texto-tenue);
+}
+
+.control svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--texto-tenue);
+}
+
+.error-campo {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--rechazado);
+}
+
+/* ---------- avisos ---------- */
+
+.aviso {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  border-radius: var(--radio-chico);
+}
+
+.aviso-error {
+  color: var(--rechazado);
+  background: var(--rechazado-fondo);
+}
+
+.aviso-info {
+  color: var(--revisar);
+  background: var(--revisar-fondo);
+}
+
+/* ---------- tarjetas y pastillas ---------- */
+
+.tarjeta {
+  background: var(--superficie);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+
+.pastilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.pastilla::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.pastilla-revisar {
+  color: var(--revisar);
+  background: var(--revisar-fondo);
+}
+
+.pastilla-autorizado {
+  color: var(--autorizado);
+  background: var(--autorizado-fondo);
+}
+
+.pastilla-rechazado {
+  color: var(--rechazado);
+  background: var(--rechazado-fondo);
+}
+
+.pastilla-excepcion {
+  color: var(--excepcion);
+  background: var(--excepcion-fondo);
+}

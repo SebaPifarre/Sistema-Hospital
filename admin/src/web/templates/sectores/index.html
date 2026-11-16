@@ -100,7 +100,11 @@
       </thead>
       <tbody>
         {% for sector in sectores %}
-        <tr{% if not sector.activo %} class="fila-inactiva"{% endif %}>
+        {# el sector Residentes se distingue con un fondo propio: no lleva jefes ni cupos y no se elimina #}
+        {% set clases_fila = [] %}
+        {% if not sector.activo %}{% set clases_fila = clases_fila + ['fila-inactiva'] %}{% endif %}
+        {% if sector.es_residentes %}{% set clases_fila = clases_fila + ['fila-residentes'] %}{% endif %}
+        <tr{% if clases_fila %} class="{{ clases_fila | join(' ') }}"{% endif %}>
           <th scope="row">{{ sector.nombre }}</th>
           <td>
             {% if sector.descripcion %}<p class="tabla-sectores__descripcion">{{ sector.descripcion }}</p>{% else %}<span class="tabla-sectores__vacio">Sin descripción</span>{% endif %}
@@ -108,7 +112,10 @@
           {% if con_jefes %}
           <td>
             {% set jefes = jefes_por_sector.get(sector.id, []) %}
-            {% if jefes %}
+            {% if sector.es_residentes %}
+            {# raya larga: a Residentes no le corresponden jefes. El lector de pantalla no lee la raya, por eso va el texto oculto #}
+            <span class="tabla-sectores__vacio" aria-hidden="true">—</span><span class="visually-hidden">No corresponde</span>
+            {% elif jefes %}
             <ul class="tabla-sectores__jefes">
               {% for jefe in jefes %}
               <li>{{ jefe.apellido }}, {{ jefe.nombre }}</li>
@@ -140,13 +147,18 @@
                 </form>
                 {% endif %}
               </li>
+              {# el sector Residentes no se elimina: el servidor tambien lo rechaza #}
+              {% if not sector.es_residentes %}
               <li>
-                {# tojson escapa las comillas simples, por eso el atributo va entre simples aunque el nombre las tenga #}
+                {# el mensaje va en un data- y no adentro del onsubmit: Jinja lo escapa como cualquier atributo
+                   y el onsubmit queda como JavaScript puro, sin {{ }} que el editor marque como error #}
                 <form method="post" action="{{ url_for('sectores.eliminar', id_sector=sector.id) }}"
-                      onsubmit='return confirm({{ ("¿Eliminar el sector " ~ sector.nombre ~ "?") | tojson }})'>
+                      data-confirmar="¿Eliminar el sector {{ sector.nombre }}?"
+                      onsubmit="return confirm(this.dataset.confirmar)">
                   <button type="submit" class="btn btn--peligro">Eliminar<span class="visually-hidden"> {{ sector.nombre }}</span></button>
                 </form>
               </li>
+              {% endif %}
             </ul>
           </td>
         </tr>

@@ -1,0 +1,52 @@
+<script setup>
+/**
+ * Ícono de línea (estilo de la maqueta v3), dibujado en SVG.
+ *
+ * @example
+ * <IconoLinea nombre="pedidos" />
+ */
+import { computed } from 'vue'
+
+const props = defineProps({
+  /** nombre del ícono: una de las claves de TRAZOS */
+  nombre: { type: String, required: true },
+  /** tamaño en px */
+  tamano: { type: [Number, String], default: 18 },
+})
+
+// cada ícono es una lista de trazos (atributo d de <path>) en una grilla de 24x24
+const TRAZOS = {
+  pedidos: ['M9 4h6v3H9z', 'M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16', 'M9 12h6M9 16h4'],
+  personal: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M2.5 20a6.5 6.5 0 0 1 13 0', 'M16 4.5a3.5 3.5 0 0 1 0 6.5', 'M18 14a6.5 6.5 0 0 1 3.5 6'],
+  cupos: ['M12 3a9 9 0 1 0 9 9h-9z', 'M15 3.5A9 9 0 0 1 20.5 9H15z'],
+  residentes: ['M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3.5 20a6.5 6.5 0 0 1 11-4.7', 'M15.5 18l2 2 4-4'],
+  reportes: ['M4 20h16', 'M7 16v-5', 'M12 16V6', 'M17 16v-8'],
+  autorizaciones: ['M4 13l4-9h8l4 9v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z', 'M4 13h5l1 2h4l1-2h5'],
+  kiosco: ['M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3z', 'M11 18h2'],
+  calendario: ['M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z', 'M4 10h16M8 3v4M16 3v4'],
+  salir: ['M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3', 'M10 8l-4 4 4 4', 'M6 12h10'],
+  flecha: ['M7 10l5 5 5-5'],
+  candado: ['M7 11V8a5 5 0 0 1 10 0v3', 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z'],
+  inicio: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
+  sol: ['M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],
+  luna: ['M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'],
+}
+
+const trazos = computed(() => TRAZOS[props.nombre] ?? [])
+</script>
+
+<template>
+  <svg
+    :width="tamano"
+    :height="tamano"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path v-for="d in trazos" :key="d" :d="d" />
+  </svg>
+</template>
