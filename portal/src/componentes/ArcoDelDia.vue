@@ -321,7 +321,6 @@ svg {
     font-size: 23px;
   }
 }
-
 @keyframes dibujar {
   from {
     stroke-dashoffset: 1;

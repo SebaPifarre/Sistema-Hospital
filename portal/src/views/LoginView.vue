@@ -272,6 +272,9 @@ async function iniciarSesion() {
 
 .acceso {
   display: grid;
+  /* la columna no puede crecer más que la pantalla: sin esto, el ancho natural de los
+     campos empuja la tarjeta afuera en los teléfonos chicos */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 40px 24px;
   background:
@@ -360,6 +363,96 @@ h1 {
 
   .formulario {
     padding: 28px 22px 26px;
+  }
+}
+
+/* teléfonos chicos (320–520 px): portada más baja para que el formulario aparezca antes */
+@media (max-width: 520px) {
+  .portada {
+    padding: 16px 16px 18px;
+  }
+
+  .sello {
+    width: 34px;
+    height: 40px;
+  }
+
+  .arco-portada {
+    margin-top: 6px;
+  }
+
+  .hospital {
+    padding-top: 36px;
+  }
+
+  .nombre {
+    font-size: 23px;
+  }
+
+  .lugar {
+    margin-top: 4px;
+    font-size: 13.5px;
+  }
+
+  .acceso {
+    padding: 18px 12px 32px;
+  }
+
+  .formulario {
+    gap: 14px;
+    padding: 22px 18px;
+    border-radius: var(--radio);
+  }
+
+  h1 {
+    font-size: 25px;
+  }
+}
+
+/* teléfono apaisado: no hay alto para apilar, así que vuelven las dos columnas, compactas */
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 520px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .portada {
+    padding: 14px 20px 16px;
+  }
+
+  .arco-portada {
+    max-width: 340px;
+    margin-top: 4px;
+  }
+
+  .hospital {
+    padding-top: 20px;
+  }
+
+  .nombre {
+    font-size: 20px;
+  }
+
+  .lugar {
+    font-size: 13px;
+  }
+
+  .acceso {
+    padding: 16px;
+  }
+
+  .formulario {
+    gap: 12px;
+    padding: 18px;
+    border-radius: var(--radio);
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+
+  .ingresar {
+    min-height: 44px;
+    margin-top: 2px;
   }
 }
 </style>
