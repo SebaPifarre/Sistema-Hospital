@@ -122,9 +122,9 @@ class servicio_entregas:
         nueva_entrega = Entrega(
             usuario_que_entrega=usuario_que_entrega,
             id_tipo_comida=datos["id_tipo_comida"],
-            id_menu=datos["id_menu"],
+            # id_menu=datos["id_menu"],
             id_responsable=datos["id_responsable"],
-            id_sector=datos["id_sector"],
+            # id_sector=datos["id_sector"],
         )
         db.session.add(nueva_entrega)
         db.session.flush()    # asigna nueva_entrega.id
