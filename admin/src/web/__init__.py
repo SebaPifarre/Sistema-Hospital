@@ -20,8 +20,7 @@ from src.web.controllers.sectores import bp as sectores_bp
 from src.web.controllers.personal import bp as personal_bp
 from src.web.controllers.menus import bp as menus_bp
 from src.web.controllers.configuraciones import bp as config_bp
-from src.core.servicios.mantenimiento_service import Mantenimiento_Service
-from src.core.servicios.servicio_usuarios import servicio_usuarios
+from src.core.servicios.service_configuraciones import ConfiguracionesService
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
@@ -75,8 +74,8 @@ def create_app(env='development', static_folder="../../static"):
          #Dejar pasar los archivos estáticos (CSS, JS, imágenes) 
         if request.endpoint and 'static' in request.endpoint:
             return None
-        servicio_m = Mantenimiento_Service()
-        config = servicio_m.obtener_config()
+        servicio = ConfiguracionesService()
+        config = servicio.obtener_config()
         
         if config.mantenimiento_activo:
            if request.endpoint in ['auth.login', 'auth.authenticate']:   # authenticate tambien, si no el admin no puede iniciar sesion
@@ -89,4 +88,28 @@ def create_app(env='development', static_folder="../../static"):
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
     logger.info("Aplicacion iniciada (entorno=%s)", env)
+
+    from flask import request, jsonify
+
+    @app.before_request
+    def controlar_mantenimiento():
+
+       if not request.path.startswith("/api/"):
+          return None
+
+       if request.path == "/api/configuration" and request.method == "GET":
+          return None
+
+       if request.method == "OPTIONS":
+          return None
+       servicio= ConfiguracionesService()
+       configuracion = servicio.obtener_config()
+
+       if configuracion.mantenimiento_activo:
+          return jsonify({
+             "error": "maintenance_mode",
+             "mensaje": configuracion.mensaje_mantenimiento
+          }), 503
+
+       return None
     return app

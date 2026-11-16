@@ -127,8 +127,8 @@ class ConfiguracionesService:
                   id_comida=id_comida).first()
                   if registro is None:
                      raise ValueError(f"No existe un horario para la comida {id_comida}")
-                  registro.hora_inicio = horario["hora_inicio"]
-                  registro.hora_fin = horario["hora_fin"]
+                  registro.horario_inicio = horario["horario_inicio"]
+                  registro.horario_fin = horario["horario_fin"]
              db.session.commit()
              logger.info("Modo mantenimiento %s", "activado" if actividad else "desactivado")
          except ValueError as e:

@@ -58,18 +58,15 @@ def validar_horarios_comidas(horarios_comidas, ids_validos):
         nombre = horario.get("nombre")
         id_comida = horario.get("id")
 
-        # 2. Verificar que las horas no estén vacías
         if not hora_inicio or not hora_fin:
             raise ValueError(f"Faltan horas para la comida {nombre}.")
-
-        # 3. Verificar el formato de las horas
+       
         try:
             inicio = datetime.strptime(hora_inicio, "%H:%M").time()
             fin = datetime.strptime(hora_fin, "%H:%M").time()
         except ValueError:
             raise ValueError(f"El formato horario de la comida {nombre} es inválido.")
 
-        # 4. Verificar que el inicio sea anterior al fin
         if inicio >= fin:
             raise ValueError(
                 f"La hora de inicio debe ser anterior a la hora de fin "
@@ -78,17 +75,17 @@ def validar_horarios_comidas(horarios_comidas, ids_validos):
 
         rangos.append((inicio, fin, nombre, id_comida))
 
-    # 5. Verificar que no existan horarios superpuestos
+    #que o haya nombres repetidos
     rangos.sort(key=lambda rango: rango[0])
 
     for i in range(len(rangos) - 1):
-        inicio_actual, fin_actual, id_actual = rangos[i]
-        inicio_siguiente, fin_siguiente, id_siguiente = rangos[i + 1]
+        inicio_actual, fin_actual, nombre_actual, _ = rangos[i]
+        inicio_siguiente, fin_siguiente, nombre_siguiente, _ = rangos[i + 1]
 
         if fin_actual > inicio_siguiente:
             raise ValueError(
-                f"Los horarios de las comidas {id_actual} y "
-                f"{id_siguiente} se superponen."
+                f"Los horarios de las comidas {nombre_actual} y "
+                f"{nombre_siguiente} se superponen."
             )
 
 def validar_hora_cierre(hora_cierre):

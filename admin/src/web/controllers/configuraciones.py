@@ -4,6 +4,7 @@ from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.mantenimiento_service import Mantenimiento_Service
 from flask import Blueprint, render_template, request, redirect, url_for, flash
+from datetime import time
 from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje, validar_horarios_comidas, validar_hora_cierre
 from sqlalchemy.exc import SQLAlchemyError
 from src.web.controllers.auth import login_requerido
@@ -31,20 +32,46 @@ def pagina_principal():
          HTML renderizado de la plantilla 'configuraciones/index.html' 
         con el diccionario 'datos' cargado con los valores del sistema.
     """
-    datos={}
-    mantenimiento= servicio.obtener_config()
-    paginacion= servicio.obtener_paginacion()
+
+    return render_template("configuraciones/index.html", datos=_datos_configuracion_formulario())
+ 
+def _datos_configuracion_formulario():
+    mantenimiento = servicio.obtener_config()
+    paginacion = servicio.obtener_paginacion()
     horarios = servicio.obtener_horarios_comidas()
+
     datos = {
         "mantenimiento_activo": mantenimiento.mantenimiento_activo,
         "mensaje_mantenimiento": mantenimiento.mensaje_mantenimiento,
-        "horario_corte_pedido": mantenimiento.horario_corte_pedido,
+        "horario_corte_pedido": mantenimiento.horario_corte_pedido.strftime("%H:%M"),
         "elementos_por_pagina": paginacion.elementos_por_pagina,
-        "horarios_comidas": horarios
+        "horarios_comidas": horarios,
     }
-    return render_template("configuraciones/index.html", datos=datos)
- 
 
+    if request.method == "POST":
+        datos["mantenimiento_activo"] = "mantenimiento_activo" in request.form
+        datos["mensaje_mantenimiento"] = request.form.get(
+            "mensaje_mantenimiento", datos["mensaje_mantenimiento"]
+        )
+        datos["horario_corte_pedido"] = request.form.get(
+            "horario_corte_pedido", datos["horario_corte_pedido"]
+        )
+        datos["elementos_por_pagina"] = request.form.get(
+            "elementos_por_pagina", datos["elementos_por_pagina"]
+        )
+
+        for horario in datos["horarios_comidas"]:
+            id_comida = horario["id"]
+            horario["horario_inicio"] = request.form.get(
+                f"horarios_comidas[{id_comida}][horario_inicio]",
+                horario["horario_inicio"],
+            )
+            horario["horario_fin"] = request.form.get(
+                f"horarios_comidas[{id_comida}][horario_fin]",
+                horario["horario_fin"],
+            )
+
+    return datos
 
 @bp.post('/')
 @login_requerido
@@ -70,12 +97,23 @@ def actualizar_config():
         id_comida = horario["id"]
         horarios_comidas[id_comida] = {
             "nombre": horario["nombre"],
-            "horario_inicio": horario["horario_inicio"],
-            "horario_fin": horario["horario_fin"]
+            "id": id_comida,
+            "horario_inicio": request.form.get(
+                f"horarios_comidas[{id_comida}][horario_inicio]", ""
+            ),
+            "horario_fin": request.form.get(
+                f"horarios_comidas[{id_comida}][horario_fin]", ""
+            ),
         }
     validar_horarios_comidas(horarios_comidas, [h["id"] for h in horarios_existentes])
     validar_hora_cierre(datos['horario_corte_pedido'])
-    servicio.actualizar_config(datos['mensaje_mantenimiento'], datos['mantenimiento_activo'], horarios_comidas)
+    horario_corte = time.fromisoformat(datos['horario_corte_pedido'])
+    servicio.actualizar_config(
+        datos['mensaje_mantenimiento'],
+        datos['mantenimiento_activo'],
+        horario_corte,
+        horarios_comidas,
+    )
     servicio.actualizar_paginacion(paginacion)
     flash("Configuraciones actualizadas", "success")
     return redirect(url_for("configuracion.pagina_principal"))
@@ -92,7 +130,7 @@ def error_inesperado(error):
            Response: mensaje flash con el mensaje de error
    """ 
    flash(f"error : {str(error)}", "error")
-   return pagina_principal()
+   return render_template("configuraciones/index.html", datos=_datos_configuracion_formulario())
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):

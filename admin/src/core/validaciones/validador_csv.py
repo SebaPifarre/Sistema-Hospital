@@ -186,3 +186,17 @@ def normalizar(texto):
     """
     sin_tildes = unicodedata.normalize("NFD", texto).encode("ascii", "ignore").decode()
     return " ".join(sin_tildes.lower().split())
+
+
+def validar_formato(formato):
+    """
+    Valida el formato de salida solicitado para una consulta.
+
+    Acepta JSON (por defecto) o CSV.
+    """
+    formato = (formato or "json").lower()
+
+    if formato not in ("json", "csv"):
+        raise ValueError("Formato inválido. Los formatos permitidos son 'json' y 'csv'.")
+
+    return formato
