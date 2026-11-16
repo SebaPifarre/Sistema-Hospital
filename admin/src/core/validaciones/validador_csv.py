@@ -188,7 +188,7 @@ def normalizar(texto):
     return " ".join(sin_tildes.lower().split())
 
 
-def validar_formato(formato):
+def validar_formato(formato, fecha_desde, fecha_hasta):
     """
     Valida el formato de salida solicitado para una consulta.
 
@@ -198,5 +198,8 @@ def validar_formato(formato):
 
     if formato not in ("json", "csv"):
         raise ValueError("Formato inválido. Los formatos permitidos son 'json' y 'csv'.")
+
+    if formato == "csv" and (not fecha_desde or not fecha_hasta):
+        raise ValueError("Para exportar a CSV debe indicar fecha_desde y fecha_hasta.")
 
     return formato

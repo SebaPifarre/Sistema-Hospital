@@ -43,11 +43,17 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         o tipo de comida no están permitidos.
     """
     
-    if not fecha_hasta is None and not fecha_desde is None:
-        es_fecha_valida(fecha_desde)
-        es_fecha_valida(fecha_hasta)
-        if fecha_desde > fecha_hasta:
-         raise ValueError("El rango de fecha ingresado es incoherente")
+    if fecha_desde:
+            es_fecha_valida(fecha_desde)
+    
+    if fecha_hasta:
+            es_fecha_valida(fecha_hasta)
+    
+    if bool(fecha_desde) != bool(fecha_hasta):
+            raise ValueError("Debe indicar ambas fechas del rango.")
+    
+    if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
+            raise ValueError("El rango de fecha ingresado es incoherente.")
     
     opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida', 'tipo_solicitud']
     opciones_comidas = ['desayuno', 'almuerzo', 'merienda', 'cena']

@@ -2,6 +2,8 @@ from flask import Blueprint, request, jsonify, g
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.resumen_service import ResumenService
 from src.core.validaciones.validador_resumen import validar_parametros
+from src.core.validaciones.validador_csv import validar_formato
+from src.core.utils.exportacon_cdv import crear_respuesta_csv
 from sqlalchemy.exc import SQLAlchemyError
 from src.web.api.auth import requiere_permiso_api
 bp= Blueprint("api_resumen", __name__, url_prefix="/summaries")
@@ -25,12 +27,24 @@ def resumen_pedidos():
         tuple[Response, int]: Respuesta JSON con el filtro de agrupación 
         aplicado y los datos del resumen, junto con el código de estado 200 OK.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion = _obtener_y_validar_parametros()
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
     usuario_actual = g.usuario 
     datos_resumen = servicio.obtener_resumen(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por, usuario_actual.id, condicion)
+    
+    if formato == "csv":
+       columnas = ["agrupacion", "total"]
+ 
+       return crear_respuesta_csv(
+        datos_resumen,
+        columnas,
+        "resumen_pedidos.csv"
+        )
+
     return jsonify({
         "filtro_aplicado_agrupacion": agrupar_por,
-        "resumen": datos_resumen}), 200
+        "resumen": datos_resumen
+    }), 200
+    
 
 @bp.get('/authorizations')
 @requiere_permiso_api('resumen_autorizacion')
@@ -47,8 +61,18 @@ def resumen_autorizadas():
         tuple[Response, int]: Respuesta JSON con el criterio de agrupación 
         y la lista de resúmenes autorizados, junto con el código 200 OK.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion = _obtener_y_validar_parametros()
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
     datos_resumen= servicio.obtener_resumen_autorizaciones(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
+
+    if formato == "csv":
+        columnas = ["agrupacion", "total"]
+     
+        return crear_respuesta_csv(
+            datos_resumen,
+            columnas,
+            "resumen_autorizados.csv"
+        )
+    
     return jsonify({
             "filtro_aplicado_agrupacion": agrupar_por,
             "resumen": datos_resumen
@@ -69,8 +93,18 @@ def resumen_entregas():
         tuple[Response, int]: Respuesta JSON con la agrupación aplicada y
         los datos comparativos de entregas, junto con el código 200 OK.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion = _obtener_y_validar_parametros()
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
     datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
+
+    if formato == "csv":
+        columnas = ["agrupacion", "total"]
+     
+        return crear_respuesta_csv(
+            datos_resumen,
+            columnas,
+            "resumen_entregas.csv"
+        )
+    
     return jsonify({
                 "filtro_aplicado_agrupacion": agrupar_por,
                 "resumen": datos_resumen
@@ -102,10 +136,11 @@ def _obtener_y_validar_parametros():
     tipo_menu = request.args.get('tipo_menu', type=int)
     agrupar_por = request.args.get('agrupar_por', 'dia') # por defecto agrupa por dia
     condicion= request.args.get('condicion', 'todas')
+    formato= validar_formato(request.args.get('formato'), fecha_desde, fecha_hasta)
     
     validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu ,condicion, sector)
     
-    return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion
+    return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato
 
 
 
