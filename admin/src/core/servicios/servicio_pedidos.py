@@ -436,8 +436,8 @@ class ServicioPedido:
             session.commit() # Confirma los cambios.
 
             current_app.logger.info(
-                "Pedido %s creado por el usuario %s para el sector %s",
-                pedido.id,
+                "Pedidos %s creados por el usuario %s para el sector %s",
+                [pedido.id for pedido in pedidos_creados],
                 usuario_id,
                 sector_id
             )
