@@ -285,7 +285,15 @@ JEFES_PRUEBA = [
         "apellido": "López",
         "dni": 30333444,
         "sector": "Quirófano"
-    }
+    },
+    {
+        "correo_electronico": "sebastian.pifarre@alu.ing.unlp.edu.ar",
+        "contrasenia": "test1234",
+        "nombre": "Seba",
+        "apellido": "López",
+        "dni": 30333444,
+        "sector": "Quirófano"
+    },
 ]
 
 
