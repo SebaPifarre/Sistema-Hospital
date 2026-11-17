@@ -253,8 +253,8 @@ class ServicioPedido:
 
         for pedido in pedidos:
             for fecha in self._rango(
-                max(inicio, pedido.fecha_inicio),
-                min(fin, pedido.fecha_fin)
+                max(inicio, _a_fecha(pedido.fecha_inicio)),
+                min(fin, _a_fecha(pedido.fecha_fin))
             ):
                 conflictos.append({
                     "fecha": fecha.isoformat(),
