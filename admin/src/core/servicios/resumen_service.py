@@ -239,8 +239,12 @@ class ResumenService:
             case((Estado.nombre == 'autorizado', Solicitud.id), else_=None)
         ).label('autorizados')
 
+        total_regulares= func.count(case((func.lower(TipoSolicitud.nombre) == 'regular', Solicitud.id,func.lower(TipoPersonalHospital) != 'residente' ))).label("regulares")
+        total_excepciones= func.count(case((func.lower(TipoSolicitud.nombre) == 'excepcion', Solicitud.id,func.lower(TipoPersonalHospital) != 'residente'))).label("excepciones")
+        total_residentes= func.count(case((func.lower(TipoPersonalHospital.nombre)== 'residente', Solicitud.id))).label("residentes")
+
         query = (
-            select(columna_agrupador, total_solicitudes, total_autorizadas)
+            select(columna_agrupador,total_regulares,total_excepciones,total_residentes, total_solicitudes, total_autorizadas)
             .join(Personal, Solicitud.id_personal == Personal.id)
             .join(Sector, Personal.sector_id == Sector.id)
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
@@ -253,19 +257,60 @@ class ResumenService:
         resultados = db.session.execute(query).all()
         logger.info(f"Resumen de autorizaciones generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
         resumen_final = []
-        for fila in resultados:
-            comidas = fila.comidas or 0
-            autorizados = fila.autorizados or 0
-            diferencia = comidas - autorizados 
+        if func(condicion).lower() == "todas":
+            for fila in resultados:
+                comidas = fila.comidas or 0
+                autorizados = fila.autorizados or 0
+                diferencia = comidas - autorizados
+                regulares = fila.regulares or 0
+                excepciones = fila.excepciones or 0
+                residentes = fila.residentes or 0
 
-            resumen_final.append({
-                "agrupacion": str(fila.agrupador),
-                "total_solicitudes": comidas,
-                "total_autorizadas": autorizados,
-                "diferencia": diferencia
-            })
+                resumen_final.append({
+                 "agrupacion": str(fila.agrupador),
+                 "regulares": regulares,
+                 "excepcion" : excepciones,
+                 "residentes": residentes,
+                 "total_solicitudes": comidas,
+                 "total_autorizadas": autorizados,
+                 "diferencia": diferencia
+                })
 
-        return resumen_final
+            return resumen_final
+        if func(condicion).lower() == "regulares":
+                    for fila in resultados:
+                        comidas = fila.comidas or 0
+                        autorizados = fila.autorizados or 0
+                        diferencia = comidas - autorizados
+                        regulares = fila.regulares or 0
+                        residentes = fila.residentes or 0
+        
+                        resumen_final.append({
+                         "agrupacion": str(fila.agrupador),
+                         "regulares": regulares,
+                         "total_autorizadas": autorizados,
+                         "diferencia": diferencia
+                        })
+        
+                    return resumen_final
+        if func(condicion).lower() == "excepciones":
+                    for fila in resultados:
+                        comidas = fila.comidas or 0
+                        autorizados = fila.autorizados or 0
+                        diferencia = comidas - autorizados 
+                        regulares = fila.regulares or 0
+                        excepciones = fila.excepciones or 0
+                        residentes = fila.residentes or 0
+        
+                        resumen_final.append({
+                         "agrupacion": str(fila.agrupador),
+                         "excepcion" : excepciones,
+                         "total_autorizadas": autorizados,
+                         "diferencia": diferencia
+                        })
+        
+                    return resumen_final
+        
     
     def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
         """
@@ -294,9 +339,11 @@ class ResumenService:
         ).label('autorizados')
 
         total_entregadas = func.count(case((and_(Entrega.id.isnot(None), Entrega.borrado_logico == False), Solicitud.id), else_=None)).label('entregados')
-
+        total_regulares= func.count(case((func.lower(TipoSolicitud.nombre) == 'regular', Solicitud.id,func.lower(TipoPersonalHospital) != 'residente' ))).label("regulares")
+        total_excepciones= func.count(case((func.lower(TipoSolicitud.nombre) == 'excepcion', Solicitud.id,func.lower(TipoPersonalHospital) != 'residente'))).label("excepciones")
+        total_residentes= func.count(case((func.lower(TipoPersonalHospital.nombre)== 'residente', Solicitud.id))).label("residentes")
         query = (
-            select(columna_agrupador, total_autorizadas, total_entregadas)
+            select(columna_agrupador,total_regulares,total_excepciones, total_residentes, total_autorizadas, total_entregadas)
             .join(Personal, Solicitud.id_personal == Personal.id)
             .join(Sector, Personal.sector_id == Sector.id)
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
@@ -311,17 +358,48 @@ class ResumenService:
         resultados = db.session.execute(query).all()
         logger.info(f"Resumen de entregas generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
         resumen_final = []
-        for fila in resultados:
-            autorizados = fila.autorizados or 0
-            entregados = fila.entregados or 0
-            diferencia = autorizados - entregados  # Autorizados vs Entregados
+        if func(condicion).lower() == "todas":
+            for fila in resultados:
+                regulares: fila.regulares or 0
+                excepciones: fila.excepciones or 0
+                residentes: fila.residentes or 0
+                autorizados = fila.autorizados or 0
+                entregados = fila.entregados or 0
+                diferencia = autorizados - entregados  # Autorizados vs Entregados
 
-            resumen_final.append({
-                "agrupacion": str(fila.agrupador),
-                "total_autorizadas": autorizados,
-                "total_entregadas": entregados,
-                "diferencia": diferencia
-            })
+                resumen_final.append({
+                    "agrupacion": str(fila.agrupador),
+                    "regulares": regulares,
+                    "excepciones": excepciones,
+                    "residentes": residentes,
+                    "total_autorizadas": autorizados,
+                    "total_entregadas": entregados,
+                    "diferencia": diferencia
+                })
 
-        return resumen_final
+            return resumen_final
+        if func(condicion).lower() == "regulares":
+            for fila in resultados:
+                regulares: fila.regulares or 0
+                entregados: fila.entregados or 0
+                diferencia: residentes-entregados
+
+                resumen_final.append({
+                    "agrupacion": str(fila.agrupacion),
+                    "regulares": regulares,
+                    diferencia: diferencia
+                })
+            return resumen_final
+        if func(condicion).lower() == "excepciones":
+            for fila in resultados:
+              excepciones: fila.excepciones or 0
+              entregados: fila.entregados or 0
+              diferencia: excepciones-entregados
+            
+              resumen_final.append({
+                  "agrupacion": str(fila.agrupacion),
+                  "regulares": excepciones,
+                   diferencia: diferencia
+                  })
+            return resumen_final
 
