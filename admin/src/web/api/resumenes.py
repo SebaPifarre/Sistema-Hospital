@@ -32,7 +32,7 @@ def resumen_pedidos():
     datos_resumen = servicio.obtener_resumen(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por, usuario_actual.id, condicion)
     
     if formato == "csv":
-       columnas = ["agrupacion", "total"]
+       columnas = ["agrupacion", "regulares", "excepciones", "residentes", "otros", "total"]
  
        return crear_respuesta_csv(
         datos_resumen,
@@ -65,7 +65,10 @@ def resumen_autorizadas():
     datos_resumen= servicio.obtener_resumen_autorizaciones(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
 
     if formato == "csv":
-        columnas = ["agrupacion", "total"]
+        columnas = [
+            "agrupacion", "regulares", "excepciones", "residentes", "otros",
+            "total_solicitudes", "total_autorizadas", "diferencia",
+        ]
      
         return crear_respuesta_csv(
             datos_resumen,
@@ -97,7 +100,10 @@ def resumen_entregas():
     datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
 
     if formato == "csv":
-        columnas = ["agrupacion", "total"]
+        columnas = [
+            "agrupacion", "regulares", "excepciones", "residentes", "otros",
+            "total_autorizadas", "total_entregadas", "diferencia",
+        ]
      
         return crear_respuesta_csv(
             datos_resumen,
