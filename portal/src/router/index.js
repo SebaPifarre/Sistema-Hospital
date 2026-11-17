@@ -10,6 +10,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { protegerRutas } from './guards'
 import LayoutPrincipal from '@/layouts/LayoutPrincipal.vue'
 import HomeView from '@/views/HomeView.vue'
+import rutasCupos from  '@/modules/cupos/rutas'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -32,6 +33,7 @@ const router = createRouter({
           component: () => import('@/views/AccesoDenegadoView.vue'),
         },
         // ...rutasPedidos, ...rutasAutorizacion, ...rutasEntregas, ...rutasReportes
+        ...rutasCupos,
       ],
     },
   ],
