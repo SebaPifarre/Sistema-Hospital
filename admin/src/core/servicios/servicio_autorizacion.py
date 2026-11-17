@@ -2,9 +2,9 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
-
+from src.core.validaciones.validador_autorizacion_pedidos import motivo_bloqueo, validar_pedido_modificable
+from src.core.modelos.servicios_related.historial_autorizaciones import HistorialAutorizacion
 from werkzeug.exceptions import NotFound, Conflict, Forbidden
-
 from sqlalchemy.exc import IntegrityError
 
 from flask import current_app # current_app permite acceder a la app flask que está ajecutándose.
@@ -255,6 +255,8 @@ class ServicioAutorizacion:
             "motivo_rechazo": pedido.motivo_rechazo,
 
             "solicitudes": solicitudes,
+            "ultima_modificacion": pedido.updated_at.isoformat(),
+            "editable": motivo_bloqueo(pedido) is None,
 
             # Cantidades pedidas.
             "cant_pedido_desayuno": cantidades_pedidas["desayuno"],
@@ -371,8 +373,8 @@ class ServicioAutorizacion:
             raise ValueError(f"Usuario con id {user_id} no encontrado.")
 
         return user.tipo_usuario.rol.casefold() == "servicio alimentación"
-         
         
+    
     def obtener_detalle(self, pedido_id: int) -> dict:
         """
             Obtiene el detalle de un pedido para su autorización.
@@ -397,21 +399,30 @@ class ServicioAutorizacion:
     
 
 
-    def autorizar_pedido(self, pedido_id: int, solicitudes_recibidas: list) -> dict:
+    def autorizar_pedido(self, pedido_id: int, solicitudes_recibidas: list, ultima_modificacion, usuario_id: int) -> dict:
         """
-            Autoriza un pedido actualizando individualmente sus solicitudes.
+            Autoriza un pedido o corrige una autorización anterior,
+            actualizando individualmente sus solicitudes.
+
+            Cada solicitud que cambia de estado queda registrada en el historial
+            con el usuario, la fecha y hora, y su estado anterior.
+            Las cantidades pedidas no se modifican.
 
             Args:
                 pedido_id (int): Identificador del pedido.
                 solicitudes_recibidas (list): Lista de solicitudes con su ID
                     y la decisión de autorización correspondiente.
+                ultima_modificacion (datetime): Fecha y hora de la última modificación
+                    del pedido que tenía el cliente cuando lo abrió.
+                usuario_id (int): ID del usuario que autoriza.
 
             Returns:
                 dict: Pedido actualizado con sus solicitudes y cantidades.
 
             Raises:
                 NotFound: Si el pedido no existe.
-                Conflict: Si el pedido ya fue autorizado o rechazado.
+                Conflict: Si el pedido es de un día anterior, fue rechazado,
+                    tiene comidas entregadas o cambió desde que se abrió.
                 ValueError: Si las solicitudes no corresponden al pedido
                     o no se informa una decisión para todas ellas.
         """
@@ -426,9 +437,7 @@ class ServicioAutorizacion:
         if pedido is None or pedido.borrado_logico:
             raise NotFound("El pedido solicitado no existe.")
         
-        if pedido.estado.nombre.casefold() != "confirmado":
-            raise Conflict("El pedido ya fue autorizado o rechazado.")
-        
+        validar_pedido_modificable(pedido, ultima_modificacion)
         # Busco los datos necesarios.
 
         # Me tengo que guardar los ids de los estados. Para eso: 
@@ -477,14 +486,15 @@ class ServicioAutorizacion:
 
                 solicitud = solicitudes_originales[solicitud_recibida["solicitud_id"]]
 
-                if solicitud_recibida["autorizada"]:
-                    solicitud.id_estado = mapa_estados["autorizado"]
-                else:
-                    solicitud.id_estado = mapa_estados["rechazado"]
+                nuevo_estado = mapa_estados["autorizado" if solicitud_recibida["autorizada"] else "rechazado"]
+
+                if (solicitud.id_estado != nuevo_estado):
+                    db.session.add(HistorialAutorizacion(id_solicitud=solicitud.id, id_usuario=usuario_id, id_estado_anterior=solicitud.id_estado, id_estado_nuevo=nuevo_estado))
+                    solicitud.id_estado = nuevo_estado
 
             # Actualizo el estado gral del pedido.
             pedido.id_estado = mapa_estados["autorizado"]
-
+            pedido.updated_at = func.now()
             db.session.commit()
 
         except Exception:

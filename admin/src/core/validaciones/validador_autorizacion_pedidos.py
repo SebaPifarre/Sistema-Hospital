@@ -1,3 +1,7 @@
+from datetime import date, datetime
+
+from werkzeug.exceptions import Conflict
+
 def validar_autorizacion(datos):
     """
     Valida el formato de las solicitudes recibidas para autorizar un pedido.
@@ -26,7 +30,6 @@ def validar_autorizacion(datos):
     
 
     ids_recibidos = set()
-    hay_autorizada = False
 
     for solicitud in solicitudes:
 
@@ -53,16 +56,16 @@ def validar_autorizacion(datos):
 
         ids_recibidos.add(solicitud_id)
 
-        # Registro si al menos una solicitud fue autorizada.
-        if autorizada:
-            hay_autorizada = True
+    ultima = datos.get("ultima_modificacion")
+    try:
+        ultima = datetime.fromisoformat(ultima)
+    except (TypeError, ValueError):
+        raise ValueError("Debe enviar 'ultima_modificacion' tal como la devuelve el detalle del pedido.")
 
-    if not hay_autorizada:
-        raise ValueError(
-            "Debe autorizar al menos una solicitud para aprobar el pedido."
-        )
+    if ultima.tzinfo is None:
+        raise ValueError("'ultima_modificacion' debe incluir la zona horaria.")
 
-    return solicitudes
+    return solicitudes, ultima
 
 
 def validar_rechazo(datos):
@@ -108,3 +111,25 @@ def validar_rechazo(datos):
         raise ValueError("El motivo del rechazo no puede superar los 500 caracteres.")
     
     return motivo 
+
+def motivo_bloqueo(pedido) -> str | None:
+    """Devuelve por qué el pedido no puede autorizarse ni corregirse, o None si se puede."""
+    if pedido.fecha_inicio.date() < date.today():
+        return "No se pueden autorizar pedidos de días anteriores."
+    if pedido.estado.nombre.casefold() == "rechazado":
+        return "El pedido fue rechazado y no puede autorizarse."
+    if any(s.id_entrega is not None for s in pedido.solicitudes):
+        return "El pedido ya tiene comidas entregadas y no puede editarse."
+    return None
+
+
+def validar_pedido_modificable(pedido, ultima_modificacion):
+    """Lanza 409 si el pedido no se puede tocar o si cambió desde que se abrió.
+
+    Llamarla desde el servicio, con el pedido ya bloqueado (with_for_update).
+    """
+    motivo = motivo_bloqueo(pedido)
+    if motivo:
+        raise Conflict(motivo)
+    if pedido.updated_at != ultima_modificacion:
+        raise Conflict("El pedido cambió mientras lo revisabas. Recargalo para ver la versión actual.")

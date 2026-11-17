@@ -251,17 +251,18 @@ def autorizar_pedido(pedido_id):
     try:
         datos = request.get_json(silent=True)
 
-        solicitudes = validar_autorizacion(datos)
+        solicitudes, ultima_modificacion = validar_autorizacion(datos)
 
-        resultado = servicio.autorizar_pedido(pedido_id, solicitudes)
-
+        resultado = servicio.autorizar_pedido(
+            pedido_id, solicitudes, ultima_modificacion, g.usuario.id
+        )
         current_app.logger.info("Pedido %s autorizado por el usuario %s", pedido_id, g.usuario.id)
 
         return jsonify(resultado), 200
     
     except ValueError as ve:
         return jsonify({"error": str(ve)}), 400
-    
+
     except HTTPException as e:
         return jsonify({
             "error": e.description

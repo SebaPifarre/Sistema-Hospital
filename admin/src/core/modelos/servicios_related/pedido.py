@@ -6,6 +6,8 @@ from sqlalchemy import DateTime, func, String, Index, ForeignKey, text
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from src.core.modelos.servicios_related.solicitudes import Solicitud
 
 class Pedido(BaseModel):
     """
@@ -60,7 +62,7 @@ class Pedido(BaseModel):
         
         return {
             "id": self.id,
-            "motivo rechazo:": self.motivo_rechazo,
+            "motivo_rechazo": self.motivo_rechazo,
             "id_sector": self.id_sector,
             "id_estado": self.id_estado,
             "id_periodicidad": self.id_periodicidad,
