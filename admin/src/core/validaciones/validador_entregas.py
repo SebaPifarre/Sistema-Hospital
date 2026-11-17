@@ -135,15 +135,19 @@ class validador_entrega:
             BadRequest: Si alguna persona no tiene una solicitud autorizada.
         """
         personas = datos["personas"]
+        errores=[]
+        # el tipo de comida es el mismo para toda la entrega: lo busco una sola vez
+        tipo_comida = ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]).tipo
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
-            # TODO chequear campo
             # chequeo que exista y este autorizada
             if solicitud is None or (solicitud.estado.nombre.lower()!=AUTORIZADO):
-                raise BadRequest(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada"
+                errores.append(
+                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada para {tipo_comida}. "
                     )
-
+        if(len(errores) > 0):
+            raise BadRequest(errores)
+        
     def validar_no_entregadas(datos):
         """
         Valida que ninguna persona de la entrega haya retirado ya su comida.
@@ -159,9 +163,12 @@ class validador_entrega:
             que cada persona tiene una solicitud nominada.
         """
         personas = datos["personas"]
+        errores = []
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             if solicitud.id_entrega is not None:
-                raise Conflict(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida"
+                errores.append(
+                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
                     )
+        if(len(errores) > 0):
+            raise Conflict(errores)

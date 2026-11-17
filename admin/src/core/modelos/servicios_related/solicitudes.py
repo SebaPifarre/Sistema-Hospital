@@ -24,7 +24,7 @@ class Solicitud(BaseModel):
     de la solicitud como Regular o Excepción y su posible entrega.
 
     Impide registrar más de una solicitud para la misma combinación
-    de persona, sector, fecha de retiro y tipo de comida.
+    de persona, fecha de retiro y tipo de comida.
     """
 
     __tablename__ = "solicitudes"

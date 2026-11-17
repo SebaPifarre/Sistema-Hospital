@@ -46,19 +46,44 @@ class Entrega(BaseModel):
     # id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id")) # fk al sector de la entrega   
     # sector: Mapped["Sector"] = relationship()
 
+    # personal registrado que retira (None si retira un tercero)
+    responsable: Mapped[Optional["Personal"]] = relationship("Personal")
+    # solicitudes entregadas: cada una es una persona de la entrega, con su menu
+    solicitudes: Mapped[list["Solicitud"]] = relationship("Solicitud", order_by="Solicitud.id")
+
     def to_dict(self):
+        """
+        Convierte la entrega en un diccionario.
+
+        Incluye el responsable del retiro (personal registrado o tercero) y
+        las personas incluidas, cada una con el menú de su solicitud autorizada.
+
+        Returns:
+            dict: Diccionario con los datos de la entrega.
+        """
         if self.id_responsable is not None:
-            responsable = {"tipo": "personal", "person_id": self.id_responsable}
+            responsable = {"tipo": "personal", "person_id": self.id_responsable,
+                           "dni": str(self.responsable.dni), "nombre": self.responsable.nombre,
+                           "apellido": self.responsable.apellido}
         else:
             responsable = {"tipo": "tercero", "dni": self.responsable_dni,
-            "nombre": self.responsable_nombre, "apellido": self.responsable_apellido}
+                           "nombre": self.responsable_nombre, "apellido": self.responsable_apellido}
+        personas = [
+            {
+                "person_id": s.id_personal,
+                "dni": s.personal.dni,
+                "nombre": s.personal.nombre,
+                "apellido": s.personal.apellido,
+                "menu": {"id": s.id_menu, "nombre": s.menu.name},
+            }
+            for s in self.solicitudes
+        ]
         return {
             "id": self.id,
             "usuario_que_entrega": self.usuario_que_entrega,
             "id_tipo_comida": self.id_tipo_comida,
             "responsable": responsable,
-            # "id_menu": self.id_menu,
-            #"id_sector": self.id_sector,
+            "personas": personas,
             "fecha": self.created_at.isoformat() if self.created_at else None,
         }
 

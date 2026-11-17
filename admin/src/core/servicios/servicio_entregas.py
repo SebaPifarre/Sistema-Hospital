@@ -6,6 +6,7 @@ from src.core.modelos.comida_menu_related.menus import Menu
 from src.core.database import db
 from src.core.modelos.servicios_related.solicitudes import Solicitud
 from sqlalchemy import exists, select, update, func, or_, cast, Date
+from sqlalchemy.orm import selectinload
 from datetime import date
 from werkzeug.exceptions import Conflict
 
@@ -89,8 +90,14 @@ class servicio_entregas:
 
         # 3. Aplicar paginación (offset y limit).
         offset = (pagina - 1) * por_pagina
+        # to_dict() usa las personas, su menu y el responsable: los traigo en pocas consultas
+        # en lugar de una por cada persona de cada entrega
         entregas_paginadas = db.session.scalars(
-            consulta.offset(offset).limit(por_pagina)
+            consulta.options(
+                selectinload(Entrega.solicitudes).selectinload(Solicitud.personal),
+                selectinload(Entrega.solicitudes).selectinload(Solicitud.menu),
+                selectinload(Entrega.responsable),
+            ).offset(offset).limit(por_pagina)
             ).all()
         
     # 4. Retornar la lista de entregas y el número total.
@@ -135,6 +142,7 @@ class servicio_entregas:
         db.session.add(nueva_entrega)
         db.session.flush()    # asigna nueva_entrega.id
 
+        errores = []
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id, datos)
             # marca la solicitud como entregada solo si sigue sin entregar.
@@ -145,10 +153,13 @@ class servicio_entregas:
                 .where(Solicitud.id == solicitud.id, Solicitud.id_entrega.is_(None))
                 .values(id_entrega=nueva_entrega.id)
             )
-            if resultado.rowcount == 0:
-                db.session.rollback()    # descarta la entrega y todo lo agregado en este pedido
-                raise Conflict(f"error: la persona {persona_id} ya retiró su comida")
 
+            if resultado.rowcount == 0:
+                errores.append(f"error: la persona {solicitud.personal.dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. ")
+
+        if(len(errores) > 0):
+            db.session.rollback()    # descarta la entrega y todo lo agregado en este pedido
+            raise Conflict(errores)
         db.session.commit()  
         return nueva_entrega
     
