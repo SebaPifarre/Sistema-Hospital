@@ -10,7 +10,8 @@ from jwt.exceptions import PyJWTError, ExpiredSignatureError
 from werkzeug.exceptions import BadRequest, Unauthorized, Forbidden
 from src.core.validaciones.utils import validar_JSON
 from src.core.servicios.servicio_roles import servicio_roles
-from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado
+from src.core.validaciones.validador_login import validar_credenciales, usuario_habilitado, validar_acceso_portal
+from src.core.validaciones.validador_google import validar_id_token_google, usuario_por_email_google
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_sectores import ServicioSector
 
@@ -141,19 +142,13 @@ def info():
     return jsonify(data=datos_usuario(g.usuario)), 200
 
 
-@bp.post("/login")
-def login():
+def respuesta_con_sesion(usuario):
     """
-    Recibe request con email y password, valida las credenciales y
-    crea el token de acceso.
+    Arma la respuesta de un login exitoso: crea el JWT y lo pone en las cookies.
+    La usan los dos logins (contraseña y Google), así responden exactamente igual.
     El token va solo en la cookie HttpOnly (más la cookie CSRF); el cuerpo trae
     los datos del usuario y cuántos segundos dura la sesión.
-    Devuelve 400 si faltan datos, 401 si las credenciales no sirven.
     """
-    datos = request.get_json(silent=True)
-    validar_JSON(datos)
-    usuario = validar_credenciales(datos.get("email"), datos.get("password"))    # 400 si faltan datos, 401 si no sirven
-
     token = crear_token(usuario)
     # Estó tengo que ver todavía porque varía en un caso en particular.
     expira_en = int(current_app.config["JWT_ACCESS_TOKEN_EXPIRES"].total_seconds())
@@ -164,9 +159,47 @@ def login():
     # cookie HttpOnly con el JWT + cookie csrf_access_token. max_age: que las cookies venzan junto con
     # el token (con JWT_SESSION_COOKIE = False la extension les pone un año por defecto)
     set_access_cookies(respuesta, token, max_age=expira_en)
+    return respuesta
+
+
+@bp.post("/login")
+def login():
+    """
+    Recibe request con email y password, valida las credenciales y
+    crea el token de acceso.
+    Devuelve 400 si faltan datos, 401 si las credenciales no sirven y 403 si la
+    contraseña es correcta pero el usuario no puede usar el portal (bloqueado,
+    dado de baja o rol Admin).
+    """
+    datos = request.get_json(silent=True)
+    validar_JSON(datos)
+    # 400 si faltan datos, 401 si no sirven. El bloqueo lo informa validar_acceso_portal con un 403
+    usuario = validar_credenciales(datos.get("email"), datos.get("password"), rechazar_inhabilitado=False)
+    validar_acceso_portal(usuario)
 
     logger.info("Login API exitoso (usuario=%s)", usuario.id)
-    return respuesta, 200
+    return respuesta_con_sesion(usuario), 200
+
+
+@bp.post("/google")
+def google():
+    """
+    Inicia sesión con una cuenta de Google.
+    Recibe el ID token que devolvió Google Identity Services en el portal
+    ({"id_token": "..."}), lo verifica, busca al usuario por el email verificado
+    y responde igual que el login con contraseña. No crea usuarios.
+    Devuelve 400 si falta el token, 401 si no es válido, 403 si el email no
+    corresponde a un usuario que pueda usar el portal y 503 si el login con Google
+    no está configurado.
+    """
+    datos = request.get_json(silent=True)
+    validar_JSON(datos)
+    email = validar_id_token_google(datos.get("id_token"))    # 400, 401 o 503
+    usuario = usuario_por_email_google(email)                 # 403 si no existe o hay más de uno
+    validar_acceso_portal(usuario)                            # 403 si está bloqueado o no es del portal
+
+    logger.info("Login API con Google exitoso (usuario=%s)", usuario.id)
+    return respuesta_con_sesion(usuario), 200
 
 
 @bp.post("/logout")

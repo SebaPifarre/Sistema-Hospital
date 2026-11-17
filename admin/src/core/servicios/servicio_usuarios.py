@@ -57,7 +57,14 @@ class servicio_usuarios:
             ).first()
         return usuario
 
-    def obtener_usuario_dni(dni:int) -> Usuario:    
+    def obtener_usuarios_mail_sin_mayusculas(usuario_email:str) -> list[Usuario]:
+    # devuelve los usuarios cuyo mail coincide sin distinguir mayusculas. Como mucho 2:
+    # alcanza para saber si hay uno solo o esta repetido (la base no exige mails unicos)
+        return db.session.scalars(
+            select(Usuario).where(func.lower(Usuario.correo_electronico) == usuario_email.lower()).limit(2)
+            ).all()
+
+    def obtener_usuario_dni(dni:int) -> Usuario:
         # devuelve usuario con el dni recibido, None si no existe
             usuario = db.session.scalars(
                 select(Usuario).where(Usuario.dni == dni)
