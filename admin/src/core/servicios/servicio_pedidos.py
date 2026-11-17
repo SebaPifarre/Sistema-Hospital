@@ -322,8 +322,12 @@ class ServicioPedido:
 
             # Bloqueo sector.
             self._bloquear_sector(session, sector_id)
-            if self._existe_pedido_en_rango(session, sector_id, inicio, fin):
-                raise Conflict("Ya existe un pedido activo para ese sector en esas fechas.")
+
+            conflictos_fechas = self._obtener_pedidos_en_rango(session, sector_id, inicio, fin)
+
+            if conflictos_fechas: 
+                raise Conflict(f"Ya existen pedidos para las siguientes fechas: {conflictos_fechas}")
+
             
             personas = self._chequear_personal(session, solicitudes, sector)
 
