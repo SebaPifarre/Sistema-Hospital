@@ -64,6 +64,8 @@ def create_app(env='development', static_folder="../../static"):
     app.register_blueprint(usuarios_bp)
     app.register_blueprint(menus_bp)
     app.register_blueprint(config_bp)
+
+    app.url_map.strict_slashes = False
     
     @app.cli.command('reset-db')
     def reset_db():

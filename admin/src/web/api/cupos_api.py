@@ -4,6 +4,7 @@ from src.core.validaciones.validador_cupo import *
 from src.core.validaciones.utils import validar_JSON, NUMERO_MAXIMO_POSTGRE
 from src.web.api.auth import requiere_permiso_api
 from flask import Blueprint, request, jsonify, g
+from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import BadRequest
 
 bp = Blueprint("cupos", __name__, url_prefix="/quotas")
@@ -93,6 +94,7 @@ def crear_cupo():
     validar_tipo_comida_existente(comida)
     validar_cupo_repetido(sec, comida)
     cupo_nuevo = servicio.create_cupo(sec, comida, cant)
+
     return jsonify(data=cupo_nuevo.to_dict()), 201
 
 @bp.put("/<int:id_cupo>")
@@ -129,12 +131,43 @@ def modificar_cupo(id_cupo):
     validar_cupo_repetido(sec, comida, id_cupo)
 
     cupo_cambiado = servicio.modify_cupo(id_cupo, sec, comida, cant)
+    
     return jsonify(data=cupo_cambiado.to_dict()), 200
 
+@bp.get("/by-sector")
+@requiere_permiso_api("cupo_index")
+def get_cupos_by_sector():
+    if (es_jefe_de_servicio(g.usuario)):
+        raise Forbidden("Un Jefe de Servicio no tiene permiso para asignar cupos")
+
+    nombre = request.args.get("nombre", "").strip() or None
+    sentido = request.args.get("sentido", "asc")
+    pagina = max(request.args.get("pagina", 1, type=int), 1)
+    por_pagina = Paginacion_Service().obtener_paginacion().elementos_por_pagina
+
+    pagina, sectores, cupos, total, paginas = servicio.buscar_cupos_por_sector(nombre, sentido, pagina, por_pagina)
+    tipos = servicio_comida.get_all_tipos_de_comida()
+
+    data=[]
+    for sector in sectores:
+        fila = [];
+        for tipo in tipos:
+            cupo = cupos.get((sector.id, tipo.id))
+            fila.append({
+                "id_tipo_comida": tipo.id,
+                "comida": tipo.tipo,
+                "id_cupo": cupo.id if cupo else None,
+                "cantidad": cupo.cantidad_de_comensales if cupo else None,
+            });
+        data.append({"id_sector": sector.id, "sector": sector.nombre, "cupos": fila})
+
+    return jsonify(data=data, pagina=pagina, paginas=paginas, total=total, por_pagina=por_pagina), 200
+
+"""
 @bp.delete("/<int:id_cupo>")
 @requiere_permiso_api("cupo_destroy")
 def borrar_cupo(id_cupo):
-    """
+    
     DELETE /api/quotas/<id_cupo>: elimina un cupo (borrado lógico).
 
     Requiere el permiso cupo_destroy
@@ -147,11 +180,23 @@ def borrar_cupo(id_cupo):
 
     Raises:
         NotFound: Si el cupo no existe o ya fue eliminado (404).
-    """
+    
     validar_cupo_existente(id_cupo)
     servicio.delete_cupo(id_cupo)
     return "", 204
+"""
 
+# Para la concurrencia, si dos cambian o agregan el mismo cupo a la vez
+@bp.errorhandler(IntegrityError)
+def cupo_repetido(e):
+    """
+    Responde 409 si la base rechaza un cupo repetido.
+
+    Pasa cuando dos usuarios crean o modifican el mismo cupo a la vez: los dos pasan
+    validar_cupo_repetido y el segundo choca con el UniqueConstraint de sector y tipo de comida.
+    commit() ya hizo el rollback.
+    """
+    return jsonify(error="Conflict", detalle="Ya existe un cupo para ese sector y tipo de comida"), 409
 
 # metodos
 def get_config():

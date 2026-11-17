@@ -1,6 +1,7 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from src.web.api.auth import requiere_permiso_api
 from flask import Blueprint, request, jsonify
+from werkzeug.exceptions import BadRequest
 from src.core.validaciones.validador_sector import *
 from src.core.validaciones.utils import *
 
@@ -17,13 +18,18 @@ def get_sectores():
     requiere el permiso sector_index
 
     Query params:
-        estado(str, opcional): "todos" devuelve los inactivos, otro parametro devuelve solo los activos
+        estado(str, opcional): "activo" (por defecto) devuelve solo los activos; "todos" incluye los inactivos
 
     Returns:
         Responde JSON con la lista de todos los sectores (200)
 
+    Raises:
+        BadRequest: Si estado no es "activo" ni "todos" (400).
     """
-    if (request.args.get("estado", "activo") == "todos"):
+    estado = request.args.get("estado", "").strip() or "activo"    # vacio cuenta como el valor por defecto
+    if (estado not in ("activo", "todos")):
+        raise BadRequest("El estado tiene que ser activo o todos")
+    if (estado == "todos"):
         aux = servicio.get_all_sectores()
     else:
         aux = servicio.get_all_sectores_activos()

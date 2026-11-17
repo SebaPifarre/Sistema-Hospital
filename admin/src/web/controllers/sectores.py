@@ -1,7 +1,7 @@
 from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from src.web.controllers.auth import requiere_permiso
 from src.core.servicios.paginacion_service import Paginacion_Service
-from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_personal_asociado, validar_pedidos_asociados, validar_usuarios_asociados, validar_jefes
+from src.core.validaciones.validador_sector import validar_sector, validar_sector_existente, validar_nombre_repetido, validar_personal_asociado, validar_pedidos_asociados, validar_usuarios_asociados, validar_jefes, validar_no_es_residentes
 from flask import Blueprint, render_template, request, redirect, session, url_for, flash
 from werkzeug.exceptions import HTTPException, NotFound
 import logging
@@ -68,13 +68,16 @@ def boton_modificar(id_sector):
     Muestra el formulario para modificar un sector existente
 
     Requiere el permiso sector_update. Pasa los jefes que ya tiene el sector
-    y los que se le pueden agregar
+    y los que se le pueden agregar. Al sector Residentes no se le pasan jefes:
+    el formulario muestra en su lugar por qué no lleva
 
     Args:
         id_sector: ID del sector que se desea modificar
     """
-    sector_modificar = servicio.get_sector_by_id(id_sector)
     validar_sector_existente(id_sector)
+    sector_modificar = servicio.get_sector_by_id(id_sector)
+    if (sector_modificar.es_residentes):
+        return render_template("sectores/form.html", datos=sector_modificar, es_residentes=True, accion=url_for("sectores.modificar", id_sector=id_sector))
     return render_template("sectores/form.html", datos=sector_modificar, jefes_actuales=servicio.get_jefes_del_sector(id_sector), jefes_disponibles=servicio.get_jefes_disponibles(), accion=url_for("sectores.modificar", id_sector=id_sector))
 
 
@@ -100,7 +103,11 @@ def modificar(id_sector):
         validar_jefes(jefes, id_sector)
     except HTTPException as e:
         flash(e.description, "error")    # Conflict, bad request y notfound heredan de HTTPException, lo simplifico con un solo except
-        return render_template("sectores/form.html", datos=request.form, jefes_actuales=servicio.get_jefes_del_sector(id_sector), jefes_disponibles=servicio.get_jefes_disponibles(), jefes_elegidos=jefes, accion=url_for("sectores.modificar", id_sector=id_sector)), e.code
+        accion = url_for("sectores.modificar", id_sector=id_sector)
+        sector = servicio.get_sector_by_id(id_sector)
+        if (sector is not None and sector.es_residentes):
+            return render_template("sectores/form.html", datos=request.form, es_residentes=True, accion=accion), e.code
+        return render_template("sectores/form.html", datos=request.form, jefes_actuales=servicio.get_jefes_del_sector(id_sector), jefes_disponibles=servicio.get_jefes_disponibles(), jefes_elegidos=jefes, accion=accion), e.code
     
     servicio.modify_sector(id_sector, nom, desc, jefes)
     logger.info("Sector modificado correctamente con id %s por el usuario %s", id_sector, session.get('user_id'))
@@ -114,13 +121,14 @@ def eliminar(id_sector):
     """
     Procesa el formulario para eliminar un sector existente
 
-    Requiere el permiso sector_destroy. No se puede eliminar si tiene personal,
-    usuarios o pedidos asociados, en ese caso el manejador de errores avisa en el listado
+    Requiere el permiso sector_destroy. No se puede eliminar si es el sector Residentes
+    o si tiene personal, usuarios o pedidos asociados, en ese caso el manejador de errores avisa en el listado
 
     Args:
         id_sector: ID del sector que se desea eliminar
     """
     validar_sector_existente(id_sector)
+    validar_no_es_residentes(id_sector)
     validar_personal_asociado(id_sector)
     validar_usuarios_asociados(id_sector)
     validar_pedidos_asociados(id_sector)

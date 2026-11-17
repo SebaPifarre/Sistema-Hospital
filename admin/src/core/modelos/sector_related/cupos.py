@@ -31,18 +31,23 @@ class Cupo(BaseModel):
         """
         Convierte los datos de un cupo en un diccionario.
 
-        Incluye los ids del sector y del tipo de comida junto con sus nombres.
+        Incluye los ids del sector y del tipo de comida junto con sus nombres,
+        si el sector está activo (un cupo de un sector inactivo no se puede modificar)
+        y las fechas de creación y modificación.
 
         Returns:
-            dict: Diccionario con el id del cupo, el sector, el tipo de comida
-                y la cantidad de comensales, sin fecha de creación y modificación.
+            dict: Diccionario con el id del cupo, el sector, el tipo de comida,
+                la cantidad de comensales, el estado del sector y las fechas.
         """
         return {
             "id": self.id,
             "id_sector": self.id_sector,
             "sector": self.sector.nombre,
+            "sector_activo": self.sector.activo,
             "id_tipo_comida": self.id_tipo_comida,
             "comida": self.tipo_de_comida.tipo,
-            "cantidad": self.cantidad_de_comensales
+            "cantidad": self.cantidad_de_comensales,
+            "fecha_creacion": self.created_at.isoformat(),
+            "fecha_modificacion": self.updated_at.isoformat()
         }
 

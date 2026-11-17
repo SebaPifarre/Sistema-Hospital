@@ -45,6 +45,8 @@ def validar_sector_existente_y_activo(id_sector):
         raise CampoInvalido("id_sector", "El sector no existe")
     if (sector.activo == False):
         raise CampoInvalido("id_sector", "El sector se encuentra desactivado")
+    if (sector.es_residentes):
+        raise CampoInvalido("id_sector", "El sector de residentes no puede tener cupos asignados")
 
 def validar_tipo_comida_existente(id_tipo_comida):
     """
@@ -110,4 +112,4 @@ def validar_sector_del_jefe(usuario, id_sector):
     if (es_jefe_de_servicio(usuario) and usuario.sector_id is None):
         raise Forbidden("El Jefe de Servicio no tiene un sector asignado")
     if (es_jefe_de_servicio(usuario) and id_sector is not None and id_sector != usuario.sector_id):
-        raise Forbidden("El Jefe de Servicio no tiene un sector asignado")
+        raise Forbidden("No puede consultar cupos de otro sector")

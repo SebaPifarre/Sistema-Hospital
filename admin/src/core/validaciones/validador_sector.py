@@ -70,7 +70,9 @@ def validar_jefes(ids, id_sector=None):
     """
     if (ids and id_sector is not None and not servicio.get_sector_by_id(id_sector).activo):
         raise BadRequest("No se pueden asociar usuarios a un sector inactivo")
-    
+    if (ids and id_sector is not None and servicio.get_sector_by_id(id_sector).es_residentes):
+        raise BadRequest("No se pueden asociar Jefes de Servicio al sector Residentes")
+        
     jefes = servicio.get_jefes_by_id(ids)
     if (len(jefes) != len(set(ids))):
         raise BadRequest("Alguno de los usuarios seleccionados no existe")
@@ -94,6 +96,23 @@ def validar_personal_asociado(id_sector):
     personal_asociado = servicio_personal.listar_personal_por_sector(id_sector)
     if (personal_asociado):
         raise Conflict("El sector tiene personal asociado")
+
+def validar_no_es_residentes(id_sector):
+    """
+    Valida que el sector no sea el de Residentes, antes de eliminarlo.
+
+    Ese sector lo crea el seed con la marca es_residentes y desde la app no se puede
+    volver a crear con la marca, así que eliminarlo deja sin lugar a los almuerzos de residentes.
+
+    Args:
+        id_sector (int): Id del sector.
+
+    Raises:
+        Conflict: Si el sector es el de Residentes.
+    """
+    sector = servicio.get_sector_by_id(id_sector)
+    if (sector is not None and sector.es_residentes):
+        raise Conflict("El sector Residentes no se puede eliminar: ahí se registran los almuerzos de los residentes")
 
 def validar_usuarios_asociados(id_sector):
     """

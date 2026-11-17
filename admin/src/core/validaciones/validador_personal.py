@@ -35,12 +35,13 @@ def validar_orden(orden, sentido):
 def cargar_catalogos():
     """Devuelve los datos contra los que se valida: tipos, menús y sectores activos, por id.
 
+    El sector Residentes no se incluye: no se le puede asignar personal.
     Se cargan una vez y se pueden reutilizar (importación masiva).
     """
     return {
         "tipos": {t.id: t for t in servicio.get_tipos_personal()},
         "menus": {m.id: m for m in servicio.get_menus()},
-        "sectores": {s.id: s for s in ServicioSector.get_all_sectores_activos()},
+        "sectores": {s.id: s for s in ServicioSector.get_all_sectores_activos() if not s.es_residentes},
     }
 
 
