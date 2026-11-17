@@ -1,6 +1,7 @@
 <script setup>
 /**
- * Pantalla de inicio de sesión con email y contraseña (maqueta v3, página 5).
+ * Pantalla de inicio de sesión con email y contraseña, o con una cuenta de Google
+ * (maqueta v3, página 5).
  *
  * A la izquierda, la portada fija: el arco del día con la hora y la comida en curso
  * sobre el celeste del hospital y, abajo, la foto del frente teñida con el mismo
@@ -10,7 +11,7 @@
  * respuesta y muestra el error de la API. Si el login sale bien vuelve a la ruta
  * que se quería abrir (query "volver", la pone el guard) o al inicio.
  */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useFormulario } from '@/composables/useFormulario'
@@ -27,6 +28,13 @@ const route = useRoute()
 const router = useRouter()
 
 const verPassword = ref(false)
+
+const contenedorGoogle = ref(null)
+const ingresandoConGoogle = ref(false)
+const { disponible: googleDisponible, error: errorGoogle } = useBotonGoogle(
+  contenedorGoogle,
+  iniciarSesionConGoogle,
+)
 
 const { valores, errores, enviando, enviar, cargar } = useFormulario(
   { email: '', password: '' },
@@ -134,7 +142,7 @@ const ocupado = computed(() => enviando.value || ingresandoConGoogle.value)
             type="email"
             autocomplete="username"
             placeholder="nombre@ludovica.gba.gob.ar"
-            :disabled="enviando"
+            :disabled="ocupado"
           />
         </CampoFormulario>
 
@@ -151,7 +159,7 @@ const ocupado = computed(() => enviando.value || ingresandoConGoogle.value)
             v-bind="aria"
             :type="verPassword ? 'text' : 'password'"
             autocomplete="current-password"
-            :disabled="enviando"
+            :disabled="ocupado"
           />
           <button
             type="button"
@@ -164,9 +172,19 @@ const ocupado = computed(() => enviando.value || ingresandoConGoogle.value)
           </button>
         </CampoFormulario>
 
-        <button type="submit" class="boton boton-primario ingresar" :disabled="enviando">
+        <button type="submit" class="boton boton-primario ingresar" :disabled="ocupado">
           {{ enviando ? 'Ingresando…' : 'Ingresar' }}
         </button>
+
+        <template v-if="googleDisponible">
+          <p class="separador-o" aria-hidden="true"><span>o</span></p>
+          <!-- GIS dibuja el botón acá; mientras se espera a la API queda tapado para no elegir otra cuenta -->
+          <div class="google" :class="{ ocupado: ingresandoConGoogle }" :aria-busy="ingresandoConGoogle">
+            <div ref="contenedorGoogle" class="google-boton"></div>
+          </div>
+          <p v-if="ingresandoConGoogle" class="estado-google" role="status">Ingresando con Google…</p>
+          <p v-if="errorGoogle" class="aviso aviso-error" role="alert">{{ errorGoogle }}</p>
+        </template>
       </form>
     </section>
   </main>
@@ -359,6 +377,52 @@ h1 {
   min-height: 50px;
   margin-top: 6px;
   font-size: 16px;
+}
+
+/* línea con una "o" en el medio, entre el botón Ingresar y el de Google
+   (no confundir con .separador, la rayita vertical de la portada) */
+.separador-o {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.separador-o::before,
+.separador-o::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--borde);
+}
+
+.google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px; /* lo que ocupa el botón de GIS en tamaño "large": que no salte al aparecer */
+}
+
+.google-boton {
+  width: 100%;
+}
+
+/* el botón de GIS es un iframe con un documento claro: si el iframe hereda color-scheme dark
+   (tema oscuro), el navegador le pinta un fondo blanco opaco alrededor del botón */
+.google-boton :deep(iframe) {
+  color-scheme: light;
+}
+
+.google.ocupado {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.estado-google {
+  margin: -6px 0 0;
+  text-align: center;
+  color: var(--texto-suave);
+  font-size: 14px;
 }
 
 /* ---------- tablet y celular: la portada arriba, el formulario abajo ---------- */
