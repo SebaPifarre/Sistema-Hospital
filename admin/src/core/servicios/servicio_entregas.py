@@ -1,6 +1,5 @@
 from src.core.modelos.servicios_related.entregas import Entrega
 from src.core.modelos.servicios_related.estados import Estado
-from src.core.modelos.servicios_related.entregas_personas import EntregasPersonas
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
 from src.core.modelos.comida_menu_related.menus import Menu
@@ -137,9 +136,7 @@ class servicio_entregas:
         db.session.flush()    # asigna nueva_entrega.id
 
         for persona_id in personas:
-            db.session.add(EntregasPersonas(id_entrega=nueva_entrega.id, id_personal=persona_id))
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id, datos)
-
             # marca la solicitud como entregada solo si sigue sin entregar.
             # Verificar y marcar en un unico UPDATE evita que dos pedidos simultaneos
             # registren la misma comida: el segundo modifica 0 filas.
