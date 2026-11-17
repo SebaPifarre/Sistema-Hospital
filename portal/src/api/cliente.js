@@ -29,9 +29,9 @@ import { useAvisosStore } from '@/stores/avisos'
 
 const METODOS_CON_CSRF = ['post', 'put', 'patch', 'delete']
 
-// un 401 en estas rutas no redirige: en el login son credenciales incorrectas (las muestra
-// el formulario) y /auth/me lo llama el guard del router, que ya decide a dónde ir
-const RUTAS_SIN_REDIRECCION = ['/auth/login', '/auth/me']
+// un 401 en estas rutas no redirige: en los logins son credenciales o un ID token de Google
+// inválidos (los muestra el formulario) y /auth/me lo llama el guard del router, que ya decide a dónde ir
+const RUTAS_SIN_REDIRECCION = ['/auth/login', '/auth/google', '/auth/me']
 
 const cliente = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
