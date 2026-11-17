@@ -262,9 +262,96 @@ class ServicioPedido:
                 })
 
         return conflictos
-    
 
-        
+
+    def _validar_residentes_entre_sectores(self, session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin):
+        """
+        Verifica que los residentes no tengan asignada la misma comida
+        en la misma fecha en otro sector.
+
+        Si encuentra conflictos, devuelve HTTP 409 indicando
+        persona, fecha, comida y sector.
+        """
+
+        # Me quedo solamente con las solicitudes de residentes.
+        solicitudes_residentes = [
+            s for s in solicitudes
+            if self._es_residente(personas[s["id_personal"]])
+        ]
+
+        if not solicitudes_residentes:
+            return
+
+        # Me agarro los ids de residentes y los ids de sus comidas.
+        ids_residentes = sorted({
+            s["id_personal"] for s in solicitudes_residentes
+        })
+
+        ids_comidas = {
+            mapa_comidas[s["tipo_comida"].casefold()]
+            for s in solicitudes_residentes
+        }
+
+        # Busco solicitudes existentes en otros sectores.
+        consulta = (
+            select(Solicitud, Sector.nombre, TipoDeComida.tipo) # Lo que quiero.
+            .join(Pedido, Solicitud.id_pedido == Pedido.id) # Relaciones ...
+            .join(Sector, Solicitud.id_sector == Sector.id)
+            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
+            .where(
+                Solicitud.id_personal.in_(ids_residentes), # filtro x residentes involucrados.
+                Solicitud.id_tipo_comida.in_(ids_comidas),
+                Solicitud.id_sector != sector_id, # excluyo el sector que está llamando.
+                func.date(Solicitud.fecha_para_retiro).between(inicio, fin),
+                Solicitud.borrado_logico.is_(False),
+                Pedido.borrado_logico.is_(False)
+            )
+        )
+
+        existentes = session.execute(consulta).all()
+
+        # Armo las combinaciones que se quieren solicitar.
+        # Me va a quedar algo con id_personal, tipo_de_comida.
+        combinaciones_nuevas = {
+            (
+                s["id_personal"],
+                mapa_comidas[s["tipo_comida"].casefold()]
+            )
+            for s in solicitudes_residentes
+        }
+
+        conflictos = []
+
+        # Compruebo si alguna solicitud existente coincide.
+        for solicitud, nombre_sector, nombre_comida in existentes:
+
+            # Armamos la clave (personal con tipo de comida) (partiendo de existentes)
+            clave = (
+                solicitud.id_personal,
+                solicitud.id_tipo_comida
+            )
+
+            # Si estamos intentando agregar una clave que YA existe.
+            if clave in combinaciones_nuevas:
+                conflictos.append({
+                    "persona": solicitud.id_personal,
+                    "fecha": _a_fecha(
+                        solicitud.fecha_para_retiro
+                    ).isoformat(),
+                    "comida": nombre_comida,
+                    "sector": nombre_sector
+                })
+
+        # Si hay conflictos, rechazo toda la operación.
+        if conflictos:
+            raise Conflict(
+                f"Los residentes ya tienen comidas asignadas "
+                f"en otros sectores: {conflictos}"
+            )
+
+
+
+
     def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict) -> Pedido:
         """
             Crea un pedido de comidas para el sector indicado.
