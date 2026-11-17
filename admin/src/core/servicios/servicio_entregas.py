@@ -8,6 +8,7 @@ from src.core.database import db
 from src.core.modelos.servicios_related.solicitudes import Solicitud
 from sqlalchemy import exists, select, update, func, or_, cast, Date
 from datetime import date
+from werkzeug.exceptions import Conflict
 
 FILTROS_PERMITIDOS = {
     'fecha': lambda v: cast(Entrega.created_at, Date) == v,
@@ -114,6 +115,10 @@ class servicio_entregas:
         Returns:
             Entrega: La entrega creada.
 
+        Raises:
+            Conflict: Si otra entrega marcó la solicitud de alguna persona
+            mientras se registraba esta (retiros simultáneos). No se guarda nada.
+
         Notes:
             Supone que los datos ya fueron validados por validador_entrega,
             ya que necesita que cada persona tenga una solicitud nominada.
@@ -133,10 +138,20 @@ class servicio_entregas:
 
         for persona_id in personas:
             db.session.add(EntregasPersonas(id_entrega=nueva_entrega.id, id_personal=persona_id))
-            # marcar solicitud como entregada (evitar retiro repetido)
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id, datos)
-            solicitud.id_entrega = nueva_entrega.id
-    
+
+            # marca la solicitud como entregada solo si sigue sin entregar.
+            # Verificar y marcar en un unico UPDATE evita que dos pedidos simultaneos
+            # registren la misma comida: el segundo modifica 0 filas.
+            resultado = db.session.execute(
+                update(Solicitud)
+                .where(Solicitud.id == solicitud.id, Solicitud.id_entrega.is_(None))
+                .values(id_entrega=nueva_entrega.id)
+            )
+            if resultado.rowcount == 0:
+                db.session.rollback()    # descarta la entrega y todo lo agregado en este pedido
+                raise Conflict(f"error: la persona {persona_id} ya retiró su comida")
+
         db.session.commit()  
         return nueva_entrega
     
