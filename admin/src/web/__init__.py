@@ -56,6 +56,8 @@ def create_app(env='development', static_folder="../../static"):
     app.register_error_handler(403, error.forbidden)
     app.register_error_handler(500, error.internal_server_error)
 
+    app.url_map.strict_slashes = False
+    
     app.register_blueprint(api_bp)
     app.register_blueprint(auth_bp)
 
@@ -65,7 +67,6 @@ def create_app(env='development', static_folder="../../static"):
     app.register_blueprint(menus_bp)
     app.register_blueprint(config_bp)
 
-    app.url_map.strict_slashes = False
     
     @app.cli.command('reset-db')
     def reset_db():
