@@ -7,7 +7,7 @@ const emit = defineEmits(['ver', 'editar', 'eliminar'])
 </script>
 
 <template>
-<article v-for="persona in personal" :key="persona.id" class="tarjeta fila-personal">
+<article class="tarjeta fila-personal">
 
         <!-- Info personal -->
          <div class="informacion-personal">

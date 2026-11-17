@@ -7,12 +7,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
-import BuscarPersonal from '../components/BuscarPersonal.vue'
-import ListarPersonal from '../components/ListarPersonal.vue'
-import VerPersonalModal from '../components/VerPersonalModal.vue'
-import EditarPersonalModal from '../components/EditarPersonalModal.vue'
-import AgregarPersonalModal from '../components/AgregarPersonalModal.vue'
-import EliminarPersonalModal from '../components/EliminarPersonalModal.vue'
+import BuscarPersonal from '../componentes/BuscarPersonal.vue'
+import ListarPersonal from '../componentes/ListarPersonal.vue'
+import VerPersonalModal from '../componentes/VerPersonalModal.vue'
+import EditarPersonalModal from '../componentes/EditarPersonalModal.vue'
+import AgregarPersonalModal from '../componentes/AgregarPersonalModal.vue'
+import EliminarPersonalModal from '../componentes/EliminarPersonalModal.vue'
 import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId, editarPersona, 
          obtenerTiposDePersonal, crearPersona, eliminarPersona } from '../services/personalService'
 
