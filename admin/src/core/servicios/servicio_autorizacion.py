@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from sqlalchemy import func, select
+from sqlalchemy import func, select, distinct
 from src.core.database import db
 from src.core.validaciones.validador_autorizacion_pedidos import motivo_bloqueo, validar_pedido_modificable
 from src.core.modelos.servicios_related.historial_autorizaciones import HistorialAutorizacion
@@ -20,6 +20,10 @@ from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
 
+FILTROS_FECHAS = {
+    "sector": lambda v: (Pedido.id_sector == v),
+    "estado": lambda v: (func.lower(Estado.nombre) == v.casefold()),
+}
 
 class ServicioAutorizacion: 
     """
@@ -588,3 +592,62 @@ class ServicioAutorizacion:
         # Retorno el pedido actualizado.
         return self.obtener_detalle(pedido_id)
 
+    def fechas_con_pedidos(self, inicio, fin, criterios) -> list:
+        """
+            Devuelve las fechas del rango que tienen pedidos, con la cantidad de
+            pedidos pendientes, autorizados y rechazados de cada una.
+
+            Se usa para marcar en el calendario los días con datos. Las fechas
+            salen de las solicitudes (fecha_para_retiro), así que un pedido que
+            abarca varios días aparece en cada uno de ellos.
+
+            Args:
+                inicio (date): Primera fecha del rango.
+                fin (date): Última fecha del rango.
+                criterios (dict): filtros "sector" y "estado"; los que valen None se ignoran.
+
+            Returns:
+                list: [{"fecha", "pendientes", "autorizados", "rechazados"}, ...]
+                ordenado por fecha. Las fechas sin pedidos no aparecen.
+
+            Raises:
+                ValueError: Si el estado no es válido.
+        """
+        fecha = func.date(Solicitud.fecha_para_retiro)
+        nombre_estado = func.lower(Estado.nombre)
+
+        condiciones = [
+            Solicitud.borrado_logico.is_(False),
+            Pedido.borrado_logico.is_(False),
+            fecha >= inicio,
+            fecha <= fin,
+        ]
+        for criterio, valor in criterios.items():
+            if valor is not None and criterio in FILTROS_FECHAS:
+                condiciones.append(FILTROS_FECHAS[criterio](valor))
+
+        consulta = (
+            select(
+                fecha.label("fecha"),
+                func.count(distinct(Pedido.id)).filter(nombre_estado == "confirmado").label("pendientes"),
+                func.count(distinct(Pedido.id)).filter(nombre_estado == "autorizado").label("autorizados"),
+                func.count(distinct(Pedido.id)).filter(nombre_estado == "rechazado").label("rechazados"),
+            )
+            .select_from(Solicitud)
+            .join(Pedido, Solicitud.id_pedido == Pedido.id)
+            .join(Estado, Pedido.id_estado == Estado.id)
+            .where(*condiciones)
+            .group_by(fecha)
+            .order_by(fecha)
+        )
+
+        res = [{
+                    "fecha": str(fila.fecha),
+                    "pendientes": fila.pendientes,
+                    "autorizados": fila.autorizados,
+                    "rechazados": fila.rechazados,
+                }
+                for fila in db.session.execute(consulta)
+        ]
+
+        return res

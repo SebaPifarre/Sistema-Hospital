@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from werkzeug.exceptions import Conflict
+from werkzeug.exceptions import Conflict, BadRequest
 
 def validar_autorizacion(datos):
     """
@@ -133,3 +133,33 @@ def validar_pedido_modificable(pedido, ultima_modificacion):
         raise Conflict(motivo)
     if pedido.updated_at != ultima_modificacion:
         raise Conflict("El pedido cambió mientras lo revisabas. Recargalo para ver la versión actual.")
+
+def validar_rango_fechas(inicio, fin):
+    """
+        Valida que el rango de fechas tenga inicio y fin, y que el inicio no sea posterior al fin.
+
+        Args:
+            inicio (date | None): Primera fecha del rango.
+            fin (date | None): Última fecha del rango.
+
+        Raises:
+            BadRequest: Si falta alguna de las dos fechas o el inicio es posterior al fin.
+    """
+    if inicio is None or fin is None:
+        raise BadRequest("Se deben proporcionar fechas de inicio y fin")
+    if inicio > fin:
+        raise BadRequest("El inicio debe ser anterior al fin")
+
+def validar_estado_pedido(estado):
+    """
+        Valida que el estado sea uno de los estados de un pedido.
+
+        Args:
+            estado (str | None): Estado recibido; None si no vino.
+
+        Raises:
+            BadRequest: Si vino un estado que no es confirmado, autorizado ni rechazado.
+    """
+    estados_posibles = ("autorizado", "confirmado", "rechazado")
+    if (estado is not None and estado.casefold() not in estados_posibles):
+        raise BadRequest("El estado tiene que ser confirmado, autorizado o rechazado")
