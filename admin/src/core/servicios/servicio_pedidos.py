@@ -583,7 +583,7 @@ class ServicioPedido:
                 raise ValueError("Un pedido solo puede corresponder a una fecha.")
 
             # Etapa 2: Ahora tmp se puede cambiar la fecha del pedido.
-            if inicio != pedido.fecha_inicio: 
+            if inicio != _a_fecha(pedido.fecha_inicio) or fin != _a_fecha(pedido.fecha_fin):
                 raise ValueError("No se puede modificar la fecha de un pedido existente.")
 
 
