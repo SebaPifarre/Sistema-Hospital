@@ -426,6 +426,9 @@ class ServicioPedido:
             mapa_comidas = self._mapear_tipos_comida(session, nombres_comidas)
 
 
+            # Chequeo de residentes.
+            self._validar_residentes_entre_sectores(session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin)
+
             # Hay que agrupar las solicitudes según su tipo de comida.
             por_comida = defaultdict(list) # Al acceder a una clave que no existe, crea automáticamente una lista vacía para esa clave.
 
