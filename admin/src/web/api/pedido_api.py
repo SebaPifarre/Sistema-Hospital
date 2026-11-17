@@ -109,15 +109,21 @@ def crear_pedido_api():
         # Valido y normalizo el JSON.
         datos = validar_datos_pedido(json_data)
 
-        pedido = servicio.crear_pedido(
+        pedidos = servicio.crear_pedido(
             usuario_id = g.usuario_id,
             sector_id = g.sector_id,
             datos = datos
         )
 
         return jsonify({
-            "message": "Pedido creado exitosamente.",
-            "id": pedido.id
+            "message": "Pedidos creados exitosamente.",
+            "pedidos": [
+                {
+                    "id": pedido.id,
+                    "fecha": pedido.fecha_inicio.isoformat()
+                }
+                for pedido in pedidos
+            ]
         }), 201
     
     except HTTPException as e: # HTTPException captura excepciones tipo Conflict (409), Forbidden (403), NotFound (404)
