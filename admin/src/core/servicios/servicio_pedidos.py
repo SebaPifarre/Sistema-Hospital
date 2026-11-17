@@ -758,6 +758,28 @@ class ServicioPedido:
             a_agregar = nuevas - claves_originales
             a_conservar = claves_originales & nuevas
 
+
+            # Una vez que sé cuáles voy a agregar -> tengo que validar que no se estén superponiendo comidas de los mismos residentes con otros sectores.
+            # Esto es para convertir esas solis nuevas al formato que espera la función auxiliar que chequea eso.
+
+            
+            # Convierto los ids de comida a sus nombres.
+            nombres_por_id = {
+                id_comida: nombre
+                for nombre, id_comida in mapa_comidas.items()
+            }
+
+
+            solicitudes_a_agregar = [
+                {
+                    "id_personal": id_personal,
+                    "tipo_comida": nombres_por_id[id_comida]
+                }
+                for fecha, id_personal, id_comida in a_agregar
+            ]
+
+            self._validar_residentes_entre_sectores(session, solicitudes_a_agregar, personas, mapa_comidas, sector_id, inicio, fin)
+
             # Tengo que saber el mayor orden que se usó en cada fecha.
             orden_por_fecha_comida = defaultdict(int) 
 
