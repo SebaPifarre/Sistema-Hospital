@@ -521,6 +521,7 @@ class ServicioPedido:
         # datos es lo que viene del json, ya validado por validador_pedido.py
 
         session = db.session # Para tenerlo más a mano.
+
         try:
             usuario = session.get(Usuario, usuario_id)
             if usuario is None:
@@ -566,11 +567,21 @@ class ServicioPedido:
             # Chequeo que el estado del pedido siga siendo confirmado.
             estado_pedido = self._obtener_estado(pedido.id_estado)
             if estado_pedido is None:
-                raise ValueError("El pedido tiene un estado inválido")
+                raise ValueError("El pedido tiene un estado inválido.")
             
             if estado_pedido.nombre.lower() != 'confirmado':
-                raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
-            
+                raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados.")
+
+
+            # Etapa 2: Valido fecha única.
+            if inicio != fin: 
+                raise ValueError("Un pedido solo puede corresponder a una fecha.")
+
+            # Etapa 2: Ahora tmp se puede cambiar la fecha del pedido.
+            if inicio != pedido.fecha_inicio: 
+                raise ValueError("No se puede modificar la fecha de un pedido existente.")
+
+
 
             # Valido personal + chequeo que no haya más pedidos en las fechas nuevas.
             personas = self._chequear_personal(session, solicitudes, sector)
@@ -635,7 +646,7 @@ class ServicioPedido:
             # Creo las nuevas:
             nuevas = set()
 
-            for fecha in self._rango(inicio, fin):
+            for fecha in self._rango(inicio, fin): # Etapa 2: Ahora esto se va a ejecutar solo una vez. 
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
                     for item in items:
                         clave = (fecha, item["id_personal"], id_comida)
@@ -678,11 +689,12 @@ class ServicioPedido:
 
             # Actualizo los datos grales del pedido.
             pedido.id_periodicidad = id_periodicidad
-            pedido.fecha_inicio = inicio
-            pedido.fecha_fin = fin
 
             # Solicitudes finales: 
             finales = defaultdict(list)
+
+
+            # Reorganizo solicitudes finales.
 
             # Primero acomodo las que no cambian (las súper originales)
             for clave in sorted(a_conservar):
