@@ -118,7 +118,7 @@ class ServicioAutorizacion:
             )
 
         # Filtro x tipo de comida y menú.
-        if tipo_comida is not None or tipo_menu is not None:
+        if tipo_comida is not None or tipo_menu is not None or condicion is not None:
 
             subquery = db.session.query(Solicitud.id_pedido).filter(
                 Solicitud.borrado_logico.is_(False)
