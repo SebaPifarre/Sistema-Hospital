@@ -15,3 +15,4 @@ from .servicios_related.tipos_solicitud import TipoSolicitud
 from .servicios_related.entregas import Entrega
 from .servicios_related.pedido import Pedido
 from .servicios_related.solicitudes import Solicitud
+from .servicios_related.historial_autorizaciones import HistorialAutorizacion

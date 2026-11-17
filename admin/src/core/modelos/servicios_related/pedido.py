@@ -6,6 +6,8 @@ from sqlalchemy import DateTime, func, String, Index, ForeignKey, text
 from datetime import datetime
 from sqlalchemy.orm  import Mapped, mapped_column, DeclarativeBase, relationship
 from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from src.core.modelos.servicios_related.solicitudes import Solicitud
 
 class Pedido(BaseModel):
     """
@@ -40,7 +42,7 @@ class Pedido(BaseModel):
         back_populates="pedido", cascade="all, delete-orphan"
     )
 
-    motivo_rechazo: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    motivo_rechazo: Mapped[str|None] = mapped_column(String(500), nullable=True)
 
 
     sector: Mapped["Sector"] = relationship("Sector")
@@ -60,15 +62,26 @@ class Pedido(BaseModel):
         
         return {
             "id": self.id,
+            "motivo_rechazo": self.motivo_rechazo,
             "id_sector": self.id_sector,
             "id_estado": self.id_estado,
             "id_periodicidad": self.id_periodicidad,
             "fecha_inicio": self.fecha_inicio,
             "fecha_fin": self.fecha_fin,
 
+            # Las tengo que mostrar por fecha, tipo de comida, orden (-> ampliación de la etapa 2)
             "solicitudes": [
                 solicitud.to_dict() 
-                for solicitud in self.solicitudes
+                for solicitud in sorted ( # Ordeba por esos 3 criterios de abajo.
+                    self.solicitudes,
+
+                    # lambda parametros: expresion
+                    key = lambda s: ( # Sintaxis para customizar el ordenamiento de sorted(). (Se loopea sobre cada solicitud s, es pasada a lambda como s, y lambda calcula)
+                        s.fecha_para_retiro,
+                        s.id_tipo_comida,
+                        s.orden
+                    )
+                )
                 if not solicitud.borrado_logico
             ]
         }
