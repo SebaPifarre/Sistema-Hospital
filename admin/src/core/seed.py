@@ -1,6 +1,7 @@
 from src.core.modelos import Rol, Permission, RolePermission
 from src.core.database import db, commit
 from sqlalchemy import select
+from datetime import datetime, time
 import bcrypt
 
 ADMINS = [
@@ -86,15 +87,49 @@ def seed_menus():
 
 
 # Tipos de comida
-TIPOS_DE_COMIDA = ("Desayuno", "Almuerzo", "Merienda", "Cena")
+TIPOS_DE_COMIDA = (
+    ("Desayuno", time(7, 0), time(9, 0)),
+    ("Almuerzo", time(12, 0), time(14, 0)),
+    ("Merienda", time(16, 0), time(18, 0)),
+    ("Cena", time(20, 0), time(22, 0))
+)
+
 
 def seed_tipos_de_comida():
-    # Igual que los menus: carga los tipos de comida que falten y deja los que ya estan.
-    from src.core.modelos import TipoDeComida
-    for tipo in TIPOS_DE_COMIDA:
-        existente = db.session.scalar(select(TipoDeComida).where(TipoDeComida.tipo == tipo))
+    from src.core.modelos.configuracion.horarios_comidas import HorariosComidas
+    from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida 
+
+    for tipo, hora_inicio, hora_fin in TIPOS_DE_COMIDA:
+
+        # Buscar el tipo de comida
+        existente = db.session.scalar(
+            select(TipoDeComida).where(
+                TipoDeComida.tipo == tipo
+            )
+        )
+
+        # Si no existe, crearlo
         if existente is None:
-            db.session.add(TipoDeComida(tipo=tipo))
+            existente = TipoDeComida(tipo=tipo)
+            db.session.add(existente)
+            db.session.flush()
+
+        # Buscar si ya tiene un horario asociado
+        horario_existente = db.session.scalar(
+            select(HorariosComidas).where(
+                HorariosComidas.id_comida == existente.id
+            )
+        )
+
+        # Si no tiene horario, crear uno predeterminado
+        if horario_existente is None:
+            nuevo_horario = HorariosComidas(
+                id_comida=existente.id,
+                horario_inicio=hora_inicio,
+                horario_fin=hora_fin
+            )
+            db.session.add(nuevo_horario)
+
     commit()
 
 
@@ -182,7 +217,8 @@ def seed_Configuracion():
     if not existe:
         nuevo_mantenimiento = Mantenimiento(
             mantenimiento_activo=False, 
-            mensaje_mantenimiento="El sitio está en mantenimiento."
+            mensaje_mantenimiento="El sitio está en mantenimiento.",
+            horario_corte_pedido="20:00"
         )
         db.session.add(nuevo_mantenimiento)
     existe= db.session.scalar(select(Paginacion).where(Paginacion.id==1))

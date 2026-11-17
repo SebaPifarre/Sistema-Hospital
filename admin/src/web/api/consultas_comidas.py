@@ -1,7 +1,7 @@
 import math
 from flask import Blueprint, request, jsonify
 from datetime import datetime, date
-from src.core.servicios.paginacion_service import Paginacion_Service
+from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.consultas_comidas_service import ComidasService
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
@@ -9,12 +9,15 @@ from src.core.modelos.schema.consulta_comida import PaginatedComidasSchema
 from src.core.validaciones.validador_comidas import validar_id
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.servicios_related.solicitudes import Solicitud
+from src.core.validaciones.validador_consultas_comidas import validar_parametros
+from src.core.utils.exportacon_cdv import crear_respuesta_csv, preparar_filas_csv
+from src.core.validaciones.validador_csv import validar_formato
 from sqlalchemy.exc import SQLAlchemyError
 from src.web.api.auth import requiere_permiso_api
 bp=Blueprint("api_consultas_comidas", __name__, url_prefix="/authorized-meals")
 
 
-paginacion=Paginacion_Service()
+paginacion=ConfiguracionesService()
 servicio= ComidasService()
 
 
@@ -34,17 +37,39 @@ def consultar_comidas():
         o un mensaje de error (400 o 500).
     """
     POR_PAGINA = paginacion.obtener_paginacion().elementos_por_pagina
-    fecha = request.args.get('fecha')
+    fecha_desde = request.args.get('fecha_desde')
+    fecha_hasta= request.args.get('fecha_hasta')
     dni = request.args.get('dni', type=int)
     nya = request.args.get('nya')
     sector = request.args.get('sector', type=int)
     tipo_comida = request.args.get('tipo_comida', type=int)
+    formato= validar_formato(request.args.get('formato', 'json'), fecha_desde, fecha_hasta)
     pagina = max(request.args.get("pagina", 1, type=int), 1)
 
-    if not any([fecha, dni, nya, sector, tipo_comida]):
-        raise ValueError({"error": "Debe proporcionar al menos un parámetro de búsqueda para evitar sobrecargar el sistema."})
+    validar_parametros(fecha_desde, fecha_hasta, sector, tipo_comida)
+    resultados, total = servicio.buscar_autorizadas(fecha_desde, fecha_hasta, dni, nya, sector, tipo_comida, pagina, POR_PAGINA, formato)
 
-    resultados, total = servicio.buscar_autorizadas(fecha, dni, nya, sector, tipo_comida, pagina, POR_PAGINA)
+    if formato == "csv":
+
+        filas = preparar_filas_csv(resultados)
+
+        columnas = [
+            "fecha",
+            "apellido y nombre",
+            "DNI",
+            "sector",
+            "desayuno",
+            "almuerzo",
+            "merienda",
+            "cena",
+            "tipo de menú"
+        ]
+
+        return crear_respuesta_csv(
+            filas,
+            columnas,
+            "comidas_autorizadas.csv"
+        )
     paginas = max(math.ceil(total / POR_PAGINA), 1)
     # Formatear la salida
     items_formateados = []
