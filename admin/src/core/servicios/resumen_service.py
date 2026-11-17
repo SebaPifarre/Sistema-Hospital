@@ -9,6 +9,7 @@ from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.servicios_related.entregas import Entrega
 from src.core.modelos.servicios_related.tipos_solicitud import TipoSolicitud
 from src.core.modelos.comida_menu_related.menus import Menu;
+from src.core.modelos.personal_hospital_related.tipos_personal_hospital import TipoPersonalHospital
 from datetime import datetime, date
 import logging
 
@@ -91,6 +92,9 @@ class ResumenService:
         elif agrupar_por == 'tipo_solicitud':
             columna = TipoSolicitud.nombre.label('agrupador')
             criterio = TipoSolicitud.nombre
+        elif agrupar_por == 'condicion':
+            columna = TipoSolicitud.nombre.label('agrupador')
+            criterio = TipoSolicitud.nombre
         else: # 'dia' o por defecto
             columna = Solicitud.fecha_para_retiro.label('agrupador')
             criterio = Solicitud.fecha_para_retiro
@@ -134,7 +138,7 @@ class ResumenService:
         query = query.where(Solicitud.id_tipo_comida == tipo_comida)
      if tipo_menu:
         query = query.where(Solicitud.id_menu == tipo_menu)
-     if condicion:
+     if condicion and condicion.lower() != "todos":
          query = query.where(func.lower(TipoSolicitud.nombre) == func.lower(condicion))
      return query
 
@@ -162,11 +166,15 @@ class ResumenService:
         columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
         columna_conteo = func.count(Solicitud.id).label('total')
 
+        total_regulares= func.count(case((func.lower(TipoSolicitud.nombre) == 'regular', Solicitud.id,func.lower(TipoPersonalHospital) != 'residente' ))).label("regulares")
+        total_excepciones= func.count(case((func.lower(TipoSolicitud.nombre) == 'excepcion', Solicitud.id,func.lower(TipoPersonalHospital) != 'residente'))).label("excepciones")
+        total_residentes= func.count(case((func.lower(TipoPersonalHospital.nombre)== 'residente', Solicitud.id))).label("residentes")
+
         query = (
-            select(columna_agrupador, columna_conteo)
+            select(columna_agrupador,total_regulares, total_excepciones, total_residentes, columna_conteo)
             .join(Personal, Solicitud.id_personal == Personal.id)
             .join(Sector, Personal.sector_id == Sector.id)
-            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id).where( Solicitud.borrado_logico == False)
+            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id).join(TipoPersonalHospital, Personal.id_tipo_personal == TipoPersonalHospital.id).where( Solicitud.borrado_logico == False)
         )
 
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, condicion)
@@ -174,14 +182,35 @@ class ResumenService:
 
         resultados = db.session.execute(query).all()
         logger.info(f"Resumen de solicitudes generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
-
-        return [
-            {
-                "agrupacion": str(fila.agrupador),
-                "total": fila.total
-            }
+        if (func.lower(condicion) == "todas"):
+            return [
+                {
+                    "agrupacion": str(fila.agrupador),
+                    "regulares": fila.regulares or 0,
+                    "excepciones": fila.excepciones or 0,
+                    "residentes": fila.residentes or 0,
+                    "total": fila.total
+             }
+                for fila in resultados
+            ]
+        if (func.lower(condicion) == "excepciones"):
+            return [
+             {
+              "agrupacion": str(fila.agrupador),
+               "excepciones": fila.excepciones or 0,
+               "total": fila.total
+             }
             for fila in resultados
-        ]
+            ]
+        if (func.lower(condicion) == "regulares"):
+         return [
+         {
+           "agrupacion": str(fila.agrupador),
+           "regulares": fila.regulares or 0,
+           "total": fila.total
+             }
+           for fila in resultados
+         ]
 
     def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
         """

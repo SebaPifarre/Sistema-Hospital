@@ -36,10 +36,12 @@ class ComidasService:
         """
         query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Personal.sector_id == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
 
-        if fecha:
-            if isinstance(fecha, str):
-                fecha = datetime.strptime(fecha, '%Y-%m-%d').date()
-            query = query.where(Solicitud.fecha_para_retiro == fecha)
+        if fecha_desde and fecha_hasta:
+            if isinstance(fecha_desde, str):
+                fecha_desde = datetime.strptime(fecha_desde, '%Y-%m-%d').date()
+            if isinstance(fecha_hasta, str):
+                fecha_hasta = datetime.strptime(fecha_hasta, '%Y-%m-%d').date()
+            query = query.where(Solicitud.fecha_para_retiro >= fecha_desde, Solicitud.fecha_para_retiro <= fecha_hasta)
         if dni:
             query = query.where(Personal.dni == dni)
         if nya:
@@ -54,7 +56,7 @@ class ComidasService:
         subquery = query.subquery()
         count_stmt = select(func.count()).select_from(subquery)
         total = db.session.scalar(count_stmt) or 0
-        if formato.lower() == "csv":
+        if formato.lower() == "json":
             query_paginada = query.offset((pagina - 1) * por_page).limit(por_page)
         resultados = db.session.execute(query_paginada).all()
         return resultados, total

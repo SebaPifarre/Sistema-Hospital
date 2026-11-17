@@ -1,7 +1,7 @@
 import math
 from flask import Blueprint, request, jsonify
 from datetime import datetime, date
-from src.core.servicios.paginacion_service import Paginacion_Service
+from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.consultas_comidas_service import ComidasService
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
@@ -17,7 +17,7 @@ from src.web.api.auth import requiere_permiso_api
 bp=Blueprint("api_consultas_comidas", __name__, url_prefix="/authorized-meals")
 
 
-paginacion=Paginacion_Service()
+paginacion=ConfiguracionesService()
 servicio= ComidasService()
 
 
