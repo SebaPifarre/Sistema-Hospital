@@ -41,14 +41,9 @@ def listar_pedidos_pendientes_autorizados():
     tipo_comida = request.args.get("tipo_comida")
     tipo_menu =  request.args.get("tipo_menu")
     sector = request.args.get("sector")
+    condicion = request.args.get("condicion")
     
     pagina = max(request.args.get("pagina", 1, type=int), 1) # Para agarrar como base la página 1 al ppio.
-    
-    # Verifico que haya al menos un filtro.
-    if not any([inicio, fin, estado, tipo_comida, tipo_menu, sector]):
-        return jsonify({
-            "error": "Debe proporcionar al menos un filtro de búsqueda."
-        }), 400
 
 
     try:
@@ -119,7 +114,7 @@ def listar_pedidos_pendientes_autorizados():
                 else:
                     tipo_menu = numero
 
-        resultados = servicio.listar_pedidos(inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, por_pagina)
+        resultados = servicio.listar_pedidos(inicio, fin, estado, tipo_comida, tipo_menu, sector, condicion, pagina, por_pagina)
 
         '''if resultados.pedidos.length == 0:
 

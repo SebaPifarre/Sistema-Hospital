@@ -35,7 +35,7 @@ class ServicioAutorizacion:
     
     # La idea es ir armando consultas dinámicas, 
     # osea -> solo agregamos un filtro cdo el user lo proporciona.
-    def listar_pedidos(self, inicio, fin, estado, tipo_comida, tipo_menu, sector, pagina, por_pagina):
+    def listar_pedidos(self, inicio, fin, estado, tipo_comida, tipo_menu, sector, condicion, pagina, por_pagina):
         """
             Obtiene un listado paginado de pedidos, aplicando los filtros de búsqueda proporcionados.
 
@@ -83,6 +83,10 @@ class ServicioAutorizacion:
         )'''
 
         estados_validos = ["confirmado", "autorizado", "rechazado"]
+        condiciones_validas = ["regular", "excepcion"]
+
+        if condicion is not None and condicion.casefold() not in condiciones_validas:
+            raise ValueError("La condición debe ser 'regular' o 'excepcion'.")
 
         if estado is not None: 
             if estado.casefold() not in estados_validos:
@@ -129,6 +133,9 @@ class ServicioAutorizacion:
                 subquery = subquery.filter(
                     Solicitud.id_menu == tipo_menu
                 )
+
+            if condicion is not None:
+                subquery = subquery.join(TipoSolicitud, Solicitud.id_tipo_solicitud == TipoSolicitud.id).filter(func.lower(TipoSolicitud.nombre) == condicion.casefold())
             
             query = query.filter(
                 Pedido.id.in_(subquery)
