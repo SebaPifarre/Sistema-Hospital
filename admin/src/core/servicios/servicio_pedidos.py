@@ -222,6 +222,46 @@ class ServicioPedido:
         pedido_id = session.scalar(consulta.limit(1))
 
         return pedido_id is not None
+
+
+    def _obtener_pedidos_en_rango(self, session, sector_id, inicio, fin, pedido_id_excluir=None) -> list[dict]:
+        """
+        Obtiene los pedidos activos de un sector cuyas fechas
+        se superponen con el período indicado.
+
+        Devuelve una lista con las fechas ocupadas y los IDs
+        de los pedidos correspondientes.
+        """
+
+        consulta = select(Pedido).where(
+            Pedido.id_sector == sector_id,
+
+            # Los rangos de fechas se superponen
+            Pedido.fecha_inicio <= fin,
+            Pedido.fecha_fin >= inicio,
+
+            # Solo considero los pedidos no eliminados.
+            Pedido.borrado_logico.is_(False)
+        )
+
+        if pedido_id_excluir is not None:
+            consulta = consulta.where(Pedido.id != pedido_id_excluir)
+
+        pedidos = session.scalars(consulta).all() # QUiero que me devuelva TODOS los objetos Pedido encontrados.
+
+        conflictos = []
+
+        for pedido in pedidos:
+            for fecha in self._rango(
+                max(inicio, pedido.fecha_inicio),
+                min(fin, pedido.fecha_fin)
+            ):
+                conflictos.append({
+                    "fecha": fecha.isoformat(),
+                    "request_id": pedido.id
+                })
+
+        return conflictos
     
 
         
@@ -278,18 +318,22 @@ class ServicioPedido:
 
             if not solicitudes:
                 raise ValueError("Se requere al menos una solicitud")
-            
+
+
+            # Bloqueo sector.
             self._bloquear_sector(session, sector_id)
             if self._existe_pedido_en_rango(session, sector_id, inicio, fin):
                 raise Conflict("Ya existe un pedido activo para ese sector en esas fechas.")
             
             personas = self._chequear_personal(session, solicitudes, sector)
+
             
             # Quiero para cada comida del pedido, su id y sus soli.
             nombres_comidas = {soli["tipo_comida"].casefold()
                                 for soli in solicitudes}
             
             mapa_comidas = self._mapear_tipos_comida(session, nombres_comidas)
+
 
             # Hay que agrupar las solicitudes según su tipo de comida.
             por_comida = defaultdict(list) # Al acceder a una clave que no existe, crea automáticamente una lista vacía para esa clave.
@@ -304,6 +348,9 @@ class ServicioPedido:
                 # Agrego la soli a la lista correspondiente.
                 por_comida[id_comida].append(soli)
 
+
+            # Obtengo los ids necesarios: 
+
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
             id_periodicidad = self._id_por_nombre(session, Periodicidad, Periodicidad.nombre, datos["periodicidad"])
@@ -312,40 +359,51 @@ class ServicioPedido:
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
             id_excepcion = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "excepcion")
 
+            # Consulto cupos. 
+
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
             usados = self._regulares_usados(
                 session, sector.id, inicio, fin,
                 ids_comidas, id_regular, id_rechazado
             )
 
-            # Armo pedido
-            pedido = Pedido(
-                id_periodicidad = id_periodicidad,
-                id_sector = sector.id,
-                id_estado = id_confirmado,
-                fecha_inicio = inicio,
-                fecha_fin = fin,
-                borrado_logico = False
-            )
+            pedidos_creados = []        
 
-            combinaciones = set()
+            # Crear pedidos por cada fecha.
 
-            # Crear solicitudes por cada combinación de fecha, comida y persona.
             for fecha in self._rango(inicio, fin):
-                for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
+
+                # Armo pedido
+                pedido = Pedido(
+                    id_periodicidad = id_periodicidad,
+                    id_sector = sector.id,
+                    id_estado = id_confirmado,
+                    fecha_inicio = inicio,
+                    fecha_fin = fin,
+                    borrado_logico = False
+                )
+    
+                combinaciones = set() 
+    
+                # Creo las solicitudes del día.
+
+                for id_comida, items in por_comida.items(): # p/cada comida del pedido, con la lista de solicitudes de esa comida
 
                     # Calcular cuánto del cupo queda.
                     restantes = max(cupos.get(id_comida, 0) - usados.get((fecha, id_comida), 0), 0)
 
                     for item in items:
+
                         persona_id = item["id_personal"]
-                        clave = (persona_id, sector.id, fecha, id_comida)
+
+                        clave = (persona_id, id_comida)
                         if clave in combinaciones:
                             raise ValueError(f"Solicitud repetida: {clave}")
                         
                         combinaciones.add(clave)
 
                         es_regular = restantes > 0 # Lo recalculo por persona.
+
                         if es_regular:
                             restantes -= 1
 
@@ -361,7 +419,10 @@ class ServicioPedido:
                             )
                         )
 
-            session.add(pedido)
+                session.add(pedido) # Guardo el pedido del día
+                pedidos_creados.append(pedido)
+
+
             session.flush() # Envía las operaciones pendientes a la base de datos sin confirmar definitivamente la transacción
             session.commit() # Confirma los cambios.
 
@@ -372,7 +433,7 @@ class ServicioPedido:
                 sector_id
             )
 
-            return pedido
+            return pedidos_creados
         
         except IntegrityError:
             session.rollback()
