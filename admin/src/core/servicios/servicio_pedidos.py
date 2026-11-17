@@ -350,7 +350,7 @@ class ServicioPedido:
                 id_comida = mapa_comidas[nom_comida]
 
                 # Agrego la soli a la lista correspondiente.
-                por_comida[id_comida].append(soli)
+                por_comida[id_comida].append(soli)  # Como uso append() -> se agregan las solis al final de la listaaaaaa
 
 
             # Obtengo los ids necesarios: 
@@ -382,12 +382,15 @@ class ServicioPedido:
                     id_periodicidad = id_periodicidad,
                     id_sector = sector.id,
                     id_estado = id_confirmado,
-                    fecha_inicio = inicio,
-                    fecha_fin = fin,
+                    fecha_inicio = fecha,
+                    fecha_fin = fecha,
                     borrado_logico = False
                 )
     
                 combinaciones = set() 
+
+                # El orden comienza en 1 para cada pedido.
+                orden = 1
     
                 # Creo las solicitudes del día.
 
@@ -420,8 +423,10 @@ class ServicioPedido:
                                 id_estado = id_confirmado,
                                 id_tipo_solicitud = id_regular if es_regular else id_excepcion,
                                 fecha_para_retiro = fecha,
+                                orden = orden
                             )
                         )
+                        orden += 1
 
                 session.add(pedido) # Guardo el pedido del día
                 pedidos_creados.append(pedido)
@@ -650,6 +655,7 @@ class ServicioPedido:
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
                     for item in items:
                         clave = (fecha, item["id_personal"], id_comida)
+
                         if clave in nuevas:
                             raise ValueError(f"Solicitud repetida: {clave}")
                         
@@ -662,6 +668,14 @@ class ServicioPedido:
             a_agregar = nuevas - claves_originales
             a_conservar = claves_originales & nuevas
 
+            # Tengo que saber el mayor orden que se usó en cada fecha.
+            orden_por_fecha_comida = defaultdict(int) 
+
+            for soli in pedido.solicitudes: 
+                fecha = _a_fecha(soli.fecha_para_retiro)
+
+                orden_por_fecha_comida[fecha] = max(orden_por_fecha_comida[fecha], soli.orden)
+
             # Elimino las solicitudes que ya no van.
             for clave in a_eliminar:
                 originales[clave].borrado_logico = True
@@ -669,22 +683,35 @@ class ServicioPedido:
             # Creo las solicitudes que se agregaron.
             agregadas = {}
 
-            for fecha, id_personal, id_comida in sorted(a_agregar):
-                solicitud = Solicitud(
-                    id_sector=sector_id,
-                    id_personal=id_personal,
-                    id_tipo_comida=id_comida,
-                    id_menu=personas[id_personal].menu_id,
-                    id_estado=id_confirmado,
-                    id_tipo_solicitud=id_excepcion,
-                    fecha_para_retiro=fecha,
-                    pedido=pedido
-                )
+            # Me queda bastante parecido a una parte del crear_pedido, pero ahora no es un pedido nuevo, sino que estoy agregando solis a un pedido existente.
+            for fecha in self._rango(inicio, fin):
+                for id_comida, items, in por_comida.items():
+                    for item in items:
+                        id_personal = item["id_personal"]
+                        clave = (fecha, id_personal, id_comida)
 
-                session.add(solicitud)
+                        if clave not in a_agregar:
+                            continue
 
-                agregadas[(fecha, id_personal, id_comida)] = solicitud
+                        orden_por_fecha_comida[fecha] += 1
 
+                        solicitud = Solicitud (
+                            id_sector=sector_id,
+                            id_personal=id_personal,
+                            id_tipo_comida=id_comida,
+                            id_menu=personas[id_personal].menu_id,
+                            id_estado=id_confirmado,
+                            id_tipo_solicitud=id_excepcion,
+                            fecha_para_retiro=fecha,
+                            pedido=pedido, 
+                            orden=orden_por_fecha_comida[fecha]
+                        )
+
+
+
+                        session.add(solicitud)
+
+                        agregadas[(fecha, id_personal, id_comida)] = solicitud
 
 
             # Actualizo los datos grales del pedido.
@@ -697,17 +724,19 @@ class ServicioPedido:
             # Reorganizo solicitudes finales.
 
             # Primero acomodo las que no cambian (las súper originales)
-            for clave in sorted(a_conservar):
+            for clave in a_conservar:
                 fecha, _, id_comida = clave
                 finales[(fecha, id_comida)].append(originales[clave])
 
             # Dsp las nuevas: 
-            for clave in sorted(a_agregar):
+            for clave in a_agregar:
                 fecha, _, id_comida = clave
                 finales[(fecha, id_comida)].append(agregadas[clave])
 
             # Recalculo lo de solicitudes regulares/excepcionales.
             for (fecha, id_comida), solicitudes_comida in finales.items():
+                solicitudes_comida.sort(key=lambda s: s.orden) # Ordeno por orden de retiro.
+
                 restantes = max(cupos[id_comida] - usados.get((fecha, id_comida), 0), 0)
 
                 for soli_com in solicitudes_comida:
