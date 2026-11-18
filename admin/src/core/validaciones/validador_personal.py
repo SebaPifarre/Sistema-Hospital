@@ -1,11 +1,13 @@
 """Validaciones del personal, compartidas por la app web, la API y la importación masiva.
 
 Los datos llegan como texto (como en un formulario). Las funciones ``validar_*``
-lanzan una excepción HTTP de werkzeug (400, 403, 404, 409) si algo no cumple.
+lanzan una excepción HTTP de werkzeug (400, 403, 404, 409) si algo no cumple. Los 400
+de un dato puntual son ``CampoInvalido``, que además indica el campo que falló.
 """
 from src.core.servicios.servicio_personal import ServicioPersonal as servicio
 from src.core.servicios.servicio_sectores import ServicioSector
-from werkzeug.exceptions import Conflict, BadRequest, Forbidden, NotFound
+from src.core.validaciones.utils import CampoInvalido
+from werkzeug.exceptions import Conflict, Forbidden, NotFound
 
 ROL_JEFE_SERVICIO = "Jefe de Servicio"
 
@@ -33,12 +35,13 @@ def validar_orden(orden, sentido):
 def cargar_catalogos():
     """Devuelve los datos contra los que se valida: tipos, menús y sectores activos, por id.
 
+    El sector Residentes no se incluye: no se le puede asignar personal.
     Se cargan una vez y se pueden reutilizar (importación masiva).
     """
     return {
         "tipos": {t.id: t for t in servicio.get_tipos_personal()},
         "menus": {m.id: m for m in servicio.get_menus()},
-        "sectores": {s.id: s for s in ServicioSector.get_all_sectores_activos()},
+        "sectores": {s.id: s for s in ServicioSector.get_all_sectores_activos() if not s.es_residentes},
     }
 
 
@@ -154,11 +157,11 @@ def validar_datos_basicos(nombre, apellido, dni):
     Nombre y apellido de 1 a 100 caracteres; DNI de 7 u 8 dígitos.
     """
     if not 1 <= len(nombre) <= 100:
-        raise BadRequest("El nombre es obligatorio y debe tener entre 1 y 100 caracteres")
+        raise CampoInvalido("nombre", "El nombre es obligatorio y debe tener entre 1 y 100 caracteres")
     if not 1 <= len(apellido) <= 100:
-        raise BadRequest("El apellido es obligatorio y debe tener entre 1 y 100 caracteres")
+        raise CampoInvalido("apellido", "El apellido es obligatorio y debe tener entre 1 y 100 caracteres")
     if not (dni.isascii() and dni.isdigit() and 7 <= len(dni) <= 8):
-        raise BadRequest("El DNI es obligatorio y debe tener 7 u 8 dígitos")
+        raise CampoInvalido("dni", "El DNI es obligatorio y debe tener 7 u 8 dígitos")
 
 
 def validar_dni_unico(dni, id_actual=None):
@@ -179,7 +182,7 @@ def validar_tipo_personal(id_tipo, tipos):
     """
     tipo = tipos.get(id_tipo)
     if tipo is None:
-        raise BadRequest("El tipo de personal seleccionado no existe")
+        raise CampoInvalido("id_tipo_personal", "El tipo de personal seleccionado no existe")
     return tipo
 
 
@@ -188,7 +191,7 @@ def validar_menu(menu_id, menus):
 
     """
     if menu_id not in menus:
-        raise BadRequest("El tipo de menú seleccionado no existe")
+        raise CampoInvalido("menu_id", "El tipo de menú seleccionado no existe")
     return menu_id
 
 
@@ -207,10 +210,10 @@ def validar_sector_asignado(sector_id, tipo, sectores, sector_actual_id=None):
     """
     if sector_id is None:
         if tipo.nombre.strip().lower() != "residente":
-            raise BadRequest("El personal fijo debe tener un sector asignado")
+            raise CampoInvalido("sector_id", "El personal fijo debe tener un sector asignado")
     elif sector_id not in sectores and not (sector_id == sector_actual_id and ServicioSector.get_sector_by_id(sector_id)):
         # un sector inactivo solo se acepta si la persona ya lo tenia asignado
-        raise BadRequest("El sector seleccionado no existe o esta inactivo")
+        raise CampoInvalido("sector_id", "El sector seleccionado no existe o esta inactivo")
     return sector_id
 
 

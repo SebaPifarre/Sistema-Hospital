@@ -258,7 +258,8 @@ def catalogos_formulario(id_personal=None):
     se puede llamar desde modficar o desde dar de alta.
     """
     # el formulario solo ofrece sectores activos; al modificar se conserva el sector actual de la persona aunque se haya desactivado
-    sectores = list(ServicioSector.get_all_sectores_activos())
+    # el sector Residentes no se ofrece: no tiene Jefes de Servicio, asi que nadie podria pedir comida para su personal
+    sectores = [s for s in ServicioSector.get_all_sectores_activos() if not s.es_residentes]
     
     # Si se está modificando, se obtiene la persona y se agrega su sector a la lista de sectores si no está activo
     persona = servicio.get_personal_by_id(id_personal) if id_personal else None

@@ -22,6 +22,9 @@ export default defineConfig(({ command }) => {
       host: true,
       port: 5173,
       strictPort: true,
+      // en Docker sobre Windows los cambios del volumen montado no le llegan al contenedor:
+      // sin polling, Vite no se entera y sigue sirviendo el código viejo (WATCH_POLLING la pone compose.yaml)
+      watch: process.env.WATCH_POLLING === 'true' ? { usePolling: true, interval: 300 } : undefined,
       proxy: {
         '/api': {
           target: process.env.API_PROXY_TARGET ?? 'http://localhost:5000', // fuera de Docker no está definida

@@ -3,7 +3,7 @@ from flask import render_template
 from flask_session import Session
 from src.web.handlers import error
 from src.core import database
-from src.web.controllers.controller_usuarios import bp as usuarios_bp
+from src.web.controllers.usuarios import bp as usuarios_bp
 from src.core.database import db, reset_db
 from sqlalchemy.exc import ProgrammingError
 from src.web.controllers.auth import auth_bp, login_requerido, es_admin
@@ -21,7 +21,7 @@ from src.web.controllers.sectores import bp as sectores_bp
 from src.web.controllers.personal import bp as personal_bp
 from src.web.controllers.menus import bp as menus_bp
 from src.web.controllers.configuraciones import bp as config_bp
-from src.core.servicios.mantenimiento_service import Mantenimiento_Service
+from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 
 def create_app(env='development', static_folder="../../static"):
@@ -56,6 +56,8 @@ def create_app(env='development', static_folder="../../static"):
     app.register_error_handler(403, error.forbidden)
     app.register_error_handler(500, error.internal_server_error)
 
+    app.url_map.strict_slashes = False
+    
     app.register_blueprint(api_bp)
     app.register_blueprint(auth_bp)
 
@@ -64,6 +66,7 @@ def create_app(env='development', static_folder="../../static"):
     app.register_blueprint(usuarios_bp)
     app.register_blueprint(menus_bp)
     app.register_blueprint(config_bp)
+
     
     @app.cli.command('reset-db')
     def reset_db():
@@ -77,8 +80,8 @@ def create_app(env='development', static_folder="../../static"):
          #Dejar pasar los archivos estáticos (CSS, JS, imágenes) 
         if request.endpoint and 'static' in request.endpoint:
             return None
-        servicio_m = Mantenimiento_Service()
-        config = servicio_m.obtener_config()
+        servicio = ConfiguracionesService()
+        config = servicio.obtener_config()
         
         if config.mantenimiento_activo:
            if request.endpoint in ['auth.login', 'auth.authenticate']:   # authenticate tambien, si no el admin no puede iniciar sesion
@@ -91,4 +94,28 @@ def create_app(env='development', static_folder="../../static"):
            return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
 
     logger.info("Aplicacion iniciada (entorno=%s)", env)
+
+    from flask import request, jsonify
+
+    @app.before_request
+    def controlar_mantenimiento():
+
+       if not request.path.startswith("/api/"):
+          return None
+
+       if request.path == "/api/configuration" and request.method == "GET":
+          return None
+
+       if request.method == "OPTIONS":
+          return None
+       servicio= ConfiguracionesService()
+       configuracion = servicio.obtener_config()
+
+       if configuracion.mantenimiento_activo:
+          return jsonify({
+             "error": "maintenance_mode",
+             "mensaje": configuracion.mensaje_mantenimiento
+          }), 503
+
+       return None
     return app

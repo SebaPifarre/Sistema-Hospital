@@ -214,7 +214,9 @@ a {
   border-color: var(--rechazado);
 }
 
-.control input {
+.control input,
+.control select,
+.control textarea {
   flex: 1;
   min-width: 0;
   padding: 10px 0;

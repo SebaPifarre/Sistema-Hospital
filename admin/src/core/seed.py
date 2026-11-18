@@ -1,7 +1,62 @@
 from src.core.modelos import Rol, Permission, RolePermission
 from src.core.database import db, commit
 from sqlalchemy import select
+from datetime import datetime, time
 import bcrypt
+
+ADMINS = [
+    {"correo_electronico": "admin@admin.com", "contrasenia": "admin1234",
+     "nombre": "Admin", "apellido": "Admin", "dni": 12345678},
+    {"correo_electronico": "admin2@test.com", "contrasenia": "test1234",
+     "nombre": "Admin", "apellido": "Segundo", "dni": 12345679},
+]
+
+SERVICIO_ALIMENTACION_PRUEBA = [
+    {"correo_electronico": "alimentacion@test.com", "contrasenia": "test1234",
+     "nombre": "María", "apellido": "Alimentación", "dni": 30999888},
+    {"correo_electronico": "alimentacion2@test.com", "contrasenia": "test1234",
+     "nombre": "Jorge", "apellido": "Ruiz", "dni": 30999777},
+]
+
+SECTOR_COMEDOR_PRUEBA = [
+    {"correo_electronico": "comedor1@test.com", "contrasenia": "test1234",
+     "nombre": "Rosa", "apellido": "Benítez", "dni": 30888111},
+    {"correo_electronico": "comedor2@test.com", "contrasenia": "test1234",
+     "nombre": "Héctor", "apellido": "Molina", "dni": 30888222},
+]
+
+JEFES_PRUEBA = [
+    {"correo_electronico": "jefe1@test.com", "contrasenia": "test1234",
+     "nombre": "Juan", "apellido": "Pérez", "dni": 30111222, "sector": "Laboratorio"},
+    {"correo_electronico": "jefe2@test.com", "contrasenia": "test1234",
+     "nombre": "María", "apellido": "Gómez", "dni": 30222333, "sector": "Laboratorio"},
+    {"correo_electronico": "jefe3@test.com", "contrasenia": "test1234",
+     "nombre": "Pedro", "apellido": "López", "dni": 30333444, "sector": "Quirófano"},
+]
+
+
+def crear_usuarios(usuarios, nombre_rol):
+    """
+    Crea los usuarios de la lista con el rol indicado, sin sector.
+
+    Saltea los que ya existen (por correo), así se puede correr el seed varias veces.
+    """
+    from src.core.modelos import Usuario
+
+    rol = db.session.scalar(select(Rol).where(Rol.rol == nombre_rol))
+    if rol is None:
+        raise ValueError(f"No existe el rol {nombre_rol}.")
+
+    for datos in usuarios:
+        existente = db.session.scalar(select(Usuario).where(Usuario.correo_electronico == datos["correo_electronico"]))
+        if existente is not None:
+            continue
+        hash_contrasenia = bcrypt.hashpw(datos["contrasenia"].encode(), bcrypt.gensalt()).decode()
+        db.session.add(Usuario(rol_id=rol.id, correo_electronico=datos["correo_electronico"],
+                               nombre=datos["nombre"], apellido=datos["apellido"], dni=datos["dni"],
+                               contrasenia=hash_contrasenia, sector_id=None, bloqueado=False))
+    commit()
+
 
 # Personal
 TIPOS_PERSONAL = ("Residente", "Personal Fijo")
@@ -32,24 +87,54 @@ def seed_menus():
 
 
 # Tipos de comida
-TIPOS_DE_COMIDA = ("Desayuno", "Almuerzo", "Merienda", "Cena")
+TIPOS_DE_COMIDA = (
+    ("Desayuno", time(7, 0), time(9, 0)),
+    ("Almuerzo", time(12, 0), time(14, 0)),
+    ("Merienda", time(16, 0), time(18, 0)),
+    ("Cena", time(20, 0), time(22, 0))
+)
+
 
 def seed_tipos_de_comida():
-    # Igual que los menus: carga los tipos de comida que falten y deja los que ya estan.
-    from src.core.modelos import TipoDeComida
-    for tipo in TIPOS_DE_COMIDA:
-        existente = db.session.scalar(select(TipoDeComida).where(TipoDeComida.tipo == tipo))
+    from src.core.modelos.configuracion.horarios_comidas import HorariosComidas
+    from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida 
+
+    for tipo, hora_inicio, hora_fin in TIPOS_DE_COMIDA:
+
+        # Buscar el tipo de comida
+        existente = db.session.scalar(
+            select(TipoDeComida).where(
+                TipoDeComida.tipo == tipo
+            )
+        )
+
+        # Si no existe, crearlo
         if existente is None:
-            db.session.add(TipoDeComida(tipo=tipo))
+            existente = TipoDeComida(tipo=tipo)
+            db.session.add(existente)
+            db.session.flush()
+
+        # Buscar si ya tiene un horario asociado
+        horario_existente = db.session.scalar(
+            select(HorariosComidas).where(
+                HorariosComidas.id_comida == existente.id
+            )
+        )
+
+        # Si no tiene horario, crear uno predeterminado
+        if horario_existente is None:
+            nuevo_horario = HorariosComidas(
+                id_comida=existente.id,
+                horario_inicio=hora_inicio,
+                horario_fin=hora_fin
+            )
+            db.session.add(nuevo_horario)
+
     commit()
 
 
-# Roles y usuario admin
+# Roles
 ROLES = ("Admin", "Jefe de Servicio", "Servicio Alimentación", "Sector Comedor")
-
-# credenciales solo para desarrollo: cambiarlas fuera de local
-ADMIN = {"correo_electronico": "admin@admin.com", "contrasenia": "admin1234",
-         "nombre": "Admin", "apellido": "Admin", "dni": 12345678}
 
 def seed_roles():
     from src.core.modelos import Rol
@@ -60,16 +145,7 @@ def seed_roles():
     commit()
 
 def seed_admin():
-    from src.core.modelos import Rol, Usuario
-    existente = db.session.scalar(select(Usuario).where(Usuario.correo_electronico == ADMIN["correo_electronico"]))
-    if existente is not None:
-        return
-    rol_admin = db.session.scalar(select(Rol).where(Rol.rol == "Admin"))
-    hash_contrasenia = bcrypt.hashpw(ADMIN["contrasenia"].encode(), bcrypt.gensalt()).decode()
-    db.session.add(Usuario(rol_id=rol_admin.id, correo_electronico=ADMIN["correo_electronico"],
-                           nombre=ADMIN["nombre"], apellido=ADMIN["apellido"], dni=ADMIN["dni"],
-                           contrasenia=hash_contrasenia))
-    commit()
+    crear_usuarios(ADMINS, "Admin")
 
 PERMISOS = (
     "user_index", "user_show", "user_new", "user_update", "user_destroy", "user_block",
@@ -141,7 +217,8 @@ def seed_Configuracion():
     if not existe:
         nuevo_mantenimiento = Mantenimiento(
             mantenimiento_activo=False, 
-            mensaje_mantenimiento="El sitio está en mantenimiento."
+            mensaje_mantenimiento="El sitio está en mantenimiento.",
+            horario_corte_pedido="20:00"
         )
         db.session.add(nuevo_mantenimiento)
     existe= db.session.scalar(select(Paginacion).where(Paginacion.id==1))
@@ -237,9 +314,37 @@ SECTORES_PRUEBA = {
     "Pediatría": {
         "descripcion": "Sector de pediatría para pruebas de la API.",
         "activo": True
-    },
+    }
 }
 
+SECTOR_RESIDENTES = {
+    "Residentes": {
+        "descripcion": "Almuerzos de los residentes generados por el Servicio de Alimentación. No tiene Jefes de Servicio ni cupos; no consume cupos de otros sectores.",
+        "activo": True,
+        "es_residentes": True
+    }
+}
+
+
+def seed_sector_residentes():
+    from src.core.modelos import Sector
+    
+    for nombre, datos in SECTOR_RESIDENTES.items():
+        existente = db.session.scalar(
+            select(Sector).where(Sector.nombre == nombre)
+        )
+
+        if existente is None:
+            db.session.add(
+                Sector(
+                    nombre=nombre,
+                    descripcion=datos["descripcion"],
+                    activo=datos["activo"],
+                    es_residentes=datos["es_residentes"],
+                )
+            )
+
+    commit()
 
 def seed_sectores_prueba():
     """Carga los sectores necesarios para probar la API de pedidos."""
@@ -264,42 +369,7 @@ def seed_sectores_prueba():
     commit()
 
 
-# Jefes de servicio
-JEFES_PRUEBA = [
-    {
-        "correo_electronico": "jefe1@test.com",
-        "contrasenia": "test1234",
-        "nombre": "Juan",
-        "apellido": "Pérez",
-        "dni": 30111222,
-        "sector": "Laboratorio"
-    },
-    {
-        "correo_electronico": "jefe2@test.com",
-        "contrasenia": "test1234",
-        "nombre": "María",
-        "apellido": "Gómez",
-        "dni": 30222333,
-        "sector": "Laboratorio"
-    },
-    {
-        "correo_electronico": "jefe3@test.com",
-        "contrasenia": "test1234",
-        "nombre": "Pedro",
-        "apellido": "López",
-        "dni": 30333444,
-        "sector": "Quirófano"
-    },
-    {
-       "correo_electronico": "jefe4@test.com",
-        "contrasenia": "test1234",
-        "nombre": "Martín",
-        "apellido": "Sánchez",
-        "dni": 30333555,
-        "sector": "Pediatría" 
-    }
-]
-
+# Jefes de servicio (los datos están en JEFES_PRUEBA, arriba de todo)
 
 def seed_jefes_servicio():
     """Carga usuarios Jefe de Servicio asociados a sectores de prueba."""
@@ -602,62 +672,10 @@ def seed_cupos_pruebas():
     commit()
 
 
-# Usuario de prueba para el Servicio de Alimentación.
-SERVICIO_ALIMENTACION_PRUEBA = {
-    "correo_electronico": "alimentacion@test.com",
-    "contrasenia": "test1234",
-    "nombre": "María",
-    "apellido": "Alimentación",
-    "dni": 30999888,
-}
-
-
+# Usuarios del Servicio de Alimentación y del Sector Comedor (los datos están arriba de todo)
 def seed_usuario_servicio_alimentacion():
-    """
-    Crea un usuario de prueba con el rol Servicio Alimentación.
+    crear_usuarios(SERVICIO_ALIMENTACION_PRUEBA, "Servicio Alimentación")
 
-    Si el usuario ya existe, no vuelve a crearlo.
-    """
 
-    from src.core.modelos import Usuario, Rol
-
-    # Busco el rol.
-    rol = db.session.scalar(
-        select(Rol).where(Rol.rol == "Servicio Alimentación")
-    )
-
-    if rol is None:
-        raise ValueError("No existe el rol Servicio Alimentación.")
-
-    # Verifico que no exista el usuario.
-    existente = db.session.scalar(
-        select(Usuario).where(
-            Usuario.correo_electronico ==
-            SERVICIO_ALIMENTACION_PRUEBA["correo_electronico"]
-        )
-    )
-
-    if existente is not None:
-        return
-
-    # Hasheo la contraseña.
-    hash_contrasenia = bcrypt.hashpw(
-        SERVICIO_ALIMENTACION_PRUEBA["contrasenia"].encode(),
-        bcrypt.gensalt()
-    ).decode()
-
-    # Creo el usuario.
-    usuario = Usuario(
-        rol_id=rol.id,
-        correo_electronico=SERVICIO_ALIMENTACION_PRUEBA["correo_electronico"],
-        nombre=SERVICIO_ALIMENTACION_PRUEBA["nombre"],
-        apellido=SERVICIO_ALIMENTACION_PRUEBA["apellido"],
-        dni=SERVICIO_ALIMENTACION_PRUEBA["dni"],
-        contrasenia=hash_contrasenia,
-        sector_id=None,
-        bloqueado=False
-    )
-
-    db.session.add(usuario)
-
-    commit()
+def seed_usuarios_sector_comedor():
+    crear_usuarios(SECTOR_COMEDOR_PRUEBA, "Sector Comedor")
