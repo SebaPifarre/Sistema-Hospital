@@ -1,7 +1,7 @@
 from src.core.modelos import Rol, Permission, RolePermission
 from src.core.database import db, commit
-from sqlalchemy import select
-from datetime import datetime, time
+from sqlalchemy import func, select
+from datetime import date, datetime, time, timedelta
 import bcrypt
 
 ADMINS = [
@@ -659,3 +659,204 @@ def seed_usuario_servicio_alimentacion():
 
 def seed_usuarios_sector_comedor():
     crear_usuarios(SECTOR_COMEDOR_PRUEBA, "Sector Comedor")
+
+
+def seed_solicitudes_y_entregas_prueba():
+    """Carga pedidos de ejemplo confirmados, autorizados, rechazados y entregados.
+
+    Se generan pedidos para los cinco días más recientes: uno rechazado, uno
+    confirmado y tres autorizados. La función puede
+    ejecutarse repetidamente: si ya existe un pedido para el sector y fecha,
+    conserva los datos existentes y no vuelve a insertar ese grupo de prueba.
+    """
+    from src.core.modelos import (
+        Cupo,
+        Entrega,
+        Estado,
+        HistorialAutorizacion,
+        Pedido,
+        Periodicidad,
+        Personal,
+        Sector,
+        Solicitud,
+        TipoDeComida,
+        TipoSolicitud,
+        Usuario,
+    )
+
+    sectores = {
+        nombre: db.session.scalar(select(Sector).where(Sector.nombre == nombre))
+        for nombre in ("Laboratorio", "Quirófano")
+    }
+    personal_por_dni = {
+        dni: db.session.scalar(select(Personal).where(Personal.dni == dni))
+        for dni in (40111222, 40222333, 40333444, 40444555, 40666777)
+    }
+    comidas = {
+        nombre: db.session.scalar(select(TipoDeComida).where(TipoDeComida.tipo == nombre))
+        for nombre in ("Desayuno", "Almuerzo")
+    }
+    estados = {
+        nombre: db.session.scalar(
+            select(Estado)
+            .where(func.lower(Estado.nombre) == nombre)
+            .order_by(Estado.id)
+            .limit(1)
+        )
+        for nombre in ("confirmado", "autorizado", "rechazado")
+    }
+    tipos_solicitud = {
+        nombre.casefold(): db.session.scalar(
+            select(TipoSolicitud).where(func.lower(TipoSolicitud.nombre) == nombre.casefold())
+        )
+        for nombre in ("Regular", "Excepcion")
+    }
+    periodicidad = db.session.scalar(
+        select(Periodicidad).where(Periodicidad.nombre == "diaria")
+    )
+    usuario_alimentacion = db.session.scalar(
+        select(Usuario).where(Usuario.correo_electronico == "alimentacion@test.com")
+    )
+    usuario_comedor = db.session.scalar(
+        select(Usuario).where(Usuario.correo_electronico == "comedor1@test.com")
+    )
+
+    faltantes = [
+        nombre
+        for nombre, registro in (
+            *sectores.items(),
+            *personal_por_dni.items(),
+            *comidas.items(),
+            *estados.items(),
+            *tipos_solicitud.items(),
+            ("periodicidad diaria", periodicidad),
+            ("usuario de Servicio Alimentación", usuario_alimentacion),
+            ("usuario de Sector Comedor", usuario_comedor),
+        )
+        if registro is None
+    ]
+    if faltantes:
+        raise ValueError(f"No se pueden cargar las solicitudes de prueba; faltan datos seed: {faltantes}")
+
+    dni_por_sector = {
+        "Laboratorio": (40111222, 40222333, 40333444, 40444555),
+        "Quirófano": (40666777,),
+    }
+    comidas_por_sector = {
+        "Laboratorio": ("Desayuno", "Almuerzo"),
+        "Quirófano": ("Almuerzo",),
+    }
+    solicitudes_hoy = {}
+
+    for dias_atras in range(4, -1, -1):
+        fecha_retiro = date.today() - timedelta(days=dias_atras)
+        fecha_inicio = datetime.combine(fecha_retiro, time.min)
+        nombre_estado = "rechazado" if dias_atras == 4 else "confirmado" if dias_atras == 3 else "autorizado"
+        estado_pedido = estados[nombre_estado]
+
+        for nombre_sector, sector in sectores.items():
+            pedido_existente = db.session.scalar(
+                select(Pedido.id).where(
+                    Pedido.id_sector == sector.id,
+                    Pedido.fecha_inicio == fecha_inicio,
+                    Pedido.borrado_logico.is_(False),
+                )
+            )
+            if pedido_existente is not None:
+                continue
+
+            ids_personal = [personal_por_dni[dni].id for dni in dni_por_sector[nombre_sector]]
+            ids_comida = [comidas[nombre].id for nombre in comidas_por_sector[nombre_sector]]
+            solicitud_existente = db.session.scalar(
+                select(Solicitud.id).where(
+                    Solicitud.id_sector == sector.id,
+                    Solicitud.id_personal.in_(ids_personal),
+                    Solicitud.id_tipo_comida.in_(ids_comida),
+                    Solicitud.fecha_para_retiro == fecha_inicio,
+                    Solicitud.borrado_logico.is_(False),
+                ).limit(1)
+            )
+            if solicitud_existente is not None:
+                # Puede haber un pedido real que cubra esta fecha aunque haya
+                # empezado antes; no insertar solicitudes duplicadas.
+                continue
+
+            pedido = Pedido(
+                id_periodicidad=periodicidad.id,
+                id_sector=sector.id,
+                id_estado=estado_pedido.id,
+                fecha_inicio=fecha_inicio,
+                fecha_fin=fecha_inicio,
+                motivo_rechazo=(
+                    "Pedido de prueba rechazado para validar los reportes."
+                    if nombre_estado == "rechazado"
+                    else None
+                ),
+                borrado_logico=False,
+            )
+            db.session.add(pedido)
+            db.session.flush()
+
+            orden = 1
+            for nombre_comida in comidas_por_sector[nombre_sector]:
+                comida = comidas[nombre_comida]
+                personas = [personal_por_dni[dni] for dni in dni_por_sector[nombre_sector]]
+                cupo = db.session.scalar(
+                    select(Cupo.cantidad_de_comensales).where(
+                        Cupo.id_sector == sector.id,
+                        Cupo.id_tipo_comida == comida.id,
+                    )
+                ) or 0
+
+                for indice, persona in enumerate(personas):
+                    solicitud = Solicitud(
+                        orden=orden,
+                        id_sector=sector.id,
+                        id_personal=persona.id,
+                        id_pedido=pedido.id,
+                        id_tipo_comida=comida.id,
+                        id_menu=persona.menu_id,
+                        id_estado=estado_pedido.id,
+                        id_tipo_solicitud=tipos_solicitud["regular" if indice < cupo else "excepcion"].id,
+                        fecha_para_retiro=fecha_inicio,
+                        borrado_logico=False,
+                    )
+                    db.session.add(solicitud)
+                    db.session.flush()
+                    orden += 1
+
+                    if nombre_estado != "confirmado":
+                        db.session.add(
+                            HistorialAutorizacion(
+                                id_solicitud=solicitud.id,
+                                id_usuario=usuario_alimentacion.id,
+                                id_estado_anterior=estados["confirmado"].id,
+                                id_estado_nuevo=estado_pedido.id,
+                            )
+                        )
+
+                    if dias_atras == 0 and nombre_sector == "Laboratorio" and nombre_comida == "Desayuno":
+                        solicitudes_hoy[persona.dni] = solicitud
+
+    # Una entrega incluye a dos personas que tienen desayuno autorizado hoy.
+    if all(dni in solicitudes_hoy for dni in (40111222, 40222333)):
+        ids_solicitudes_entregadas = [
+            solicitudes_hoy[40111222].id,
+            solicitudes_hoy[40222333].id,
+        ]
+        ya_entregadas = db.session.scalar(
+            select(Solicitud.id_entrega).where(Solicitud.id.in_(ids_solicitudes_entregadas)).limit(1)
+        )
+        if ya_entregadas is None:
+            entrega = Entrega(
+                usuario_que_entrega=usuario_comedor.id,
+                id_responsable=solicitudes_hoy[40111222].id_personal,
+                id_tipo_comida=comidas["Desayuno"].id,
+            )
+            db.session.add(entrega)
+            db.session.flush()
+            for solicitud_id in ids_solicitudes_entregadas:
+                solicitud = db.session.get(Solicitud, solicitud_id)
+                solicitud.id_entrega = entrega.id
+
+    commit()

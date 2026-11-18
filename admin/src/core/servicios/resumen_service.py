@@ -22,20 +22,32 @@ class ResumenService:
     de solicitudes y autorizaciones de comidas, aplicando filtros y 
     restricciones de seguridad por rol.
     """
+    @staticmethod
     def existe_comida(tipo_comida):
-        res=db.session.execute(select(TipoDeComida).where(func.lower(TipoDeComida.tipo)==func.lower(tipo_comida))).first();
+        if isinstance(tipo_comida, int):
+            res = db.session.execute(select(TipoDeComida.id).where(TipoDeComida.id == tipo_comida)).first()
+        else:
+            res = db.session.execute(select(TipoDeComida).where(func.lower(TipoDeComida.tipo)==func.lower(str(tipo_comida)))).first()
         if res:
             return True;
         return False;
 
+    @staticmethod
     def existe_menu(tipo_menu):
-            res=db.session.execute(select(Menu).where(func.lower(Menu.name)==func.lower(tipo_menu))).first();
+            if isinstance(tipo_menu, int):
+                res = db.session.execute(select(Menu.id).where(Menu.id == tipo_menu)).first()
+            else:
+                res=db.session.execute(select(Menu).where(func.lower(Menu.name)==func.lower(str(tipo_menu)))).first();
             if res:
                 return True;
             return False;
 
+    @staticmethod
     def existe_sector(sector):
-            res=db.session.execute(select(Sector).where(func.lower(Sector.nombre)==func.lower(sector))).first();
+            if isinstance(sector, int):
+                res = db.session.execute(select(Sector.id).where(Sector.id == sector)).first()
+            else:
+                res=db.session.execute(select(Sector).where(func.lower(Sector.nombre)==func.lower(str(sector)))).first();
             if res:
                 return True;
             return False;
@@ -265,7 +277,7 @@ class ResumenService:
 
         total_solicitudes = func.count(Solicitud.id).label('comidas')
         total_autorizadas = func.count(
-            case((Estado.nombre == 'autorizado', Solicitud.id), else_=None)
+            case((func.lower(Estado.nombre) == 'autorizado', Solicitud.id), else_=None)
         ).label('autorizados')
 
         conteos_categoria = self._conteos_categoria()

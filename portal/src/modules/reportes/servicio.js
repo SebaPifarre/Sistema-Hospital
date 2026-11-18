@@ -1,0 +1,42 @@
+import cliente from '@/api/cliente'
+
+const RUTAS_RESUMEN = {
+  pedidos: '/summaries/requests',
+  autorizaciones: '/summaries/authorizations',
+  entregas: '/summaries/deliveries',
+}
+
+export async function obtenerResumen(tipo, filtros) {
+  const { data } = await cliente.get(RUTAS_RESUMEN[tipo], { params: filtros })
+  return data.resumen
+}
+
+export async function descargarResumen(tipo, filtros) {
+  const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
+    params: { ...filtros, formato: 'csv' },
+    responseType: 'blob',
+  })
+
+  const url = URL.createObjectURL(data)
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = `resumen_${tipo}.csv`
+  document.body.append(enlace)
+  enlace.click()
+  enlace.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function obtenerFiltrosDisponibles() {
+  const [sectores, comidas, menus] = await Promise.all([
+    cliente.get('/authorized-meals/sectores'),
+    cliente.get('/authorized-meals/tipos-comida'),
+    cliente.get('/personal/menus'),
+  ])
+
+  return {
+    sectores: sectores.data,
+    comidas: comidas.data,
+    menus: menus.data.data,
+  }
+}

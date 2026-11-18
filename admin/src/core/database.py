@@ -55,6 +55,7 @@ def init_db():
         seed_cupos_pruebas, 
         seed_usuario_servicio_alimentacion, 
         seed_usuarios_sector_comedor,
+        seed_solicitudes_y_entregas_prueba,
         seed_sector_residentes,
     )
 
@@ -85,3 +86,4 @@ def init_db():
     seed_cupos_pruebas()
     seed_usuario_servicio_alimentacion()
     seed_usuarios_sector_comedor()
+    seed_solicitudes_y_entregas_prueba()
