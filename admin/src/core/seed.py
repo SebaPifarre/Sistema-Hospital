@@ -233,7 +233,11 @@ SECTORES_PRUEBA = {
     "Mantenimiento": {
         "descripcion": "Sector inactivo para pruebas de la API.",
         "activo": False
-    }
+    },
+    "Pediatría": {
+        "descripcion": "Sector de pediatría para pruebas de la API.",
+        "activo": True
+    },
 }
 
 
@@ -285,6 +289,14 @@ JEFES_PRUEBA = [
         "apellido": "López",
         "dni": 30333444,
         "sector": "Quirófano"
+    },
+    {
+       "correo_electronico": "jefe4@test.com",
+        "contrasenia": "test1234",
+        "nombre": "Martín",
+        "apellido": "Sánchez",
+        "dni": 30333555,
+        "sector": "Pediatría" 
     }
 ]
 
@@ -423,6 +435,15 @@ PERSONAL_PRUEBA = [
         "sector": None,
         "menu": "General",
         "activo": False
+    }, 
+    {
+        "dni": 41888000,
+        "nombre": "Julieta",
+        "apellido": "Cruz",
+        "tipo": "Residente",
+        "sector": None,
+        "menu": "General",
+        "activo": True
     }
 ]
 
@@ -515,7 +536,13 @@ CUPOS_PRUEBA = {
         "Almuerzo": 3,
         "Merienda": 3,
         "Cena": 3
-    }
+    },
+    "Pediatría": {
+            "Desayuno": 3,
+            "Almuerzo": 3,
+            "Merienda": 3,
+            "Cena": 3
+        }
 }
 
 
