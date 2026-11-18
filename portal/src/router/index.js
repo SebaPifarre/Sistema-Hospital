@@ -37,6 +37,13 @@ const router = createRouter({
         },
 
         {
+          path: 'pedidos',
+          name: 'pedidos',
+          component: () => import('@/modules/pedidos/views/PedidosView.vue'),
+          meta: { roles: [ROLES.JEFE_SERVICIO] },
+        },
+
+        {
           path: 'acceso-denegado',
           name: 'acceso-denegado',
           component: () => import('@/views/AccesoDenegadoView.vue'),
