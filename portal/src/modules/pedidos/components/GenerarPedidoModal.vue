@@ -72,6 +72,54 @@ function cerrar() {
 }
 
 
+/**
+ * Agrega, actualiza o quita una persona del pedido.
+ *
+ * Si comidas es null, eliminamos a la persona.
+ * Si comidas es un arreglo, la agregamos o actualizamos.
+ */
+function actualizarPersona({ persona, comidas }) {
+  const seleccion = { ...personasSeleccionadas.value }
+
+  if (comidas === null) {
+    delete seleccion[persona.id]
+  } else {
+    seleccion[persona.id] = {
+      ...persona,
+      comidas: [...comidas],
+    }
+  }
+
+  personasSeleccionadas.value = seleccion
+}
+
+
+
+/**
+ * Asigna una comida a todas las personas recibidas.
+ *
+ * Conserva las comidas que ya estaban seleccionadas
+ * y evita duplicados.
+ */
+function asignarComidaTodos({ personas, comida }) {
+  const seleccion = { ...personasSeleccionadas.value }
+
+  for (const persona of personas) {
+    const anterior = seleccion[persona.id]
+
+    const comidas = anterior?.comidas ?? []
+
+    seleccion[persona.id] = {
+      ...persona,
+      comidas: [...new Set([...comidas, comida])],
+    }
+  }
+
+  personasSeleccionadas.value = seleccion
+}
+
+
+
 
 /**
  * Permite cerrar el modal utilizando Escape.
