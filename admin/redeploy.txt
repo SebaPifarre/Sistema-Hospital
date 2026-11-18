@@ -1,0 +1,2 @@
+Archivo sin uso: se modifica solo para forzar un nuevo deploy en el servidor de la cátedra.
+Último cambio: 2026-11-18
