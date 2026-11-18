@@ -3,8 +3,11 @@ import { ref, onMounted } from 'vue'
 
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import { useUsuario } from '@/stores/useUsuario'
+import GenerarPedidoModal from '../components/GenerarPedidoModal.vue'
 
 import { obtenerPedidos } from '../services/pedidoService'
+
+const mostrarModalPedido = ref(false)
 
 // Datos del usuario autenticado.
 const { sector } = useUsuario()
@@ -82,7 +85,7 @@ function formatearFecha(fecha) {
  *
  */
 function abrirGenerarPedido() {
-  
+  mostrarModalPedido.value = true
 }
 
 // No necesitamos cargar pedidos hasta que el user abra la sección "Ver pedidos".
