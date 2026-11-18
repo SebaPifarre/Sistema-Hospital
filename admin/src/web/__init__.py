@@ -1,6 +1,7 @@
 from flask import Flask, flash, session, request
 from flask import render_template
 from flask_session import Session
+from flask_cors import CORS
 from src.web.handlers import error
 from src.core import database
 from src.web.controllers.usuarios import bp as usuarios_bp
@@ -34,6 +35,14 @@ def create_app(env='development', static_folder="../../static"):
     database.init_app(app)
     server_session.init_app(app)
     jwt.init_app(app)   # JWT de la API
+    # el portal (otro dominio en producción) puede llamar a /api mandando las cookies de la sesión.
+    # Solo los orígenes de CORS_ORIGINS; el panel de administración no se expone
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        supports_credentials=True,
+        allow_headers=["Content-Type", "X-CSRF-TOKEN"],
+    )
 
     with app.app_context():   # Esto es para probar el deploy
         try:
