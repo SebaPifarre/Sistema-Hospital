@@ -703,3 +703,5 @@ docker compose exec backend bash
 El servicio `pgadmin` publica la interfaz web de pgAdmin 4 en el puerto `5050` de la máquina local:
 
 http://localhost:5050
+
+
