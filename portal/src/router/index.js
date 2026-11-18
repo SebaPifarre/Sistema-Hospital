@@ -23,6 +23,12 @@ const router = createRouter({
       meta: { publica: true },
     },
     {
+      path: '/mantenimiento',
+      name: 'mantenimiento',
+      component: () => import('@/views/Mantenimientoview.vue'),
+      meta: { publica: true },
+    },
+    {
       path: '/',
       name: 'portal',
       component: LayoutPrincipal,

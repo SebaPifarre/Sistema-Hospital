@@ -109,9 +109,27 @@ function mensajeDeError(status, cuerpo) {
  */
 async function manejarError(error) {
   const status = error.response?.status ?? 0
-  const detalle = mensajeDeError(status, error.response?.data)
+  const codigo = error.response?.data?.error
+  const detalle = codigo === 'maintenance_mode'
+    ? (error.response?.data?.mensaje ?? 'El sistema está en mantenimiento')
+    : mensajeDeError(status, error.response?.data)
   const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
-  const errorDelPortal = { status, detalle, campo }
+  const errorDelPortal = { status, detalle, campo, codigo }
+
+  if (status === 503 && codigo === 'maintenance_mode') {
+    // Cuando /auth/me falla dentro del guard, el guard decide la ruta de destino.
+    // Durante el login, en cambio, el interceptor debe llevar directamente a mantenimiento.
+    const consultaSesionEnGuard =
+      error.config?.url === '/auth/me' && router.currentRoute.value.name !== 'login'
+
+    if (!consultaSesionEnGuard && router.currentRoute.value.name !== 'mantenimiento') {
+      await router.replace({
+        name: 'mantenimiento',
+        query: { mensaje: detalle },
+      })
+    }
+    throw errorDelPortal
+  }
 
   if (status === 401) {
     useAuthStore().limpiar()
@@ -125,7 +143,6 @@ async function manejarError(error) {
 
   if (error.config?.sinAviso) throw errorDelPortal
   if (campo) throw errorDelPortal // lo muestra el formulario junto al campo
-
   const avisos = useAvisosStore()
   if (status === 0 || status >= 500) {
     if (await avisos.avisarConReintento(detalle)) return cliente.request(error.config)
