@@ -12,6 +12,7 @@ class ComidaAutorizadaSchema(Schema):
     tipo_comida = fields.Int(attribute="Solicitud.id_tipo_comida")
     estado = fields.Str()
     ya_entregada = fields.Boolean(attribute="Solicitud.id_entrega")
+    sector_id = fields.Int()
 
 # Esquemas para colecciones con paginación
 class PaginatedComidasSchema(Schema):

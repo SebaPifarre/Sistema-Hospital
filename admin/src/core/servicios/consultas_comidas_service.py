@@ -34,7 +34,7 @@ class ComidasService:
                 - resultados (list): Lista de tuplas con las solicitudes y el personal correspondiente.
                 - total (int): Cantidad total de registros que coinciden con los filtros.
         """
-        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Personal.sector_id == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
+        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Solicitud.id_sector == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
 
         if fecha:
             if isinstance(fecha, str):

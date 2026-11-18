@@ -54,6 +54,7 @@ def consultar_comidas():
             "tipo_comida": Solicitud.id_tipo_comida, 
             "estado": 'autorizado',
             "ya_entregada": Solicitud.id_entrega is not None,
+            "sector_id": Solicitud.id_sector,
             "persona": {
                 "dni": Personal.dni,
                 "nombre": Personal.nombre,
