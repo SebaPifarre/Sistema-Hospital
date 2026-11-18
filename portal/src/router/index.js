@@ -12,6 +12,7 @@ import LayoutPrincipal from '@/layouts/LayoutPrincipal.vue'
 import HomeView from '@/views/HomeView.vue'
 import rutasCupos from  '@/modules/cupos/rutas'
 import rutasReportes from '@/modules/reportes/rutas'
+import rutasAutorizacion from '@/modules/autorizacion/rutas'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -47,6 +48,7 @@ const router = createRouter({
         },
         ...rutasCupos,
         ...rutasReportes,
+        ...rutasAutorizacion,
       ],
     },
   ],
