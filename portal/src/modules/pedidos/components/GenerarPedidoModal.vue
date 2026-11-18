@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import SelectorPersonal from './SelectorPersonal.vue'
+import SelectorResidentes from './SelectorResidentes.vue'
 
 // Comunicación con PedidosView.vue
 const emit = defineEmits(['cerrar'])
@@ -331,12 +332,10 @@ onUnmounted(() => {
             v-if="seccionActiva === 'residentes'"
             class="contenedor-selector"
           >
-            <h4>Residentes</h4>
-
-            <p class="texto-suave">
-              Acá aparecerá el buscador de residentes
-              por nombre, apellido o DNI.
-            </p>
+            <SelectorResidentes
+              :personas-seleccionadas="personasSeleccionadas"
+              @actualizar-persona="actualizarPersona"
+            />
           </div>
 
         </section>
