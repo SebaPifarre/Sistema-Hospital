@@ -36,6 +36,9 @@
   - [Resúmenes](#resúmenes)
   - [Configuración y usuarios API](#configuración-y-usuarios-api)
 
+- [Ampliaciones de la API (Etapa 2)](#ampliaciones-de-la-api-etapa-2)
+  - [Autorización de pedidos (Etapa 2)](#autorización-de-pedidos-etapa-2)
+
 - [Instalación y ejecución](#instalación-y-ejecución)
 - [Entorno de desarrollo con Docker](#entorno-de-desarrollo-con-docker)
 
@@ -589,6 +592,50 @@ Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el
   - **Salida:** filtro_aplicado_agrupacion y resumen; HTTP `200`.
   - **Reglas de negocio:** compara el volumen de raciones autorizadas frente a las efectivamente entregadas, calculando diferencias según el agrupamiento.
   - **Errores:** `400` por parámetros inválidos; `401/403` por permisos; `500` por fallas del servidor.
+
+
+
+## Ampliaciones de la API (Etapa 2)
+
+Endpoints nuevos o modificados en la Etapa 2, con el mismo formato que la sección anterior.
+
+### Autorización de pedidos (Etapa 2)
+
+**`GET /api/authorization-dates` — Fechas con pedidos (nuevo)**
+
+Definido en `admin/src/web/api/api_fechas_autorizacion.py`.
+
+- **Roles:** Servicio de Alimentación, permiso `autorizacion_index`.
+- **Entrada:** `fecha_inicio` y `fecha_fin` obligatorias, con formato `AAAA-MM-DD`; filtros opcionales `sector` (id) y `estado` (`confirmado`, `autorizado` o `rechazado`).
+- **Salida:** `data`, la lista de las fechas del rango que tienen pedidos, cada una con la cantidad de pedidos `pendientes`, `autorizados` y `rechazados`; los días sin pedidos no aparecen. HTTP `200`.
+- **Reglas de negocio:** lo usa el calendario del portal para marcar los días con datos y para saltar al día anterior o siguiente que tenga pedidos, sin traer los pedidos completos. Los conteos se calculan en el backend.
+- **Errores:** `400` si falta alguna fecha, no tiene formato `AAAA-MM-DD`, el inicio es posterior al fin, el sector no es un id válido o el estado no existe; `401`/`403` por acceso.
+
+**`GET /api/authorizations` — Listar pedidos para autorización (modificado)**
+
+- **Entrada nueva:** filtro opcional `condicion` (`regular` o `excepcion`): devuelve los pedidos con al menos una solicitud de esa condición.
+- **Salida nueva:** cada pedido incluye `ultima_modificacion` y `editable` (ver el detalle).
+- **Errores nuevos:** `400` si la condición no es `regular` ni `excepcion`.
+
+**`GET /api/authorizations/<pedido_id>` — Ver detalle para autorizar (modificado)**
+
+- **Salida nueva:** `ultima_modificacion`, la fecha y hora con zona horaria del último cambio del pedido, que se devuelve tal cual en el `PUT`; y `editable`, que es `false` si el pedido es de un día anterior, fue rechazado o tiene comidas entregadas.
+
+**`PUT /api/authorizations/<pedido_id>` — Autorizar o corregir un pedido (modificado)**
+
+- **Roles:** Servicio de Alimentación, permiso `autorizacion_update`.
+- **Entrada:** `{"ultima_modificacion": "...", "solicitudes": [{"solicitud_id": 12, "autorizada": true}, ...]}`. `ultima_modificacion` es obligatoria y tiene que ser la que devolvió el detalle.
+- **Salida:** el pedido actualizado con sus totales; HTTP `200`.
+- **Reglas de negocio:** también corrige un pedido ya autorizado, si es de la fecha actual o futura y no tiene comidas entregadas. Cada solicitud que cambia de estado queda en el historial con el usuario, la fecha y la hora. Las cantidades pedidas no se modifican.
+- **Errores:** `400` si falta `ultima_modificacion`, no trae zona horaria o las solicitudes son inválidas o están repetidas; `404` si el pedido no existe; `409` si es de un día anterior, fue rechazado, tiene entregas o cambió desde que se leyó (otro usuario lo modificó); `401`/`403` por acceso.
+
+**`POST /api/authorizations/<pedido_id>/reject` — Rechazar un pedido (modificado)**
+
+- **Roles:** Servicio de Alimentación, permiso `autorizacion_reject`.
+- **Entrada:** `{"motivo_rechazo": "..."}`, obligatorio, de hasta 500 caracteres.
+- **Salida:** el pedido rechazado; HTTP `200`.
+- **Reglas de negocio:** solo se rechazan pedidos confirmados de la fecha actual o futura; el pedido completo queda rechazado con su motivo.
+- **Errores:** `400` si falta el motivo, está vacío o supera los 500 caracteres; `404` si no existe; `409` si es de un día anterior o ya fue autorizado o rechazado.
 
 
 

@@ -7,7 +7,8 @@
      * estaban autorizadas (es una corrección). La "E" es una excepción: superó el cupo del sector.
      *
      * Si el pedido no se puede tocar (día anterior, rechazado o con entregas), todo queda en solo lectura.
-     * Si cambió mientras se revisaba, la API responde 409: se avisa y se ofrece recargar.
+     * Si cambió mientras se revisaba, la API responde 409: el cliente muestra el aviso y el pedido
+     * se recarga solo, como pide el enunciado.
      *
      * Antes de autorizar se abre DialogoConfirmar con los totales. FALTA (Paso 4): rechazar.
      */
@@ -34,7 +35,6 @@
     const errorCarga = ref('') // '', 'no-existe' o 'error'
     const marcadas = ref(new Set()) // solicitud_id de las que se autorizan
     const enviando = ref(false)
-    const conflicto = ref('') // el mensaje del 409, mientras haya que recargar
     const confirmando = ref(false) // el diálogo de confirmación está abierto
     const botonAutorizar = ref(null)
 
@@ -131,7 +131,6 @@
     async function cargar() {
         cargando.value = true
         errorCarga.value = ''
-        conflicto.value = ''
         try {
             pedido.value = await obtenerPedido(props.id)
             marcarSegunEstado()
@@ -166,10 +165,11 @@
             )
             router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
         } catch (error) {
-            // se cierra el diálogo para que se vea el error.
-            // 409: el pedido cambió, es de un día anterior, tiene entregas o lo rechazaron
+            // se cierra el diálogo para que se vea el aviso que muestra el cliente.
+            // 409: el pedido cambió, es de un día anterior, tiene entregas o lo rechazaron;
+            // se recarga para mostrar cómo está ahora
             confirmando.value = false
-            if (error.status === 409) conflicto.value = error.detalle
+            if (error.status === 409) cargar()
         } finally {
             enviando.value = false
         }
@@ -221,12 +221,6 @@
         <p v-if="pedido.motivo_rechazo" class="aviso aviso-error">
             Rechazado: {{ pedido.motivo_rechazo }}
         </p>
-
-        <!-- 409 (p. 36): no se autoriza sobre datos viejos -->
-        <div v-if="conflicto" class="conflicto" role="alert">
-            <span>{{ conflicto }}</span>
-            <button type="button" class="boton boton-secundario" @click="cargar">Recargar</button>
-        </div>
 
         <section class="tarjeta hoja" aria-label="Solicitudes">
             <div v-if="pedido.editable" class="atajos" role="group" aria-label="Marcar">
@@ -298,7 +292,7 @@
                 ref="botonAutorizar"
                 type="button"
                 class="boton boton-primario"
-                :disabled="enviando || Boolean(conflicto)"
+                :disabled="enviando"
                 @click="confirmando = true"
             >
                 Autorizar {{ marcadas.size }}
@@ -334,22 +328,8 @@
     transform: rotate(90deg);
 }
 
-.aviso,
-.conflicto {
+.aviso {
     margin: 0 0 16px;
-}
-
-.conflicto {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 18px;
-    font-weight: 600;
-    color: var(--excepcion);
-    background: var(--excepcion-fondo);
-    border-radius: 14px;
 }
 
 .hoja {
