@@ -22,23 +22,24 @@ class ResumenService:
     de solicitudes y autorizaciones de comidas, aplicando filtros y 
     restricciones de seguridad por rol.
     """
-    def existe_comida(tipo_comida):
-        res=db.session.execute(select(TipoDeComida).where(func.lower(TipoDeComida.tipo)==func.lower(tipo_comida))).first();
-        if res:
-            return True;
-        return False;
+    # Los filtros llegan como ids (request.args.get(..., type=int)), así que se busca por id.
+    # Son staticmethod porque los validadores los llaman desde una instancia y no usan self.
 
-    def existe_menu(tipo_menu):
-            res=db.session.execute(select(Menu).where(func.lower(Menu.name)==func.lower(tipo_menu))).first();
-            if res:
-                return True;
-            return False;
+    @staticmethod
+    def existe_comida(tipo_comida: int) -> bool:
+        """Indica si existe el tipo de comida con ese id."""
+        return db.session.get(TipoDeComida, tipo_comida) is not None
 
-    def existe_sector(sector):
-            res=db.session.execute(select(Sector).where(func.lower(Sector.nombre)==func.lower(sector))).first();
-            if res:
-                return True;
-            return False;
+    @staticmethod
+    def existe_menu(tipo_menu: int) -> bool:
+        """Indica si existe el menú con ese id."""
+        return db.session.get(Menu, tipo_menu) is not None
+
+    @staticmethod
+    def existe_sector(sector: int) -> bool:
+        """Indica si existe el sector con ese id y no está borrado."""
+        encontrado = db.session.get(Sector, sector)
+        return encontrado is not None and not encontrado.borrado_logico
 
 
     def _verificar_sector_jefe(self, usuario_id, sector_id):

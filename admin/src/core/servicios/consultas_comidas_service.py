@@ -56,9 +56,10 @@ class ComidasService:
         subquery = query.subquery()
         count_stmt = select(func.count()).select_from(subquery)
         total = db.session.scalar(count_stmt) or 0
+        # Solo se pagina el JSON; el CSV exporta todos los resultados.
         if formato.lower() == "json":
-            query_paginada = query.offset((pagina - 1) * por_page).limit(por_page)
-        resultados = db.session.execute(query_paginada).all()
+            query = query.offset((pagina - 1) * por_page).limit(por_page)
+        resultados = db.session.execute(query).all()
         return resultados, total
     
     def listar_comida_por_id_fecha(self,id, fecha):
