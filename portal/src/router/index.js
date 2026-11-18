@@ -28,6 +28,12 @@ const router = createRouter({
       children: [
         { path: '', name: 'inicio', component: HomeView },
         {
+          // sin meta.roles: todos los usuarios con sesión ven su perfil
+          path: 'perfil',
+          name: 'perfil',
+          component: () => import('@/views/PerfilView.vue'),
+        },
+        {
           path: 'acceso-denegado',
           name: 'acceso-denegado',
           component: () => import('@/views/AccesoDenegadoView.vue'),
