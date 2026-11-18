@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useUsuario } from '@/stores/useUsuario'
+import SelectorPersonal from './SelectorPersonal.vue'
 
 // Comunicación con PedidosView.vue
 const emit = defineEmits(['cerrar'])
