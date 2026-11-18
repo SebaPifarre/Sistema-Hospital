@@ -122,6 +122,7 @@ PERMISOS = (
     "comida_index", "comida_show", "delivery_index", "delivery_show", "delivery_new", "delivery_summary",
     "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
     "configuracion_show", "configuracion_update",
+    "almuerzo_residente_new",
 )
 
 PERMISOS_POR_ROL = {
@@ -132,6 +133,7 @@ PERMISOS_POR_ROL = {
         "autorizacion_index", "autorizacion_show", "autorizacion_update", "autorizacion_reject",
         "comida_index", "comida_show", "delivery_index", "delivery_show", "delivery_summary",
         "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
+        "almuerzo_residente_new",
     ),
     "Sector Comedor": (
         "sector_index", "sector_show",
@@ -210,23 +212,6 @@ def seed_Estado():
     commit()
 
 
-# Estados de pedidos.
-ESTADOS = ("Confirmado", "Autorizado", "Rechazado")
-
-def seed_estados():
-    from src.core.modelos import Estado
-
-    for nombre in ESTADOS:
-        existente = db.session.scalar(
-            select(Estado).where(Estado.nombre == nombre)
-        )
-
-        if existente is None:
-            db.session.add(Estado(nombre=nombre))
-
-    commit()
-
-
 # Periodicidades
 PERIODICIDADES = ("diaria", "semanal", "mensual")
 
@@ -246,7 +231,7 @@ def seed_periodicidades():
 
 
 # Tipos de solicitud
-TIPOS_SOLICITUD = ("Regular", "Excepcion")
+TIPOS_SOLICITUD = ("Regular", "Excepcion", "Residente")
 
 def seed_tipos_solicitud():
     from src.core.modelos import TipoSolicitud
