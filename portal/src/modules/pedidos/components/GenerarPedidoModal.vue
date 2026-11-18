@@ -6,6 +6,8 @@ import SelectorPersonal from './SelectorPersonal.vue'
 // Comunicación con PedidosView.vue
 const emit = defineEmits(['cerrar'])
 
+const { sectorId } = useUsuario()
+
 // Datos del formulario.
 const periodicidad = ref('diaria')
 const fechaInicio = ref('')
@@ -14,7 +16,7 @@ const fechaFin = ref('')
 // Sección que se está mostrando.
 const seccionActiva = ref(null)
 
-const personasSeleccionadas = ref([])
+const personasSeleccionadas = ref({})
 
 /**
  * Fecha actual en formato YYYY-MM-DD.
