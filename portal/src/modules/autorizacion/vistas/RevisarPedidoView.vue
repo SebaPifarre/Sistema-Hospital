@@ -9,12 +9,13 @@
      * Si el pedido no se puede tocar (día anterior, rechazado o con entregas), todo queda en solo lectura.
      * Si cambió mientras se revisaba, la API responde 409: se avisa y se ofrece recargar.
      *
-     * FALTA (Paso 3): confirmar antes de autorizar. FALTA (Paso 4): rechazar.
+     * Antes de autorizar se abre DialogoConfirmar con los totales. FALTA (Paso 4): rechazar.
      */
     import { computed, onMounted, ref } from 'vue'
     import { useRouter } from 'vue-router'
     import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
     import IconoLinea from '@/componentes/IconoLinea.vue'
+    import DialogoConfirmar from '../componentes/DialogoConfirmar.vue'
     import { useAvisosStore } from '@/stores/avisos'
     import { COMIDAS } from '@/utils/comidas'
     import { fechaHora, fechaLarga, formatoCorto } from '@/utils/fechas'
@@ -34,6 +35,8 @@
     const marcadas = ref(new Set()) // solicitud_id de las que se autorizan
     const enviando = ref(false)
     const conflicto = ref('') // el mensaje del 409, mientras haya que recargar
+    const confirmando = ref(false) // el diálogo de confirmación está abierto
+    const botonAutorizar = ref(null)
 
     const solicitudes = computed(() => pedido.value?.solicitudes ?? [])
     const excepciones = computed(() => solicitudes.value.filter(esExcepcion).length)
@@ -133,7 +136,13 @@
         }
     }
 
-    // FALTA (Paso 3): esto se llama desde el diálogo de confirmación
+    // cerrar el diálogo con "Volver": el foco vuelve al botón "Autorizar"
+    function cerrarConfirmacion() {
+        confirmando.value = false
+        botonAutorizar.value.focus()
+    }
+
+    // "Confirmar autorización" en el diálogo
     async function autorizar() {
         enviando.value = true
         try {
@@ -151,7 +160,9 @@
             )
             router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
         } catch (error) {
+            // se cierra el diálogo para que se vea el error.
             // 409: el pedido cambió, es de un día anterior, tiene entregas o lo rechazaron
+            confirmando.value = false
             if (error.status === 409) conflicto.value = error.detalle
         } finally {
             enviando.value = false
@@ -277,16 +288,26 @@
             <button v-if="porRevisar" type="button" class="boton boton-peligro" disabled>
                 Rechazar
             </button>
-            <!-- FALTA (Paso 3): abre el diálogo de confirmación, que llama a autorizar() -->
             <button
+                ref="botonAutorizar"
                 type="button"
                 class="boton boton-primario"
                 :disabled="enviando || Boolean(conflicto)"
-                @click="autorizar"
+                @click="confirmando = true"
             >
                 Autorizar {{ marcadas.size }}
             </button>
         </div>
+
+        <DialogoConfirmar
+            v-if="confirmando"
+            :titulo="titulo"
+            :solicitudes="solicitudes"
+            :marcadas="marcadas"
+            :enviando="enviando"
+            @volver="cerrarConfirmacion"
+            @confirmar="autorizar"
+        />
     </template>
 </template>
 
