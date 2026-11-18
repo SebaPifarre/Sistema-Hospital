@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="/favicon.ico">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Viandas</title>
+    <!-- Tema claro u oscuro: se aplica antes de dibujar la página para que no parpadee.
+         Usa el tema elegido con el botón de la barra (localStorage "tema") o, si nunca se eligió,
+         el del dispositivo, y sigue sus cambios. Ver src/componentes/BotonTema.vue -->
+    <script>
+      (function () {
+        var sistema = window.matchMedia('(prefers-color-scheme: dark)')
+        function elegido() {
+          try { return localStorage.getItem('tema') } catch (e) { return null }
+        }
+        function aplicar() {
+          document.documentElement.dataset.tema = elegido() || (sistema.matches ? 'oscuro' : 'claro')
+        }
+        aplicar()
+        sistema.addEventListener('change', aplicar)
+      })()
+    </script>
+    <!-- Encode Sans con ejes de ancho y peso: los títulos usan ancho 125 % y peso 780 (maqueta v3) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Encode+Sans:wdth,wght@75..125,100..900&display=swap">
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

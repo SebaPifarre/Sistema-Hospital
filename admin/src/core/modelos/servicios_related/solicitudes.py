@@ -24,21 +24,24 @@ class Solicitud(BaseModel):
     de la solicitud como Regular o Excepción y su posible entrega.
 
     Impide registrar más de una solicitud para la misma combinación
-    de persona, sector, fecha de retiro y tipo de comida.
+    de persona, fecha de retiro y tipo de comida.
     """
 
     __tablename__ = "solicitudes"
 
     # Retsriccion: 
-    # No registra más de una vez una solicitud para persona-sector-fecha-tipo_comida
+    # No registra más de una vez una solicitud para persona-fecha-tipo_comida.
+    # No incluye el sector: cada persona pertenece a un único sector, así que una persona
+    # tiene como máximo una solicitud activa por fecha y tipo de comida (la entrega depende de esto).
     # Es un índice único parcial: las solicitudes borradas lógicamente (al borrar su pedido) no cuentan.
     __table_args__ = ( #__table_args__ es donde pongo configuración a nivel tabla (como restricciones, por ej).
         Index(
-            "uq_solicitud_personal_sector_fecha_tipo_comida",
-            "id_personal", "id_sector", "fecha_para_retiro", "id_tipo_comida",
+            "uq_solicitud_personal_fecha_tipo_comida",
+            "id_personal", "fecha_para_retiro", "id_tipo_comida",
             unique=True, postgresql_where=text("borrado_logico = false"),
         ),
     )
+    orden: Mapped[int] = mapped_column(nullable=False) #orden de la solicitud dentro del pedido
 
     id_sector: Mapped[int] = mapped_column(ForeignKey("sectores.id"), nullable=False) #fk al sector al que pertenece la solicitud
 
@@ -80,6 +83,7 @@ class Solicitud(BaseModel):
         
         return {
             "id": self.id,
+            "orden": self.orden,
             "id_sector": self.id_sector,
             "id_estado": self.id_estado,
             "id_personal": self.id_personal,

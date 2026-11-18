@@ -1,3 +1,7 @@
+from datetime import date, datetime
+
+from werkzeug.exceptions import Conflict, BadRequest
+
 def validar_autorizacion(datos):
     """
     Valida el formato de las solicitudes recibidas para autorizar un pedido.
@@ -26,7 +30,6 @@ def validar_autorizacion(datos):
     
 
     ids_recibidos = set()
-    hay_autorizada = False
 
     for solicitud in solicitudes:
 
@@ -53,16 +56,16 @@ def validar_autorizacion(datos):
 
         ids_recibidos.add(solicitud_id)
 
-        # Registro si al menos una solicitud fue autorizada.
-        if autorizada:
-            hay_autorizada = True
+    ultima = datos.get("ultima_modificacion")
+    try:
+        ultima = datetime.fromisoformat(ultima)
+    except (TypeError, ValueError):
+        raise ValueError("Debe enviar 'ultima_modificacion' tal como la devuelve el detalle del pedido.")
 
-    if not hay_autorizada:
-        raise ValueError(
-            "Debe autorizar al menos una solicitud para aprobar el pedido."
-        )
+    if ultima.tzinfo is None:
+        raise ValueError("'ultima_modificacion' debe incluir la zona horaria.")
 
-    return solicitudes
+    return solicitudes, ultima
 
 
 def validar_rechazo(datos):
@@ -80,7 +83,7 @@ def validar_rechazo(datos):
     """
 
     if datos is None: 
-        return None
+        raise ValueError("Se requiere un cuerpo JSON para el motivo de rechazo.")
 
     if not isinstance(datos, dict):
         raise ValueError("El cuerpo debe ser un objeto JSON.")
@@ -88,8 +91,17 @@ def validar_rechazo(datos):
     motivo = datos.get("motivo_rechazo")
 
     if motivo is None: 
-        return None
+        raise ValueError("Se requiere un motivo de rechazo para rechazar el pedido.")
     
+    if not isinstance(motivo, str):
+        raise ValueError("El motivo del rechazo debe ser un texto.")
+
+
+    motivo = motivo.strip()
+
+    if motivo == "":
+        raise ValueError("El motivo de rechazo no puede estar vacío.")
+
     if not isinstance(motivo, str):
         raise ValueError("El motivo del rechazo debe ser un texto.")
     
@@ -98,4 +110,56 @@ def validar_rechazo(datos):
     if len(motivo) > 500:
         raise ValueError("El motivo del rechazo no puede superar los 500 caracteres.")
     
-    return motivo if motivo else None
+    return motivo 
+
+def motivo_bloqueo(pedido) -> str | None:
+    """Devuelve por qué el pedido no puede autorizarse ni corregirse, o None si se puede."""
+    if pedido.fecha_inicio.date() < date.today():
+        return "No se pueden autorizar pedidos de días anteriores."
+    if pedido.estado.nombre.casefold() == "rechazado":
+        return "El pedido fue rechazado y no puede autorizarse."
+    if any(s.id_entrega is not None for s in pedido.solicitudes):
+        return "El pedido ya tiene comidas entregadas y no puede editarse."
+    return None
+
+
+def validar_pedido_modificable(pedido, ultima_modificacion):
+    """Lanza 409 si el pedido no se puede tocar o si cambió desde que se abrió.
+
+    Llamarla desde el servicio, con el pedido ya bloqueado (with_for_update).
+    """
+    motivo = motivo_bloqueo(pedido)
+    if motivo:
+        raise Conflict(motivo)
+    if pedido.updated_at != ultima_modificacion:
+        raise Conflict("El pedido cambió mientras lo revisabas. Recargalo para ver la versión actual.")
+
+def validar_rango_fechas(inicio, fin):
+    """
+        Valida que el rango de fechas tenga inicio y fin, y que el inicio no sea posterior al fin.
+
+        Args:
+            inicio (date | None): Primera fecha del rango.
+            fin (date | None): Última fecha del rango.
+
+        Raises:
+            BadRequest: Si falta alguna de las dos fechas o el inicio es posterior al fin.
+    """
+    if inicio is None or fin is None:
+        raise BadRequest("Se deben proporcionar fechas de inicio y fin")
+    if inicio > fin:
+        raise BadRequest("El inicio debe ser anterior al fin")
+
+def validar_estado_pedido(estado):
+    """
+        Valida que el estado sea uno de los estados de un pedido.
+
+        Args:
+            estado (str | None): Estado recibido; None si no vino.
+
+        Raises:
+            BadRequest: Si vino un estado que no es confirmado, autorizado ni rechazado.
+    """
+    estados_posibles = ("autorizado", "confirmado", "rechazado")
+    if (estado is not None and estado.casefold() not in estados_posibles):
+        raise BadRequest("El estado tiene que ser confirmado, autorizado o rechazado")

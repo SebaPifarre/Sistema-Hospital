@@ -20,6 +20,33 @@ class Config:
 
     SESSION_USE_SIGNER = True
 
+    # --- JWT de la API (Flask-JWT-Extended) ---
+    # clave que firma y verifica los JWT. Si no esta definida, la extension usa SECRET_KEY
+    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+    # el token viaja solo en la cookie HttpOnly: JavaScript no lo puede leer (mitiga XSS).
+    # No se acepta el header Authorization: Bearer
+    JWT_TOKEN_LOCATION = ['cookies']
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
+    JWT_ACCESS_COOKIE_PATH = '/api/'
+    JWT_COOKIE_SAMESITE = 'Lax'
+    # False: la cookie lleva fecha de expiracion (la misma que el token)
+    JWT_SESSION_COOKIE = False
+    # protección CSRF: POST/PUT/PATCH/DELETE exigen el header X-CSRF-TOKEN con el valor de la
+    # cookie csrf_access_token. Es necesaria porque el navegador manda la cookie del token solo,
+    # aunque el request lo arme otro sitio
+    JWT_COOKIE_CSRF_PROTECT = True
+    # True solo con HTTPS (ver ProductionConfig): con HTTP el navegador no guardaria la cookie
+    JWT_COOKIE_SECURE = False
+
+    # --- Login con Google (POST /api/auth/google) ---
+    # Client ID del proyecto de Google Cloud Console. Identifica la app ante Google y NO es
+    # secreto (tambien figura en el JavaScript del portal), por eso tiene un valor por defecto.
+    # La variable de entorno permite usar otro sin tocar el codigo. Si queda vacio, el endpoint
+    # responde 503. El client secret no se usa y nunca va en el repositorio
+    GOOGLE_CLIENT_ID = os.environ.get(
+        'GOOGLE_CLIENT_ID', '478437982974-0sgae3i1tk407jq9drlsuvaelffsm062.apps.googleusercontent.com'
+    )
+
 
 class DevelopmentConfig(Config):
     load_dotenv()  
@@ -36,6 +63,8 @@ class DevelopmentConfig(Config):
     }
 
 class ProductionConfig(Config):
+    JWT_COOKIE_SECURE = True    # en produccion la cookie del JWT solo viaja por HTTPS
+
     SQLALCHEMY_ENGINES = {
         'default': os.environ.get('DATABASE_URL')
     }

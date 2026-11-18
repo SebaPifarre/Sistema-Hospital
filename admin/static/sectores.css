@@ -362,6 +362,18 @@
     color: #4a6572;
 }
 
+/* Sector Residentes: fondo azul muy claro en toda la fila y una barra a la izquierda del nombre.
+   Se distingue de un vistazo sin competir con el estado (verde o gris), que sigue siendo el dato que cambia.
+   El th necesita su propio fondo porque es sticky y tapa lo que pasa por debajo */
+.tabla-sectores .fila-residentes td,
+.tabla-sectores .fila-residentes th {
+    background-color: #f1f6fb;
+}
+
+.tabla-sectores .fila-residentes th {
+    box-shadow: inset 4px 0 0 #2f5d94;
+}
+
 /* Numeros de igual ancho: las fechas quedan alineadas columna abajo */
 .tabla-sectores__fecha {
     white-space: nowrap;
@@ -566,6 +578,34 @@
     padding: 0.75rem 1rem;
     border-radius: 6px;
     background-color: #f2f8f8;
+}
+
+/* Sector Residentes: en lugar de los Jefes de Servicio va este panel, con la misma barra azul que su fila del listado.
+   Las dos clases juntas ganan sobre .form-sector__seccion, que le pone la linea de arriba */
+.form-sector__seccion.aviso-residentes {
+    padding: 1rem 1.25rem;
+    border-top: 0;
+    border-left: 4px solid #2f5d94;
+    border-radius: 0 6px 6px 0;
+    background-color: #f1f6fb;
+    line-height: 1.5;
+}
+
+.aviso-residentes h2 {
+    margin-bottom: 0.5rem;
+}
+
+.aviso-residentes p,
+.aviso-residentes ul {
+    margin: 0 0 0.6rem;
+}
+
+.aviso-residentes ul {
+    padding-left: 1.25rem;
+}
+
+.aviso-residentes > :last-child {
+    margin-bottom: 0;
 }
 
 .form-sector__acciones {

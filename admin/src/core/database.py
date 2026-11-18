@@ -45,8 +45,7 @@ def init_db():
         seed_roles, 
         seed_admin, 
         seed_permisos, 
-        seed_permisos_admin, 
-        seed_estados,
+        seed_permisos_admin,
         seed_periodicidades,
         seed_tipos_solicitud,
         seed_sectores_prueba,
@@ -54,6 +53,8 @@ def init_db():
         seed_personal_pruebas,
         seed_cupos_pruebas, 
         seed_usuario_servicio_alimentacion, 
+        seed_usuarios_sector_comedor,
+        seed_sector_residentes,
     )
 
     BaseModel.metadata.create_all(db.engine)
@@ -63,7 +64,6 @@ def init_db():
     seed_tipos_de_comida()
     seed_roles()
 
-    seed_estados()
     seed_periodicidades()
     seed_tipos_solicitud()
 
@@ -75,9 +75,11 @@ def init_db():
     seed_Estado()
     seed_Periodicidad()
     seed_permisos_roles()
+    seed_sector_residentes()
     
     seed_sectores_prueba()
     seed_jefes_servicio()
     seed_personal_pruebas()
     seed_cupos_pruebas()
     seed_usuario_servicio_alimentacion()
+    seed_usuarios_sector_comedor()

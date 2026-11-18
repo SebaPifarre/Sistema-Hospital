@@ -3,6 +3,7 @@ import logging
 from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
+from src.core.servicios.comidas_asignadas import comidas_asignadas
 
 from werkzeug.exceptions import NotFound, Conflict, Forbidden
 
@@ -90,6 +91,55 @@ class ServicioPedido:
             raise ValueError(f"Errores de validación: {errores}")
         return personal
     
+
+    def _chequear_comidas_de_residentes(self, session, personas: dict[int, Personal], por_comida: dict,
+                                        mapa_comidas: dict[str, int], inicio: date, fin: date,
+                                        sector, id_rechazado: int) -> None:
+        """
+        Valida que los residentes del pedido no tengan ya esa comida en otro sector.
+
+        Un residente puede recibir comida de cualquier sector, pero como máximo
+        una de cada tipo por día. Cuenta lo de otros sectores (por ejemplo, el
+        almuerzo generado en Residentes), incluidas las rechazadas; dentro del
+        mismo sector ya no puede haber pedidos superpuestos. El índice único de
+        solicitudes lo garantiza igual; esto es para responder con un mensaje claro.
+        """
+
+        # (id_personal, id_comida) pedidos para residentes.
+        pedidas = {
+            (item["id_personal"], id_comida)
+            for id_comida, items in por_comida.items()
+            for item in items
+            if self._es_residente(personas[item["id_personal"]])
+        }
+        if not pedidas:
+            return
+
+        ids_residentes = sorted({id_personal for id_personal, _ in pedidas})
+
+        filas = comidas_asignadas(
+            session, ids_residentes, inicio, fin,
+            sorted({id_comida for _, id_comida in pedidas}),
+            id_rechazado, sector_id_excluir=sector.id,
+        )
+
+        nombres_comidas = {id_comida: nombre for nombre, id_comida in mapa_comidas.items()}
+
+        errores = []
+        for id_personal, fecha, id_comida, otro_sector, rechazada in sorted(filas, key=lambda f: (f[1], f[0], f[2])):
+            if (id_personal, id_comida) not in pedidas:
+                continue
+
+            persona = personas[id_personal]
+            estado = " rechazado" if rechazada else ""
+            errores.append(
+                f"El residente {persona.nombre} {persona.apellido} ya tiene {nombres_comidas[id_comida]}{estado} "
+                f"el {fecha:%d/%m/%Y} en el sector {otro_sector.nombre}."
+            )
+
+        if errores:
+            raise ValueError(f"Errores de validación: {errores}")
+
 
     def _mapear_tipos_comida(self, session, nombres_tipos: set[str]) -> dict[str, int]:
         """Obtiene un diccionario que relaciona los nombres de los tipos de comida con sus IDs."""
@@ -302,7 +352,7 @@ class ServicioPedido:
                 id_comida = mapa_comidas[nom_comida]
 
                 # Agrego la soli a la lista correspondiente.
-                por_comida[id_comida].append(soli)
+                por_comida[id_comida].append(soli) # Como uso append() -> se agregan las solis al final de la listaaaaaa
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
@@ -311,6 +361,10 @@ class ServicioPedido:
             id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
             id_excepcion = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "excepcion")
+
+            self._chequear_comidas_de_residentes(
+                session, personas, por_comida, mapa_comidas, inicio, fin, sector, id_rechazado
+            )
 
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
             usados = self._regulares_usados(
@@ -332,6 +386,7 @@ class ServicioPedido:
 
             # Crear solicitudes por cada combinación de fecha, comida y persona.
             for fecha in self._rango(inicio, fin):
+                orden = 1
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
 
                     # Calcular cuánto del cupo queda.
@@ -358,12 +413,13 @@ class ServicioPedido:
                                 id_estado = id_confirmado,
                                 id_tipo_solicitud = id_regular if es_regular else id_excepcion,
                                 fecha_para_retiro = fecha,
+                                orden = orden
                             )
                         )
+                        orden += 1
 
             session.add(pedido)
-            session.flush() # Ejecuta los INSERT;
-
+            session.flush() # Envía las operaciones pendientes a la base de datos sin confirmar definitivamente la transacción
             session.commit() # Confirma los cambios.
 
             current_app.logger.info(
@@ -548,7 +604,11 @@ class ServicioPedido:
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
-            # Obtengo los cupos actuales.            
+            self._chequear_comidas_de_residentes(
+                session, personas, por_comida, mapa_comidas, inicio, fin, sector, id_rechazado
+            )
+
+            # Obtengo los cupos actuales.          
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
 
             # Obtego los cupos usados x OTROS pedidos
@@ -575,6 +635,7 @@ class ServicioPedido:
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
                     for item in items:
                         clave = (fecha, item["id_personal"], id_comida)
+
                         if clave in nuevas:
                             raise ValueError(f"Solicitud repetida: {clave}")
                         
@@ -587,6 +648,14 @@ class ServicioPedido:
             a_agregar = nuevas - claves_originales
             a_conservar = claves_originales & nuevas
 
+            # Tengo que saber el mayor orden que se usó en cada fecha.
+            orden_por_fecha_comida = defaultdict(int) 
+
+            for soli in pedido.solicitudes: 
+                fecha = _a_fecha(soli.fecha_para_retiro)
+
+                orden_por_fecha_comida[fecha] = max(orden_por_fecha_comida[fecha], soli.orden)
+
             # Elimino las solicitudes que ya no van.
             for clave in a_eliminar:
                 originales[clave].borrado_logico = True
@@ -594,22 +663,35 @@ class ServicioPedido:
             # Creo las solicitudes que se agregaron.
             agregadas = {}
 
-            for fecha, id_personal, id_comida in sorted(a_agregar):
-                solicitud = Solicitud(
-                    id_sector=sector_id,
-                    id_personal=id_personal,
-                    id_tipo_comida=id_comida,
-                    id_menu=personas[id_personal].menu_id,
-                    id_estado=id_confirmado,
-                    id_tipo_solicitud=id_excepcion,
-                    fecha_para_retiro=fecha,
-                    pedido=pedido
-                )
+            # Me queda bastante parecido a una parte del crear_pedido, pero ahora no es un pedido nuevo, sino que estoy agregando solis a un pedido existente.
+            for fecha in self._rango(inicio, fin):
+                for id_comida, items, in por_comida.items():
+                    for item in items:
+                        id_personal = item["id_personal"]
+                        clave = (fecha, id_personal, id_comida)
 
-                session.add(solicitud)
+                        if clave not in a_agregar:
+                            continue
 
-                agregadas[(fecha, id_personal, id_comida)] = solicitud
+                        orden_por_fecha_comida[fecha] += 1
 
+                        solicitud = Solicitud (
+                            id_sector=sector_id,
+                            id_personal=id_personal,
+                            id_tipo_comida=id_comida,
+                            id_menu=personas[id_personal].menu_id,
+                            id_estado=id_confirmado,
+                            id_tipo_solicitud=id_excepcion,
+                            fecha_para_retiro=fecha,
+                            pedido=pedido, 
+                            orden=orden_por_fecha_comida[fecha]
+                        )
+
+
+
+                        session.add(solicitud)
+
+                        agregadas[(fecha, id_personal, id_comida)] = solicitud
 
 
             # Actualizo los datos grales del pedido.
@@ -621,17 +703,19 @@ class ServicioPedido:
             finales = defaultdict(list)
 
             # Primero acomodo las que no cambian (las súper originales)
-            for clave in sorted(a_conservar):
+            for clave in a_conservar:
                 fecha, _, id_comida = clave
                 finales[(fecha, id_comida)].append(originales[clave])
 
             # Dsp las nuevas: 
-            for clave in sorted(a_agregar):
+            for clave in a_agregar:
                 fecha, _, id_comida = clave
                 finales[(fecha, id_comida)].append(agregadas[clave])
 
             # Recalculo lo de solicitudes regulares/excepcionales.
             for (fecha, id_comida), solicitudes_comida in finales.items():
+                solicitudes_comida.sort(key=lambda s: s.orden) # Ordeno por orden de retiro.
+
                 restantes = max(cupos[id_comida] - usados.get((fecha, id_comida), 0), 0)
 
                 for soli_com in solicitudes_comida:

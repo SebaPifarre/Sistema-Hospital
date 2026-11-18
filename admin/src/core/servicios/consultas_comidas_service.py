@@ -12,7 +12,7 @@ class ComidasService:
     Servicio encargado de gestionar y consultar las comidas autorizadas
     y las solicitudes asociadas al personal del hospital.
     """
-    def buscar_autorizadas(self, fecha, dni, nya, sector, tipo_comida, pagina:int, por_page:int ):
+    def buscar_autorizadas(self, fecha_desde, fecha_hasta, dni, nya, sector, tipo_comida, pagina:int, por_page:int, formato ):
         """
         Obtiene un listado paginado de solicitudes de comidas autorizadas según diversos filtros.
 
@@ -34,12 +34,14 @@ class ComidasService:
                 - resultados (list): Lista de tuplas con las solicitudes y el personal correspondiente.
                 - total (int): Cantidad total de registros que coinciden con los filtros.
         """
-        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Personal.sector_id == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
+        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Solicitud.id_sector == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
 
-        if fecha:
-            if isinstance(fecha, str):
-                fecha = datetime.strptime(fecha, '%Y-%m-%d').date()
-            query = query.where(Solicitud.fecha_para_retiro == fecha)
+        if fecha_desde and fecha_hasta:
+            if isinstance(fecha_desde, str):
+                fecha_desde = datetime.strptime(fecha_desde, '%Y-%m-%d').date()
+            if isinstance(fecha_hasta, str):
+                fecha_hasta = datetime.strptime(fecha_hasta, '%Y-%m-%d').date()
+            query = query.where(Solicitud.fecha_para_retiro >= fecha_desde, Solicitud.fecha_para_retiro <= fecha_hasta)
         if dni:
             query = query.where(Personal.dni == dni)
         if nya:
@@ -54,8 +56,10 @@ class ComidasService:
         subquery = query.subquery()
         count_stmt = select(func.count()).select_from(subquery)
         total = db.session.scalar(count_stmt) or 0
-        query_paginada = query.offset((pagina - 1) * por_page).limit(por_page)
-        resultados = db.session.execute(query_paginada).all()
+        # Solo se pagina el JSON; el CSV exporta todos los resultados.
+        if formato.lower() == "json":
+            query = query.offset((pagina - 1) * por_page).limit(por_page)
+        resultados = db.session.execute(query).all()
         return resultados, total
     
     def listar_comida_por_id_fecha(self,id, fecha):
@@ -74,14 +78,13 @@ class ComidasService:
             list[dict]: Lista de diccionarios con el detalle de cada comida encontrada,
             incluyendo fecha de retiro, tipo de comida, menú y estado.
         """
-        solicitudes= db.session.scalars(select(Solicitud).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).where(Personal.id == id , Solicitud.fecha_para_retiro == fecha , Solicitud.borrado_logico == False,Personal.borrado_logico == False, func.lower(Estado.nombre) == 'autorizado'
-        )).all()
+        solicitudes= db.session.scalars(select(Solicitud).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).where(Personal.id == id , Solicitud.fecha_para_retiro == fecha , Solicitud.borrado_logico == False,Personal.borrado_logico == False, func.lower(Estado.nombre) == "autorizado")).all()
         return [{
         "fecha_retiro": str(s.fecha_para_retiro),
         "tipo_comida": s.tipo_comida.tipo,  
         "menu": s.menu.name,              
         "estado": s.estado.nombre,
-    } for s in solicitudes]
+        } for s in solicitudes]
         
 
 

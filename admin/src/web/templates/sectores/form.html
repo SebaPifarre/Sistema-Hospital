@@ -33,6 +33,18 @@
 
     {# al modificar, datos es el sector; si vuelve con error es el form enviado y no trae activo, entonces el servidor es el que avisa #}
     {% set inactivo = datos.activo is defined and not datos.activo %}
+    {# el sector Residentes no lleva Jefes de Servicio: en lugar de elegirlos se explica en que se diferencia de los demas #}
+    {% if es_residentes is defined and es_residentes %}
+    <section class="form-sector__seccion aviso-residentes" aria-labelledby="titulo-residentes">
+      <h2 id="titulo-residentes">Sector de almuerzos de residentes</h2>
+      <p>Acá se registran los almuerzos que el Servicio de Alimentación genera para los residentes. Por eso es distinto a los demás sectores:</p>
+      <ul>
+        <li>No lleva Jefes de Servicio ni cupos.</li>
+        <li>No se puede eliminar, porque sin él no hay dónde registrar esos almuerzos.</li>
+      </ul>
+      <p>Podés cambiarle el nombre y la descripción.</p>
+    </section>
+    {% else %}
     <section class="form-sector__seccion" aria-labelledby="titulo-jefes">
       <h2 id="titulo-jefes">Jefes de Servicio</h2>
 
@@ -78,6 +90,7 @@
       <p class="jefes__aviso">No hay Jefes de Servicio sin sector para agregar. Se crean desde Gestión de usuarios.</p>
       {% endif %}
     </section>
+    {% endif %}
 
     {# el boton dice lo que hace, igual que el mensaje que aparece despues ("Sector creado", "Sector modificado") #}
     <p class="form-sector__acciones">
