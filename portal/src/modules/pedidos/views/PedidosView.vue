@@ -239,6 +239,11 @@ function abrirGenerarPedido() {
 
     </section>
 
+    <GenerarPedidoModal
+        v-if="mostrarModalPedido"
+        @cerrar="mostrarModalPedido = false"
+        />
+
   </section>
 </template>
 
