@@ -11,6 +11,34 @@ export async function obtenerResumen(tipo, filtros) {
   return data.resumen
 }
 
+export async function obtenerReportes(filtros) {
+  const tipos = Object.keys(RUTAS_RESUMEN)
+  const resultados = await Promise.all(
+    tipos.map(async (tipo) => [tipo, await obtenerResumen(tipo, filtros)]),
+  )
+  return Object.fromEntries(resultados)
+}
+
+export async function obtenerDistribucionPorMenu(menus, filtros) {
+  return Promise.all(
+    menus.map(async (menu) => {
+      const filas = await obtenerResumen('pedidos', { ...filtros, tipo_menu: menu.id })
+      return {
+        ...menu,
+        total: filas.reduce((suma, fila) => suma + Number(fila.total ?? 0), 0),
+      }
+    }),
+  )
+}
+
+export async function previsualizarResumenCsv(tipo, filtros) {
+  const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
+    params: { ...filtros, formato: 'csv' },
+    responseType: 'text',
+  })
+  return data.split(/\r?\n/).slice(0, 9).join('\n')
+}
+
 export async function descargarResumen(tipo, filtros) {
   const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
     params: { ...filtros, formato: 'csv' },
