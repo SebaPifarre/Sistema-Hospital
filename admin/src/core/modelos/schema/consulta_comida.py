@@ -8,11 +8,12 @@ class PersonaSchema(Schema):
     sector_id = fields.Int()
 
 class ComidaAutorizadaSchema(Schema):
+    # Serializa el diccionario que arma GET /authorized-meals, que ya trae estas claves.
     persona = fields.Nested(PersonaSchema)
-    fecha_retiro = fields.Date(attribute="Solicitud.fecha_para_retiro")
-    tipo_comida = fields.Int(attribute="Solicitud.id_tipo_comida")
+    fecha_retiro = fields.Date()
+    tipo_comida = fields.Int()
     estado = fields.Str()
-    ya_entregada = fields.Boolean(attribute="Solicitud.id_entrega")
+    ya_entregada = fields.Boolean()
     sector_id = fields.Int()
 
 # Esquemas para colecciones con paginación
