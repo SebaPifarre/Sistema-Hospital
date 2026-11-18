@@ -2,9 +2,11 @@ from datetime import date, datetime, timedelta
 
 from flask import current_app
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from werkzeug.exceptions import Conflict
 
 from src.core.database import db
-from src.core.servicios.comidas_asignadas import bloquear_personal, comidas_asignadas
+from src.core.servicios.comidas_asignadas import comidas_asignadas
 from src.core.modelos.servicios_related.pedido import Pedido
 from src.core.modelos.servicios_related.solicitudes import Solicitud
 from src.core.modelos.servicios_related.estados import Estado
@@ -72,9 +74,6 @@ class ServicioAlmuerzosResidentes:
 
             residentes = self._residentes_activos(session)
 
-            # Bloqueo a los residentes: un Jefe de Servicio no puede pedirles almuerzo mientras se genera.
-            bloquear_personal(session, [persona.id for persona in residentes])
-
             no_residentes = excluir - {persona.id for persona in residentes}
             if no_residentes:
                 raise ValueError(
@@ -89,6 +88,12 @@ class ServicioAlmuerzosResidentes:
 
             asignados = self._almuerzos_asignados(session, residentes, inicio, fin, id_almuerzo, id_rechazado)
             pedidos = self._pedidos_residentes(session, sector.id, inicio, fin)
+
+            # Último orden usado en el pedido de cada fecha; las nuevas solicitudes siguen desde ahí.
+            ultimo_orden = {
+                fecha: max((solicitud.orden for solicitud in pedido.solicitudes), default=0)
+                for fecha, pedido in pedidos.items()
+            }
 
             generados = 0
             omitidos = []
@@ -122,6 +127,8 @@ class ServicioAlmuerzosResidentes:
                         session.add(pedido)
                         pedidos[fecha] = pedido
 
+                    ultimo_orden[fecha] = ultimo_orden.get(fecha, 0) + 1
+
                     pedido.solicitudes.append(
                         Solicitud(
                             id_sector=sector.id,
@@ -131,11 +138,19 @@ class ServicioAlmuerzosResidentes:
                             id_estado=id_autorizado,
                             id_tipo_solicitud=id_residente,
                             fecha_para_retiro=fecha,
+                            orden=ultimo_orden[fecha],
                         )
                     )
                     generados += 1
 
             session.commit()
+
+        except IntegrityError:
+            # El índice único de solicitudes saltó: otra operación asignó comidas a la vez.
+            session.rollback()
+            raise Conflict(
+                "Otra operación asignó comidas a los mismos residentes al mismo tiempo. Volvé a intentar."
+            )
 
         except Exception:
             session.rollback()
@@ -169,20 +184,19 @@ class ServicioAlmuerzosResidentes:
         """
         Obtiene los almuerzos vigentes de los residentes en el rango, en cualquier sector.
 
-        Cuentan los confirmados y autorizados; los rechazados y borrados no.
-        Devuelve {(id_personal, fecha): sector}.
+        Cuentan todos los no borrados, también los rechazados (así lo exige el
+        índice único de solicitudes). Devuelve {(id_personal, fecha): (sector, rechazada)}.
         """
 
         filas = comidas_asignadas(
             session, [persona.id for persona in residentes], inicio, fin, [id_almuerzo], id_rechazado
         )
 
-        asignados = {}
-        for id_personal, fecha, _, sector in filas:
-            clave = (id_personal, fecha)
-            # Si está en Residentes y también en otro sector, gana "ya_generado".
-            if clave not in asignados or sector.es_residentes:
-                asignados[clave] = sector
+        # Por el índice único hay como máximo uno por persona y fecha.
+        return {
+            (id_personal, fecha): (sector, rechazada)
+            for id_personal, fecha, _, sector, rechazada in filas
+        }
 
         return asignados
 
@@ -208,14 +222,17 @@ class ServicioAlmuerzosResidentes:
         if persona.id in excluir:
             return "excluido", "Excluido en la generación."
 
-        sector = asignados.get((persona.id, fecha))
-        if sector is None:
+        asignado = asignados.get((persona.id, fecha))
+        if asignado is None:
             return None, None
 
-        if sector.es_residentes:
-            return "ya_generado", "Ya tiene el almuerzo en el pedido de Residentes."
+        sector, rechazada = asignado
+        estado = " rechazado" if rechazada else ""
 
-        return "asignado_en_otro_sector", f"Ya tiene almuerzo en {sector.nombre}."
+        if sector.es_residentes:
+            return "ya_generado", f"Ya tiene el almuerzo{estado} en el pedido de Residentes."
+
+        return "asignado_en_otro_sector", f"Ya tiene el almuerzo{estado} en {sector.nombre}."
 
 
     def _rango(self, inicio: date, fin: date):

@@ -3,7 +3,7 @@ import logging
 from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
-from src.core.servicios.comidas_asignadas import bloquear_personal, comidas_asignadas
+from src.core.servicios.comidas_asignadas import comidas_asignadas
 
 from werkzeug.exceptions import NotFound, Conflict, Forbidden
 
@@ -100,8 +100,9 @@ class ServicioPedido:
 
         Un residente puede recibir comida de cualquier sector, pero como máximo
         una de cada tipo por día. Cuenta lo de otros sectores (por ejemplo, el
-        almuerzo generado en Residentes); dentro del mismo sector ya no puede
-        haber pedidos superpuestos.
+        almuerzo generado en Residentes), incluidas las rechazadas; dentro del
+        mismo sector ya no puede haber pedidos superpuestos. El índice único de
+        solicitudes lo garantiza igual; esto es para responder con un mensaje claro.
         """
 
         # (id_personal, id_comida) pedidos para residentes.
@@ -116,9 +117,6 @@ class ServicioPedido:
 
         ids_residentes = sorted({id_personal for id_personal, _ in pedidas})
 
-        # Bloqueo a los residentes: la generación de almuerzos no puede asignarles a la vez.
-        bloquear_personal(session, ids_residentes)
-
         filas = comidas_asignadas(
             session, ids_residentes, inicio, fin,
             sorted({id_comida for _, id_comida in pedidas}),
@@ -128,13 +126,14 @@ class ServicioPedido:
         nombres_comidas = {id_comida: nombre for nombre, id_comida in mapa_comidas.items()}
 
         errores = []
-        for id_personal, fecha, id_comida, otro_sector in sorted(filas, key=lambda f: (f[1], f[0], f[2])):
+        for id_personal, fecha, id_comida, otro_sector, rechazada in sorted(filas, key=lambda f: (f[1], f[0], f[2])):
             if (id_personal, id_comida) not in pedidas:
                 continue
 
             persona = personas[id_personal]
+            estado = " rechazado" if rechazada else ""
             errores.append(
-                f"El residente {persona.nombre} {persona.apellido} ya tiene {nombres_comidas[id_comida]} "
+                f"El residente {persona.nombre} {persona.apellido} ya tiene {nombres_comidas[id_comida]}{estado} "
                 f"el {fecha:%d/%m/%Y} en el sector {otro_sector.nombre}."
             )
 
