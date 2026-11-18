@@ -88,6 +88,21 @@ function abrirGenerarPedido() {
   mostrarModalPedido.value = true
 }
 
+
+/**
+ * Se ejecuta cuando Flask confirma la creación del pedido.
+ */
+async function pedidoCreado() {
+  // Cerramos el modal.
+  mostrarModalPedido.value = false
+
+  // Mostramos el listado de pedidos.
+  mostrarPedidos.value = true
+
+  // Volvemos a la primera página y actualizamos.
+  await cargarPedidos(1)
+}
+
 // No necesitamos cargar pedidos hasta que el user abra la sección "Ver pedidos".
 </script>
 
