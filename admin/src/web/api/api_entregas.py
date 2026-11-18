@@ -7,14 +7,26 @@ from src.core.servicios.servicio_entregas import servicio_entregas
 from src.core.validaciones.validador_entregas import validador_entrega
 from src.core.validaciones.utils import validar_JSON
 from src.web.api.auth import requiere_permiso_api
-
 from flask import g
 
-# TODO: agregar permisos sobre entregas a los roles 
+
+# TODO: revisar como se guardan las fechas y estandarizarlo para usar la hora local
+# y seguir el mismo formato del resto del proyecto
+
+# TODO: Nuevo contrato del POST: personas, id_tipo_comida y el responsable 
+# (person_id o dni + nombre + apellido del tercero). Se eliminan id_menu
+#  e id_sector de la entrada, y si el cliente los manda se ignoran.
+# TODO: Modelo Entrega: quitar id_menu y id_sector (o hacerlos nulos),
+#  dejar id_responsable como nulo y agregar responsable_dni, responsable_nombre 
+# y responsable_apellido para el tercero. Recrear la base.
+# TODO: Validación del responsable: obligatorio si hay más de una persona; 
+# con una sola, esa persona es el responsable por defecto; el person_id tiene 
+# que estar entre las incluidas; el DNI del tercero con formato válido (400)
 
 bp = Blueprint("api_deliveries", __name__, url_prefix="/deliveries")
 
-CAMPOS_ENTREGA = ("id_tipo_comida", "id_menu", "id_responsable","usuario_que_entrega", "id_sector", "personas")
+# ahora responsable agrupa los datos del personal o del 3ro que retira
+CAMPOS_ENTREGA = ("id_tipo_comida", "personas", "responsable", "usuario_que_entrega")
 POR_PAGINA_DEFECTO = 25
 POR_PAGINA_MAXIMO = 50
 
@@ -76,6 +88,7 @@ def post_entrega():
     datos = {k: v for k, v in datos.items() if k in CAMPOS_ENTREGA}    # descarto lo que no corresponda
     datos["fecha"] = date.today() 
     validador_entrega.validar_campos(datos)
+    validador_entrega.validar_responsable(datos)
     validador_entrega.validar_autorizaciones(datos)
     validador_entrega.validar_no_entregadas(datos)
 

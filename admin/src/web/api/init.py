@@ -9,6 +9,7 @@ from src.web.api.pedido_api import api_pedido_bp as pedidos
 from src.web.api.autorizacion_pedidos_api import api_autorizacion_bp as autorizacion
 from src.web.api.resumenes import bp as resumenes
 from src.web.api.consultas_comidas import bp as consultas_comidas
+from src.web.api.api_fechas_autorizacion import bp as fechas_autorizacion
 from src.web.api.almuerzos_residentes_api import bp as almuerzos_residentes
 from werkzeug.exceptions import HTTPException, NotFound, Unauthorized, Forbidden # import not found/unauthorized/forbidden porque sino lo toma el error handler global (que tiene handler propio para esos codigos), y te muestra la pag de error
 
@@ -24,6 +25,7 @@ api_bp.register_blueprint(autorizacion)
 api_bp.register_blueprint(resumenes)
 api_bp.register_blueprint(consultas_comidas)
 api_bp.register_blueprint(entregas)
+api_bp.register_blueprint(fechas_autorizacion)
 api_bp.register_blueprint(almuerzos_residentes)
 
 @api_bp.errorhandler(HTTPException)

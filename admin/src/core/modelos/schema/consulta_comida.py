@@ -1,6 +1,7 @@
 from marshmallow import Schema, fields
 
 class PersonaSchema(Schema):
+    id = fields.Int()    # person_id
     dni = fields.Str()
     nombre = fields.Str()
     apellido = fields.Str()
