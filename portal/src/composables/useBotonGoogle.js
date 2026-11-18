@@ -91,10 +91,11 @@ export function useBotonGoogle(contenedor, alElegirCuenta) {
     }
     if (!contenedor.value) return // la vista se desmontó mientras cargaba el script
     inicializar()
-    const oscuro = document.documentElement.dataset.tema === 'oscuro'
+    // la vista lo dibuja transparente encima de su propio botón: el tema no se ve, pero el ancho
+    // tiene que cubrirlo entero para que cualquier punto del botón abra la ventana de Google
     window.google.accounts.id.renderButton(contenedor.value, {
       type: 'standard',
-      theme: oscuro ? 'filled_black' : 'outline',
+      theme: 'outline',
       size: 'large',
       text: 'signin_with',
       shape: 'rectangular',

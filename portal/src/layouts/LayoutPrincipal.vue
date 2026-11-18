@@ -17,11 +17,12 @@ import { ROLES } from '@/utils/roles'
 import { seccionesDelRol } from './secciones'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import BotonTema from '@/componentes/BotonTema.vue'
+import AvatarUsuario from '@/componentes/AvatarUsuario.vue'
 import logo from '@/recursos/imagenes/logo-hospital.png'
 
 const auth = useAuthStore()
 const router = useRouter()
-const { nombre, apellido, rol, sector, tieneRol } = useUsuario()
+const { nombre, apellido, email, rol, sector, tieneRol } = useUsuario()
 
 const secciones = computed(() => seccionesDelRol(rol.value, router))
 const iniciales = computed(() => `${nombre.value?.[0] ?? ''}${apellido.value?.[0] ?? ''}`.toUpperCase())
@@ -113,7 +114,8 @@ onBeforeUnmount(() => {
             aria-haspopup="menu"
             @click="menuAbierto = !menuAbierto"
           >
-            <span class="avatar">{{ iniciales }}</span>
+            <AvatarUsuario v-if="email" :semilla="email" :tamano="32" animar="hover" />
+            <span v-else class="avatar">{{ iniciales }}</span>
             <span class="datos">
               <span class="nombre">{{ nombre }} {{ apellido }}</span>
               <span class="rol">{{ detalleRol }}</span>
@@ -124,8 +126,18 @@ onBeforeUnmount(() => {
           <div v-if="menuAbierto" class="menu tarjeta" role="menu">
             <div class="menu-encabezado">
               <strong>{{ nombre }} {{ apellido }}</strong>
+              <span class="menu-email">{{ email }}</span>
               <span>{{ detalleRol }}</span>
             </div>
+            <RouterLink
+              :to="{ name: 'perfil' }"
+              class="menu-opcion menu-opcion-neutra"
+              role="menuitem"
+              @click="menuAbierto = false"
+            >
+              <IconoLinea nombre="perfil" />
+              Ver perfil
+            </RouterLink>
             <button type="button" class="menu-opcion" role="menuitem" :disabled="cerrando" @click="cerrarSesion">
               <IconoLinea nombre="salir" />
               {{ cerrando ? 'Cerrando…' : 'Cerrar sesión' }}
@@ -373,6 +385,25 @@ onBeforeUnmount(() => {
 
 .menu-opcion:hover:not(:disabled) {
   background: var(--rechazado-fondo);
+}
+
+.menu-email {
+  overflow-wrap: anywhere;
+}
+
+/* "Ver perfil": mismo formato que "Cerrar sesión", sin el rojo */
+.menu-opcion-neutra {
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.menu-opcion-neutra:hover:not(:disabled) {
+  background: var(--superficie-suave);
+}
+
+.menu-opcion:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
 }
 
 /* ---------- contenido ---------- */
