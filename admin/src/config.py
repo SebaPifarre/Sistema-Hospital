@@ -38,6 +38,15 @@ class Config:
     # True solo con HTTPS (ver ProductionConfig): con HTTP el navegador no guardaria la cookie
     JWT_COOKIE_SECURE = False
 
+    # --- Login con Google (POST /api/auth/google) ---
+    # Client ID del proyecto de Google Cloud Console. Identifica la app ante Google y NO es
+    # secreto (tambien figura en el JavaScript del portal), por eso tiene un valor por defecto.
+    # La variable de entorno permite usar otro sin tocar el codigo. Si queda vacio, el endpoint
+    # responde 503. El client secret no se usa y nunca va en el repositorio
+    GOOGLE_CLIENT_ID = os.environ.get(
+        'GOOGLE_CLIENT_ID', '478437982974-0sgae3i1tk407jq9drlsuvaelffsm062.apps.googleusercontent.com'
+    )
+
 
 class DevelopmentConfig(Config):
     load_dotenv()  

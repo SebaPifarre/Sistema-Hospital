@@ -7,9 +7,12 @@ from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
 from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequest
 from datetime import date
+import re
 
-CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "id_menu", "id_responsable", "usuario_que_entrega", "id_sector")
+CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "usuario_que_entrega")
 AUTORIZADO = "autorizado"
+DNI_RE = re.compile(r"^\d{7,8}$")
+
 
 class validador_entrega:
     """
@@ -29,7 +32,6 @@ class validador_entrega:
         if not servicio_entregas.existe_entrega(id_entrega):
             raise NotFound(f"No existe la entrega con id {id_entrega}")
 
-    # def validar_filtros(filtros:dict):
 
     def validar_campos(datos:dict):
         """
@@ -37,7 +39,7 @@ class validador_entrega:
 
         Comprueba que estén todos los campos obligatorios, que las personas
         sean una lista sin identificadores repetidos y que existan el personal,
-        el responsable, el usuario, el tipo de comida, el menú y el sector indicados.
+        el responsable, el usuario y el tipo de comida indicados.
 
         Args:
             datos (dict): Datos de la entrega recibidos en el cuerpo JSON.
@@ -48,38 +50,83 @@ class validador_entrega:
         """
         errores=[]
         if (any(not datos.get(campo) for campo in CAMPOS_NECESARIOS)):
-            errores.append("error: todos los campos deben ser completaos")
+            errores.append("error: todos los campos deben ser completados")
             raise UnprocessableEntity(errores)
-        if not isinstance(datos["personas"], list) or len(set(datos["personas"])) != len(datos["personas"]):
-            raise UnprocessableEntity(["error: las personas deben ser una lista sin ids repetidos"])
+        personas = datos["personas"]
+        if (not isinstance(personas, list)
+                or not all(isinstance(p, int) and not isinstance(p, bool) for p in personas)
+                or len(set(personas)) != len(personas)):
+            raise UnprocessableEntity(["error: las personas deben ser una lista de ids enteros sin repetidos"])
         for persona_id in datos["personas"]:
             if ServicioPersonal.get_personal_by_id(persona_id) is None:
                 errores.append(f"error: no existe el personal con id {persona_id} (solicitud de retiro)")
-               
-        if ServicioPersonal.get_personal_by_id(datos["id_responsable"]) is None:
-            errores.append(f"error: no existe un personal con id {datos['id_responsable']} (responsable a retirar)")
+
+        # ahora el responsable se valida aparte     
+        # if ServicioPersonal.get_personal_by_id(datos["id_responsable"]) is None:
+        #    errores.append(f"error: no existe un personal con id {datos['id_responsable']} (responsable a retirar)")
         
         if servicio_usuarios.obtener_usuario_id(datos["usuario_que_entrega"]) is None:
             errores.append(f"error: no existe un usuario con id {datos['usuario_que_entrega']}")
         
         if ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]) is None:
-            errores.append(f"error: no existe un tipo de comida con id {datos["id_tipo_comida"]}")
-    
-        if ServicioMenu.get_menu_id(datos["id_menu"]) is None:
-            errores.append(f"error: no existe un menu con id {datos["id_menu"]}")
-        
-        if ServicioSector.get_sector_by_id(datos["id_sector"]) is None:
-            errores.append(f"error: no existe un sector con id {datos['id_sector']}")
-        
+            errores.append(f"error: no existe un tipo de comida con id {datos['id_tipo_comida']}")
+
         if errores:
             raise UnprocessableEntity(errores)
+
+    def validar_responsable(datos):
+        """
+            Valida el responsable recibido para registrar una entrega.
+    
+            Comprueba que se haya cargado un id de personal válido o un nombre, apellido
+            y DNI de la persona que retira. También comprueba que no se hayan cargado ambos
+    
+            Args:
+                datos (dict): Datos de la entrega recibidos en el cuerpo JSON.
+    
+            Raises:
+                BadRequest: Si faltan datos o el formato es inválido.
+            """
+        personas = datos["personas"]
+        resp = datos.get("responsable", None)
+
+        if resp is None or resp == {}:    # sin responsable (o vacio)
+            if len(personas) > 1:
+                raise BadRequest("El responsable es obligatorio si hay más de una persona.")
+            datos["id_responsable"] = personas[0]    # por defecto, la única persona
+            return
+        if not isinstance(resp, dict):
+            raise BadRequest("'responsable' debe ser un objeto.")
+
+        tiene_id = "person_id" in resp
+        tiene_tercero = any(k in resp for k in ("dni", "nombre", "apellido"))
+        if tiene_id and tiene_tercero:
+            raise BadRequest("Indicá personal o tercero responsable de la entrega, pero no ambos.")
+        if not tiene_id and not tiene_tercero:
+            raise BadRequest("El responsable debe tener 'person_id' o 'dni', 'nombre' y 'apellido'.")
+
+        if tiene_id:
+            if resp["person_id"] not in personas:
+                raise BadRequest("El responsable debe estar entre las personas de la entrega.")
+            datos["id_responsable"] = resp["person_id"]
+        else:
+            dni = str(resp.get("dni", "")).strip()
+            nombre = str(resp.get("nombre", "")).strip()
+            apellido = str(resp.get("apellido", "")).strip()
+    
+            if not nombre or not apellido or not dni:
+                raise BadRequest("Nombre, apellido, y DNI del tercero son obligatorios.")
+            if not DNI_RE.match(dni):
+                raise BadRequest("DNI inválido.")
+            datos.update(responsable_dni=dni, responsable_nombre=nombre, responsable_apellido=apellido)
+
 
     def validar_autorizaciones(datos):
         """
         Valida que cada persona de la entrega tenga una solicitud nominada autorizada.
 
-        Busca la solicitud de cada persona que coincida con la fecha, el tipo
-        de comida, el menú y el sector de la entrega.
+        Busca la solicitud de cada persona que coincida con la fecha y el tipo
+        de comida de la entrega.
 
         Args:
             datos (dict): Datos de la entrega ya validados por validar_campos.
@@ -88,15 +135,19 @@ class validador_entrega:
             BadRequest: Si alguna persona no tiene una solicitud autorizada.
         """
         personas = datos["personas"]
+        errores=[]
+        # el tipo de comida es el mismo para toda la entrega: lo busco una sola vez
+        tipo_comida = ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]).tipo
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
-            # TODO chequear campo
             # chequeo que exista y este autorizada
             if solicitud is None or (solicitud.estado.nombre.lower()!=AUTORIZADO):
-                raise BadRequest(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada"
+                errores.append(
+                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada para {tipo_comida}. "
                     )
-
+        if(len(errores) > 0):
+            raise BadRequest(errores)
+        
     def validar_no_entregadas(datos):
         """
         Valida que ninguna persona de la entrega haya retirado ya su comida.
@@ -112,25 +163,12 @@ class validador_entrega:
             que cada persona tiene una solicitud nominada.
         """
         personas = datos["personas"]
+        errores = []
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             if solicitud.id_entrega is not None:
-                raise Conflict(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida"
+                errores.append(
+                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
                     )
-
-            
-    # si quiero validar crear una entrega, tengo que validar
-    # 
-    # Encontrar para cada persona:
-    # una solicitud con 
-    # id_personal=persona.id_personal, 
-    # fecha_para_retiro=fecha_hoy, ?
-    # id_tipo_comida=entrega.id_tipo_comida, 
-    # id_menu = entrega.id_menu
-    # chequear cuantas horas pasaron ? dejar que lo manejen ellos ? 
-    # id_entrega = None para saber que no fue entregada
-    # estado(mapeado) = Autorizado
-    # id_sector= entrega.id_sector
-
-    # una vez hecha la entrega, tengo que marcar las solicitudes como entregadas
+        if(len(errores) > 0):
+            raise Conflict(errores)

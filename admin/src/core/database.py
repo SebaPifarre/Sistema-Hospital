@@ -54,6 +54,7 @@ def init_db():
         seed_personal_pruebas,
         seed_cupos_pruebas, 
         seed_usuario_servicio_alimentacion, 
+        seed_usuarios_sector_comedor,
         seed_sector_residentes,
     )
 
@@ -83,3 +84,4 @@ def init_db():
     seed_personal_pruebas()
     seed_cupos_pruebas()
     seed_usuario_servicio_alimentacion()
+    seed_usuarios_sector_comedor()

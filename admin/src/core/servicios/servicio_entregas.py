@@ -1,18 +1,19 @@
 from src.core.modelos.servicios_related.entregas import Entrega
 from src.core.modelos.servicios_related.estados import Estado
-from src.core.modelos.servicios_related.entregas_personas import EntregasPersonas
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
 from src.core.modelos.comida_menu_related.menus import Menu
 from src.core.database import db
 from src.core.modelos.servicios_related.solicitudes import Solicitud
 from sqlalchemy import exists, select, update, func, or_, cast, Date
+from sqlalchemy.orm import selectinload
 from datetime import date
+from werkzeug.exceptions import Conflict
 
 FILTROS_PERMITIDOS = {
     'fecha': lambda v: cast(Entrega.created_at, Date) == v,
     'tipo_comida_id': lambda v: Entrega.id_tipo_comida == v,  
-    'id_sector': lambda v: Entrega.id_sector == v,
+    'id_sector': lambda v: exists().where(Solicitud.id_entrega == Entrega.id, Solicitud.id_sector == v),
     }
 
 AUTORIZADO = "autorizado"
@@ -89,8 +90,14 @@ class servicio_entregas:
 
         # 3. Aplicar paginación (offset y limit).
         offset = (pagina - 1) * por_pagina
+        # to_dict() usa las personas, su menu y el responsable: los traigo en pocas consultas
+        # en lugar de una por cada persona de cada entrega
         entregas_paginadas = db.session.scalars(
-            consulta.offset(offset).limit(por_pagina)
+            consulta.options(
+                selectinload(Entrega.solicitudes).selectinload(Solicitud.personal),
+                selectinload(Entrega.solicitudes).selectinload(Solicitud.menu),
+                selectinload(Entrega.responsable),
+            ).offset(offset).limit(por_pagina)
             ).all()
         
     # 4. Retornar la lista de entregas y el número total.
@@ -107,12 +114,16 @@ class servicio_entregas:
 
         Args:
             datos (dict): Datos validados de la entrega (personas, tipo de comida,
-                menú, responsable, sector y fecha).
+                fecha y responsable: id_responsable o responsable_dni/nombre/apellido).
             usuario_que_entrega (int): Identificador del usuario del Sector Comedor
                 que registra la entrega.
 
         Returns:
             Entrega: La entrega creada.
+
+        Raises:
+            Conflict: Si otra entrega marcó la solicitud de alguna persona
+            mientras se registraba esta (retiros simultáneos). No se guarda nada.
 
         Notes:
             Supone que los datos ya fueron validados por validador_entrega,
@@ -122,19 +133,33 @@ class servicio_entregas:
         nueva_entrega = Entrega(
             usuario_que_entrega=usuario_que_entrega,
             id_tipo_comida=datos["id_tipo_comida"],
-            id_menu=datos["id_menu"],
-            id_responsable=datos["id_responsable"],
-            id_sector=datos["id_sector"],
+            id_responsable=datos.get("id_responsable"),
+            responsable_dni=datos.get("responsable_dni"),
+            responsable_nombre=datos.get("responsable_nombre"),
+            responsable_apellido=datos.get("responsable_apellido"),
         )
+
         db.session.add(nueva_entrega)
         db.session.flush()    # asigna nueva_entrega.id
 
+        errores = []
         for persona_id in personas:
-            db.session.add(EntregasPersonas(id_entrega=nueva_entrega.id, id_personal=persona_id))
-            # marcar solicitud como entregada (evitar retiro repetido)
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id, datos)
-            solicitud.id_entrega = nueva_entrega.id
-    
+            # marca la solicitud como entregada solo si sigue sin entregar.
+            # Verificar y marcar en un unico UPDATE evita que dos pedidos simultaneos
+            # registren la misma comida: el segundo modifica 0 filas.
+            resultado = db.session.execute(
+                update(Solicitud)
+                .where(Solicitud.id == solicitud.id, Solicitud.id_entrega.is_(None))
+                .values(id_entrega=nueva_entrega.id)
+            )
+
+            if resultado.rowcount == 0:
+                errores.append(f"error: la persona {solicitud.personal.dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. ")
+
+        if(len(errores) > 0):
+            db.session.rollback()    # descarta la entrega y todo lo agregado en este pedido
+            raise Conflict(errores)
         db.session.commit()  
         return nueva_entrega
     
@@ -167,10 +192,10 @@ class servicio_entregas:
             cond_entrega.append(cast(Entrega.created_at, Date) == fecha)
         if tipo_comida_id is not None:
             cond_solicitud.append(Solicitud.id_tipo_comida == tipo_comida_id)
-            cond_entrega.append(Entrega.id_tipo_comida == tipo_comida_id)
+            cond_entrega.append(Solicitud.id_tipo_comida == tipo_comida_id)
         if id_sector is not None:
             cond_solicitud.append(Solicitud.id_sector == id_sector)
-            cond_entrega.append(Entrega.id_sector == id_sector)
+            cond_entrega.append(Solicitud.id_sector == id_sector)
 
         # AUTORIZADAS: una solicitud autorizada = una persona autorizada para esa comida.
         # GROUP BY (comida, menu) y count(*) hace que la base devuelva una fila por cada combinacion
@@ -181,13 +206,13 @@ class servicio_entregas:
             .group_by(Solicitud.id_tipo_comida, Solicitud.id_menu)
         ).all()
 
-        # ENTREGADAS: se cuentan PERSONAS, no entregas (una entrega puede incluir varias personas),
-        # por eso se une con la tabla intermedia y se cuenta sobre ella
+        # ENTREGADAS: se cuentan PERSONAS, no entregas (una entrega puede incluir varias personas).
+        # Cada solicitud con id_entrega es una persona que retiro; de ahi salen el menu y el sector
         entregadas = db.session.execute(
-            select(Entrega.id_tipo_comida, Entrega.id_menu, func.count(EntregasPersonas.id_personal))
-            .join(EntregasPersonas, EntregasPersonas.id_entrega == Entrega.id)
+            select(Solicitud.id_tipo_comida, Solicitud.id_menu, func.count())
+            .join(Entrega, Solicitud.id_entrega == Entrega.id)
             .where(*cond_entrega)
-            .group_by(Entrega.id_tipo_comida, Entrega.id_menu)
+            .group_by(Solicitud.id_tipo_comida, Solicitud.id_menu)
         ).all()
 
         # junto los dos resultados por (comida, menu): una combinacion puede estar en una consulta y no en la otra
