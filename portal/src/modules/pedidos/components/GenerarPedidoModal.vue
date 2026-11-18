@@ -5,7 +5,11 @@ import SelectorPersonal from './SelectorPersonal.vue'
 import SelectorResidentes from './SelectorResidentes.vue'
 
 // Comunicación con PedidosView.vue
-const emit = defineEmits(['cerrar'])
+const emit = defineEmits(['cerrar', 'creado'])
+
+
+const creandoPedido = ref(false)
+const errorCreacion = ref('')
 
 const { sectorId } = useUsuario()
 
@@ -35,6 +39,54 @@ const fechaMinima = computed(() => {
 
   return `${anio}-${mes}-${dia}`
 })
+
+
+/**
+ * Convierte una fecha de YYYY-MM-DD a DD-MM-YYYY.
+ */
+function convertirFecha(fecha) {
+  const [anio, mes, dia] = fecha.split('-')
+
+  return `${dia}-${mes}-${anio}`
+}
+
+
+
+/**
+ * Transforma las personas y sus comidas seleccionadas
+ * al formato esperado por validar_datos_pedido().
+ */
+function construirPayload() {
+  const payload = {
+    periodicidad: periodicidad.value,
+
+    fecha_inicio: convertirFecha(fechaInicio.value),
+    fecha_fin: convertirFecha(fechaFin.value),
+
+    personas_desayuno: [],
+    personas_almuerzo: [],
+    personas_merienda: [],
+    personas_cena: [],
+  }
+
+  // Recorremos todas las personas seleccionadas.
+  for (const persona of Object.values(personasSeleccionadas.value)) {
+
+    // Recorremos las comidas de cada persona.
+    for (const comida of persona.comidas) {
+
+      // Ejemplo: personas_almuerzo
+      const clave = `personas_${comida}`
+
+      // Agregamos el ID de la persona a la comida correspondiente.
+      payload[clave].push(persona.id)
+    }
+  }
+
+  return payload
+}
+
+
 
 
 /**
@@ -69,6 +121,8 @@ function alternarSeccion(seccion) {
  * Cierra el modal.
  */
 function cerrar() {
+  if (creandoPedido.value) return // Aunque el user presione esx o haga clicl fuera del modal durante la petición HTTP, np se cerrará hasta que termine.
+
   emit('cerrar')
 }
 
@@ -141,6 +195,59 @@ const cantidadComidas = computed(
 
 
 
+/**
+ * Valida el formulario y envía el pedido al backend.
+ */
+async function confirmarPedido() {
+
+  // Evitamos envíos duplicados.
+  if (creandoPedido.value) return
+
+  errorCreacion.value = ''
+
+  // Validaciones básicas del formulario.
+  if (!formularioValido.value) {
+    errorCreacion.value = 'Verificá las fechas y la periodicidad.'
+    return
+  }
+
+  if (fechaInicio.value < fechaMinima.value) {
+    errorCreacion.value = 'La fecha de inicio no puede ser anterior a hoy.'
+    return
+  }
+
+  if (cantidadComidas.value === 0) {
+    errorCreacion.value = 'Seleccioná al menos una comida para alguna persona.'
+    return
+  }
+
+  creandoPedido.value = true
+
+  try {
+    // Construimos el JSON que espera Flask.
+    const payload = construirPayload()
+
+    // Enviamos el pedido.
+    const respuesta = await crearPedido(payload)
+
+    // Avisamos a PedidosView que la creación fue exitosa.
+    emit('creado', respuesta)
+
+  } catch (err) {
+    // Mostramos el mensaje devuelto por nuestro cliente HTTP.
+    errorCreacion.value =
+      err?.detalle ??
+      err?.message ??
+      'No se pudo crear el pedido.'
+
+  } finally {
+    creandoPedido.value = false
+  }
+}
+
+
+
+
 
 /**
  * Permite cerrar el modal utilizando Escape.
@@ -206,7 +313,7 @@ onUnmounted(() => {
       </header>
 
       <!-- Formulario -->
-      <form class="formulario-pedido" @submit.prevent>
+      <form class="formulario-pedido" @submit.prevent="confirmarPedido"> <!-- Cdo el user presione el botón de tipo submit, Vue ejecutará nuestra fn sin recargar la página.-->
 
         <!-- Datos generales -->
         <section class="seccion-formulario">
@@ -358,27 +465,39 @@ onUnmounted(() => {
           </div>
         </section>
 
+
+
+        <div
+          v-if="errorCreacion"
+          class="error-creacion"
+          role="alert"
+        >
+          {{ errorCreacion }}
+        </div>
+
+
         <!-- Acciones -->
         <footer class="acciones-modal">
 
-          <button
+         <button
             type="button"
             class="boton boton-secundario"
+            :disabled="creandoPedido"
             @click="cerrar"
           >
             Cancelar
           </button>
 
-          <button
+          <<button
             type="submit"
             class="boton boton-confirmar"
             :disabled="
+              creandoPedido ||
               !formularioValido ||
-              cantidadPersonas === 0 ||
               cantidadComidas === 0
             "
           >
-            Confirmar pedido
+            {{ creandoPedido ? 'Creando pedido...' : 'Confirmar pedido' }}
           </button>
 
         </footer>
@@ -543,6 +662,20 @@ onUnmounted(() => {
   gap: 8px;
 }
 
+
+
+.error-creacion {
+  padding: 12px 16px;
+
+  border: 1px solid #ef9a9a;
+  border-radius: 8px;
+
+  background: #fff0f0;
+  color: #a52a2a;
+
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
 
 @media (max-width: 600px) {
   .modal-pedido {
