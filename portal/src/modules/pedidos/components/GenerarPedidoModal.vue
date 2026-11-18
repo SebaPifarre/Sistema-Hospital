@@ -488,7 +488,7 @@ onUnmounted(() => {
             Cancelar
           </button>
 
-          <<button
+          <button
             type="submit"
             class="boton boton-confirmar"
             :disabled="
