@@ -1,0 +1,329 @@
+<script setup>
+import { ref, onMounted } from 'vue'
+
+import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
+import { useUsuario } from '@/stores/useUsuario'
+
+import { obtenerPedidos } from '../services/pedidoService'
+
+// Datos del usuario autenticado.
+const { sector } = useUsuario()
+
+// Estado de la pantalla.
+const mostrarPedidos = ref(false)
+const cargandoPedidos = ref(false)
+const error = ref('')
+
+// Pedidos obtenidos desde Flask.
+const pedidos = ref([])
+
+// Paginación.
+const paginaActual = ref(1)
+const totalPaginas = ref(1)
+
+/**
+ * Consulta los pedidos del sector autenticado.
+ */
+async function cargarPedidos(pagina = 1) {
+  cargandoPedidos.value = true
+  error.value = ''
+
+  try {
+    const respuesta = await obtenerPedidos(pagina)
+
+    pedidos.value = respuesta.pedidos ?? []
+
+    paginaActual.value = respuesta.current_page ?? pagina
+    totalPaginas.value = respuesta.pages ?? 1
+
+  } catch (err) {
+    error.value =
+      err?.detalle ??
+      err?.message ??
+      'No se pudieron cargar los pedidos.'
+
+  } finally {
+    cargandoPedidos.value = false
+  }
+}
+
+
+/**
+ * Muestra u oculta el listado de pedidos.
+ */
+function alternarPedidos() {
+  mostrarPedidos.value = !mostrarPedidos.value
+
+  if (mostrarPedidos.value) {
+    cargarPedidos()
+  }
+}
+
+
+/**
+ * Da formato legible a una fecha.
+ */
+function formatearFecha(fecha) {
+  if (!fecha) return '—'
+
+  // Solamente YYYY-MM-DD.
+  const coincidencia = String(fecha).match(/^(\d{4})-(\d{2})-(\d{2})/)
+
+  if (!coincidencia) return fecha
+
+  const [, anio, mes, dia] = coincidencia
+
+  return `${dia}/${mes}/${anio}`
+}
+
+
+/**
+ * Abre el formulario de generación.
+ *
+ */
+function abrirGenerarPedido() {
+  
+}
+
+// No necesitamos cargar pedidos hasta que el user abra la sección "Ver pedidos".
+</script>
+
+<template>
+  <section class="pantalla-pedidos">
+
+    <!-- Encabezado -->
+    <EncabezadoPagina
+      icono="pedidos"
+      titulo="Gestión de pedidos"
+      :bajada="
+        sector
+          ? `Administración de pedidos de ${sector}`
+          : 'Administración de pedidos del sector'
+      "
+    />
+
+    <!-- Acciones -->
+    <div class="acciones-principales">
+
+      <button
+        type="button"
+        class="boton boton-generar"
+        @click="abrirGenerarPedido"
+      >
+        + Generar pedido
+      </button>
+
+      <button
+        type="button"
+        class="boton boton-secundario"
+        @click="alternarPedidos"
+      >
+        {{ mostrarPedidos ? 'Ocultar pedidos' : 'Ver pedidos' }}
+      </button>
+
+    </div>
+
+    <!-- Listado de pedidos -->
+    <section
+      v-if="mostrarPedidos"
+      class="tarjeta seccion-pedidos"
+    >
+
+      <div class="encabezado-listado">
+
+        <h2>Pedidos del sector</h2>
+
+        <button
+          type="button"
+          class="boton boton-secundario"
+          :disabled="cargandoPedidos"
+          @click="cargarPedidos(paginaActual)"
+        >
+          Actualizar
+        </button>
+
+      </div>
+
+      <!-- Cargando -->
+      <div v-if="cargandoPedidos" class="estado-listado">
+        <p>Cargando pedidos...</p>
+      </div>
+
+      <!-- Error -->
+      <div v-else-if="error" class="estado-listado">
+        <p class="aviso aviso-error">
+          {{ error }}
+        </p>
+
+        <button
+          type="button"
+          class="boton boton-secundario"
+          @click="cargarPedidos(paginaActual)"
+        >
+          Reintentar
+        </button>
+      </div>
+
+      <!-- Sin pedidos -->
+      <div v-else-if="pedidos.length === 0" class="estado-listado">
+        <p>Todavía no hay pedidos registrados en este sector.</p>
+      </div>
+
+      <!-- Tabla -->
+      <template v-else>
+
+        <div class="contenedor-tabla">
+          <table class="tabla-pedidos">
+
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fecha de inicio</th>
+                <th>Fecha de fin</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr v-for="pedido in pedidos" :key="pedido.id">
+                <td>{{ pedido.id }}</td>
+
+                <td>
+                  {{ formatearFecha(pedido.fecha_inicio) }}
+                </td>
+
+                <td>
+                  {{ formatearFecha(pedido.fecha_fin) }}
+                </td>
+
+                <td>
+                  {{ pedido.estado ?? '—' }}
+                </td>
+              </tr>
+            </tbody>
+
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="paginacion">
+
+          <button
+            type="button"
+            class="boton boton-secundario"
+            :disabled="paginaActual <= 1 || cargandoPedidos"
+            @click="cargarPedidos(paginaActual - 1)"
+          >
+            Anterior
+          </button>
+
+          <span>
+            Página {{ paginaActual }} de {{ totalPaginas }}
+          </span>
+
+          <button
+            type="button"
+            class="boton boton-secundario"
+            :disabled="paginaActual >= totalPaginas || cargandoPedidos"
+            @click="cargarPedidos(paginaActual + 1)"
+          >
+            Siguiente
+          </button>
+
+        </div>
+
+      </template>
+
+    </section>
+
+  </section>
+</template>
+
+<style scoped>
+.pantalla-pedidos {
+  width: min(100%, 1050px);
+  margin: 0 auto;
+}
+
+.acciones-principales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.boton-generar {
+  background-color: rgba(3, 201, 169);
+  color: white;
+  border: none;
+}
+
+.boton-generar:hover {
+  background-color: rgba(27, 163, 156);
+}
+
+.seccion-pedidos {
+  padding: 24px;
+}
+
+.encabezado-listado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.encabezado-listado h2 {
+  margin: 0;
+}
+
+.estado-listado {
+  padding: 20px 0;
+  color: var(--texto-suave);
+}
+
+.contenedor-tabla {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tabla-pedidos {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla-pedidos th,
+.tabla-pedidos td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--borde);
+}
+
+.tabla-pedidos th {
+  font-weight: 650;
+}
+
+.paginacion {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+@media (max-width: 600px) {
+  .encabezado-listado {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .seccion-pedidos {
+    padding: 16px;
+  }
+
+  .paginacion {
+    flex-wrap: wrap;
+  }
+}
+</style>
