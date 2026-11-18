@@ -1,7 +1,7 @@
 <script setup>
     /**
      * Confirmar la autorización (maqueta v3, página 34): antes de autorizar se ve cuántas
-     * solicitudes se pidieron y cuántas se autorizan, por comida y por menú.
+     * solicitudes se pidieron y cuántas se autorizan, por comida.
      *
      * No llama a la API: avisa "confirmar" o "volver" y la pantalla 13 hace el resto.
      * Mismo armado que los modales de Personal (fondo oscuro, role="dialog").
@@ -18,8 +18,6 @@
     })
     const emit = defineEmits(['confirmar', 'volver'])
 
-    const MENUS = ['General', 'Vegetariano', 'Celíaco']
-
     const dialogo = ref(null)
 
     const filas = computed(() =>
@@ -31,21 +29,10 @@
     const total = computed(() => contar(props.solicitudes))
 
     function contar(solicitudes) {
-        const autorizadas = solicitudes.filter((s) => props.marcadas.has(s.solicitud_id))
         return {
             pedidas: solicitudes.length,
-            autorizadas: autorizadas.length,
-            menus: MENUS.map((menu) => ({
-                menu,
-                pedidas: solicitudes.filter((s) => s.tipo_menu === menu).length,
-                autorizadas: autorizadas.filter((s) => s.tipo_menu === menu).length,
-            })),
+            autorizadas: solicitudes.filter((s) => props.marcadas.has(s.solicitud_id)).length,
         }
-    }
-
-    function diferencia(fila) {
-        const faltan = fila.pedidas - fila.autorizadas
-        return faltan > 0 ? `(−${faltan})` : ''
     }
 
     function volver() {
@@ -74,14 +61,13 @@
             <div class="desplazable">
                 <table class="totales">
                     <caption class="oculto">
-                        Pedidas y autorizadas por comida. Por menú: autorizadas sobre pedidas.
+                        Pedidas y autorizadas por comida.
                     </caption>
                     <thead>
                         <tr>
                             <th scope="col">Comida</th>
                             <th scope="col">Pedidas</th>
                             <th scope="col">Autorizadas</th>
-                            <th v-for="menu in MENUS" :key="menu" scope="col">{{ menu }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -99,11 +85,6 @@
                             <td>{{ fila.pedidas }}</td>
                             <td>
                                 <b>{{ fila.autorizadas }}</b>
-                                <span class="diferencia">{{ diferencia(fila) }}</span>
-                            </td>
-                            <td v-for="m in fila.menus" :key="m.menu">
-                                <b>{{ m.autorizadas }}</b
-                                >/{{ m.pedidas }}
                             </td>
                         </tr>
                     </tbody>
@@ -113,11 +94,6 @@
                             <td>{{ total.pedidas }}</td>
                             <td>
                                 <b class="total-autorizadas">{{ total.autorizadas }}</b>
-                                <span class="diferencia">{{ diferencia(total) }}</span>
-                            </td>
-                            <td v-for="m in total.menus" :key="m.menu">
-                                <b>{{ m.autorizadas }}</b
-                                >/{{ m.pedidas }}
                             </td>
                         </tr>
                     </tfoot>
@@ -158,7 +134,7 @@
 }
 
 .dialogo {
-    width: min(100%, 640px);
+    width: min(100%, 460px);
     max-height: calc(100dvh - 40px);
     overflow-y: auto;
     padding: 24px;
@@ -259,11 +235,6 @@
 }
 .comida-cena :deep(svg) {
     color: var(--cena);
-}
-
-.diferencia {
-    margin-left: 4px;
-    color: var(--texto-suave);
 }
 
 .total-autorizadas {
