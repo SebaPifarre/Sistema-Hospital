@@ -71,6 +71,19 @@ function nombreMenu(menuId) {
 }
 
 /**
+ * Devuelve una clase CSS según el tipo de menú.
+ */
+function claseMenu(menuId) {
+  const nombre = nombreMenu(menuId).trim().toLowerCase()
+
+  if (nombre === 'vegetariano') return 'menu-vegetariano'
+  if (nombre === 'general') return 'menu-general'
+  if (nombre === 'celíaco' || nombre === 'celiaco') return 'menu-celiaco'
+
+  return 'menu-desconocido'
+}
+
+/**
  * Comprueba si una persona está incluida en el pedido.
  */
 function estaSeleccionada(personaId) {
@@ -259,9 +272,61 @@ watch(
                 DNI: {{ persona.dni }}
               </p>
 
-              <p class="texto-suave">
-                Menú: {{ nombreMenu(persona.menu_id) }}
-              </p>
+              <div
+                class="etiqueta-menu"
+                :class="claseMenu(persona.menu_id)"
+                >
+                <!-- Vegetariano: hoja -->
+                <svg
+                    v-if="claseMenu(persona.menu_id) === 'menu-vegetariano'"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M20 4c-9 0-15 4-15 11a5 5 0 0 0 5 5c7 0 11-6 10-16Z" />
+                    <path d="M4 21c3-6 7-10 13-13" />
+                </svg>
+
+                <!-- General: tres líneas -->
+                <svg
+                    v-else-if="claseMenu(persona.menu_id) === 'menu-general'"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                >
+                    <path d="M4 6h16" />
+                    <path d="M4 12h16" />
+                    <path d="M4 18h16" />
+                </svg>
+
+                <!-- Celíaco: trigo tachado -->
+                <svg
+                    v-else-if="claseMenu(persona.menu_id) === 'menu-celiaco'"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 22V7" />
+                    <path d="M12 10C8 10 7 7 7 5c3 0 5 2 5 5Z" />
+                    <path d="M12 14c4 0 5-3 5-5-3 0-5 2-5 5Z" />
+                    <path d="M12 18c-4 0-5-3-5-5 3 0 5 2 5 5Z" />
+                    <path d="M12 8c3 0 4-3 4-5-3 0-4 2-4 5Z" />
+                    <path d="M3 3l18 18" />
+                </svg>
+
+                <span>{{ nombreMenu(persona.menu_id) }}</span>
+                </div>
             </div>
 
             <button
@@ -372,6 +437,58 @@ watch(
 .mensaje-error {
   color: #b42318;
 }
+
+
+/* Estilo base para los tipos de menú */
+.etiqueta-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  width: fit-content;
+  padding: 6px 12px;
+  margin-top: 8px;
+
+  border-radius: 20px;
+
+  font-size: 0.85rem;
+  font-weight: 600; /* Seminegrita */
+
+  line-height: 1.2;
+}
+
+/* Tamaño de los íconos */
+.etiqueta-menu svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* Vegetariano */
+.menu-vegetariano {
+  background-color: #44e9b9;
+  color: #064c3a;
+}
+
+/* General */
+.menu-general {
+  background-color: #901050;
+  color: #ffffff;
+}
+
+/* Celíaco */
+.menu-celiaco {
+  background-color: #edeb6e;
+  color: #595500;
+}
+
+/* Para cualquier menú no reconocido */
+.menu-desconocido {
+  background-color: #e5e7eb;
+  color: #374151;
+}
+
+
 
 @media (max-width: 600px) {
   .informacion-persona {
