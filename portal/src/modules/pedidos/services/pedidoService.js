@@ -31,13 +31,15 @@ export async function obtenerPedidoPorId(pedidoId) {
 }
 
 /**
- * Crea uno o más pedidos a partir de los datos del formulario.
+ * Envía un pedido al backend.
  *
- * @param {Object} datos Datos del pedido.
- * @returns {Promise<Object>} Resultado de la creación.
+ * Los errores se mostrarán dentro del modal, por eso
+ * evitamos que el interceptor muestre un aviso duplicado.
  */
 export async function crearPedido(datos) {
-  const { data } = await cliente.post('/requests', datos)
+  const { data } = await cliente.post('/requests', datos, {
+    sinAviso: true,
+  })
 
   return data
 }
