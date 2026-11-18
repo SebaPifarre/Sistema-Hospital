@@ -120,6 +120,26 @@ function asignarComidaTodos({ personas, comida }) {
 
 
 
+/**
+ * Cantidad de personas seleccionadas.
+ */
+const cantidadPersonas = computed(
+  () => Object.keys(personasSeleccionadas.value).length
+)
+
+/**
+ * Cantidad de comidas seleccionadas entre todas las personas.
+ */
+const cantidadComidas = computed(
+  () =>
+    Object.values(personasSeleccionadas.value).reduce(
+      (total, persona) => total + persona.comidas.length,
+      0
+    )
+)
+
+
+
 
 /**
  * Permite cerrar el modal utilizando Escape.
@@ -293,11 +313,16 @@ onUnmounted(() => {
             v-if="seccionActiva === 'personal'"
             class="contenedor-selector"
           >
-            <h4>Personal del sector</h4>
+            <SelectorPersonal
+              v-if="sectorId != null"
+              :sector-id="sectorId"
+              :personas-seleccionadas="personasSeleccionadas" 
+              @actualizar-persona="actualizarPersona"
+              @asignar-comida-todos="asignarComidaTodos"
+            />
 
-            <p class="texto-suave">
-              Acá aparecerá el listado de personal fijo
-              activo del sector.
+            <p v-else class="aviso-error">
+              No tenés un sector asignado.
             </p>
           </div>
 
@@ -321,11 +346,17 @@ onUnmounted(() => {
 
           <h3>Resumen</h3>
 
-          <p>
-            Personas seleccionadas:
-            <strong>{{ personasSeleccionadas.length }}</strong>
-          </p>
+          <div class="resumen-pedido">
+            <p>
+              Personas seleccionadas:
+              <strong>{{ cantidadPersonas }}</strong>
+            </p>
 
+            <p>
+              Comidas seleccionadas:
+              <strong>{{ cantidadComidas }}</strong>
+            </p>
+          </div>
         </section>
 
         <!-- Acciones -->
@@ -339,13 +370,13 @@ onUnmounted(() => {
             Cancelar
           </button>
 
-          <!-- Soon -->
           <button
             type="submit"
             class="boton boton-confirmar"
             :disabled="
               !formularioValido ||
-              personasSeleccionadas.length === 0
+              cantidadPersonas === 0 ||
+              cantidadComidas === 0
             "
           >
             Confirmar pedido
@@ -505,6 +536,14 @@ onUnmounted(() => {
   color: #d9534f;
   font-size: 0.9rem;
 }
+
+
+.resumen-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 
 @media (max-width: 600px) {
   .modal-pedido {
