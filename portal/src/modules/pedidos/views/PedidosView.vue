@@ -257,6 +257,7 @@ async function pedidoCreado() {
     <GenerarPedidoModal
         v-if="mostrarModalPedido"
         @cerrar="mostrarModalPedido = false"
+        @creado="pedidoCreado"
         />
 
   </section>
