@@ -89,6 +89,9 @@ def create_app(env='development', static_folder="../../static"):
          #Dejar pasar los archivos estáticos (CSS, JS, imágenes) 
         if request.endpoint and 'static' in request.endpoint:
             return None
+        # La API responde con JSON desde controlar_mantenimiento(); no devolver HTML aquÃ­.
+        if request.path.startswith("/api/"):
+            return None
         servicio = ConfiguracionesService()
         config = servicio.obtener_config()
         
@@ -112,7 +115,7 @@ def create_app(env='development', static_folder="../../static"):
        if not request.path.startswith("/api/"):
           return None
 
-       if request.path == "/api/configuration" and request.method == "GET":
+       if request.path == "/api/configuracion/" and request.method == "GET":
           return None
 
        if request.method == "OPTIONS":

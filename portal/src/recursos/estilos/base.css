@@ -35,6 +35,15 @@
   --merienda: #4e9532;
   --cena: #5457c2;
 
+  /* menús y series de gráficos */
+  --vegetariano: #3a8a3a;
+  --vegetariano-fondo: #e2f1df;
+  --celiaco: #8a3da2;
+  --celiaco-fondo: #f2e5f7;
+  --graf-pedidas: #b8d6e3;
+  --graf-autorizadas: #3e9bc0;
+  --graf-entregadas: #0d2a47;
+
   /* estados (pastillas) */
   --revisar: #1a86ae;
   --revisar-fondo: #dbeef6;
@@ -78,6 +87,14 @@
   --rechazado-fondo: #4a1f1c;
   --excepcion: #f2c26b;
   --excepcion-fondo: #4a3613;
+
+  --vegetariano: #73c873;
+  --vegetariano-fondo: #16361a;
+  --celiaco: #cc92e4;
+  --celiaco-fondo: #2f1a3a;
+  --graf-pedidas: #2c4d66;
+  --graf-autorizadas: #3e9bc0;
+  --graf-entregadas: #a9e0f2;
 
   --sombra: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
   --sombra-boton: 0 1px 1px rgb(0 0 0 / 30%), 0 4px 10px rgb(0 0 0 / 30%);

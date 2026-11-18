@@ -28,7 +28,13 @@ export function protegerRutas(router) {
     if (!auth.logueado && !destino.meta.publica) {
       try {
         await auth.cargarUsuario()
-      } catch {
+      } catch(error) {
+        if (error?.codigo === 'maintenance_mode') {
+          return {
+            name: 'mantenimiento',
+            query: { mensaje: error.detalle },
+          }
+        }
         return { name: 'login', query: { volver: destino.fullPath } }
       }
     }

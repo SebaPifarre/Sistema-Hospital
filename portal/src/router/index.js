@@ -11,6 +11,7 @@ import { protegerRutas } from './guards'
 import LayoutPrincipal from '@/layouts/LayoutPrincipal.vue'
 import HomeView from '@/views/HomeView.vue'
 import rutasCupos from  '@/modules/cupos/rutas'
+import rutasReportes from '@/modules/reportes/rutas'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,6 +20,12 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
+      meta: { publica: true },
+    },
+    {
+      path: '/mantenimiento',
+      name: 'mantenimiento',
+      component: () => import('@/views/Mantenimientoview.vue'),
       meta: { publica: true },
     },
     {
@@ -38,8 +45,8 @@ const router = createRouter({
           name: 'acceso-denegado',
           component: () => import('@/views/AccesoDenegadoView.vue'),
         },
-        // ...rutasPedidos, ...rutasAutorizacion, ...rutasEntregas, ...rutasReportes
         ...rutasCupos,
+        ...rutasReportes,
       ],
     },
   ],

@@ -22,24 +22,35 @@ class ResumenService:
     de solicitudes y autorizaciones de comidas, aplicando filtros y 
     restricciones de seguridad por rol.
     """
-    # Los filtros llegan como ids (request.args.get(..., type=int)), así que se busca por id.
-    # Son staticmethod porque los validadores los llaman desde una instancia y no usan self.
+    @staticmethod
+    def existe_comida(tipo_comida):
+        if isinstance(tipo_comida, int):
+            res = db.session.execute(select(TipoDeComida.id).where(TipoDeComida.id == tipo_comida)).first()
+        else:
+            res = db.session.execute(select(TipoDeComida).where(func.lower(TipoDeComida.tipo)==func.lower(str(tipo_comida)))).first()
+        if res:
+            return True;
+        return False;
 
     @staticmethod
-    def existe_comida(tipo_comida: int) -> bool:
-        """Indica si existe el tipo de comida con ese id."""
-        return db.session.get(TipoDeComida, tipo_comida) is not None
+    def existe_menu(tipo_menu):
+            if isinstance(tipo_menu, int):
+                res = db.session.execute(select(Menu.id).where(Menu.id == tipo_menu)).first()
+            else:
+                res=db.session.execute(select(Menu).where(func.lower(Menu.name)==func.lower(str(tipo_menu)))).first();
+            if res:
+                return True;
+            return False;
 
     @staticmethod
-    def existe_menu(tipo_menu: int) -> bool:
-        """Indica si existe el menú con ese id."""
-        return db.session.get(Menu, tipo_menu) is not None
-
-    @staticmethod
-    def existe_sector(sector: int) -> bool:
-        """Indica si existe el sector con ese id y no está borrado."""
-        encontrado = db.session.get(Sector, sector)
-        return encontrado is not None and not encontrado.borrado_logico
+    def existe_sector(sector):
+            if isinstance(sector, int):
+                res = db.session.execute(select(Sector.id).where(Sector.id == sector)).first()
+            else:
+                res=db.session.execute(select(Sector).where(func.lower(Sector.nombre)==func.lower(str(sector)))).first();
+            if res:
+                return True;
+            return False;
 
 
     def _verificar_sector_jefe(self, usuario_id, sector_id):
@@ -266,7 +277,7 @@ class ResumenService:
 
         total_solicitudes = func.count(Solicitud.id).label('comidas')
         total_autorizadas = func.count(
-            case((Estado.nombre == 'autorizado', Solicitud.id), else_=None)
+            case((func.lower(Estado.nombre) == 'autorizado', Solicitud.id), else_=None)
         ).label('autorizados')
 
         conteos_categoria = self._conteos_categoria()
