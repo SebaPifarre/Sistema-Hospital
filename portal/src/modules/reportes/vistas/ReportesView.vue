@@ -19,11 +19,9 @@ const AGRUPACIONES = [
   { id: 'tipo_solicitud', nombre: 'Tipo de solicitud' },
 ]
 const CONDICIONES = [
-  { id: 'todas', nombre: 'Todas las condiciones' },
+  { id: 'todas', nombre: 'Todas' },
   { id: 'regulares', nombre: 'Regulares' },
   { id: 'excepciones', nombre: 'Excepciones' },
-  { id: 'residentes', nombre: 'Residentes' },
-  { id: 'otros', nombre: 'Otros' },
 ]
 
 const filtros = reactive({
