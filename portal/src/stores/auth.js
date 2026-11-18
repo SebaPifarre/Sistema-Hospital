@@ -6,9 +6,14 @@
  * el usuario usan useUsuario().
  *
  * El token no se guarda acá: viaja en una cookie HttpOnly que JavaScript no puede
- * leer. Solo se guardan los datos del usuario, que vienen de GET /api/auth/me. Al
- * recargar la página el store queda vacío, pero la cookie sigue y cargarUsuario()
- * los recupera.
+ * leer. Solo se guardan los datos del usuario y el token CSRF, que vienen de
+ * GET /api/auth/me. Al recargar la página el store queda vacío, pero la cookie sigue
+ * y cargarUsuario() los recupera.
+ *
+ * El token CSRF se guarda en memoria y no se lee de la cookie csrf_access_token
+ * porque en producción la API está en otro dominio que el portal, y JavaScript no
+ * puede leer las cookies de otro dominio. El cliente HTTP lo manda en el header
+ * X-CSRF-TOKEN.
  */
 import { defineStore } from 'pinia'
 import cliente from '@/api/cliente'
@@ -17,6 +22,7 @@ import { desactivarSeleccionAutomatica } from '@/composables/useBotonGoogle'
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     usuario: null, // { id, nombre, apellido, email, rol, sector_id, sector }
+    csrfToken: null, // va en el header X-CSRF-TOKEN de los requests que modifican datos
   }),
 
   getters: {
@@ -68,14 +74,23 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /**
-     * Pide los datos del usuario de la sesión actual y los guarda en el store.
+     * Pide los datos del usuario de la sesión actual y los guarda en el store, junto
+     * con el token CSRF de la sesión.
      *
      * @returns {Promise<void>}
-     * @throws {{status: number, detalle: string}} 401 si no hay sesión válida.
+     * @throws {{status: number, detalle: string}} 401 si no hay sesión válida; status 0
+     *   si la respuesta no trae un usuario.
      */
     async cargarUsuario() {
       const { data } = await cliente.get('/auth/me', { sinAviso: true }) // sin sesión, el guard lleva al login
+      // si la respuesta no es un usuario (por ejemplo, el index.html cuando la URL de la API está mal
+      // configurada), no hay sesión: sin este control usuario quedaba undefined y logueado en true
+      if (!data?.data?.rol) {
+        this.limpiar()
+        throw { status: 0, detalle: 'No se pudo conectar con el servidor', campo: null }
+      }
       this.usuario = data.data
+      this.csrfToken = data.csrf_token ?? null
     },
 
     /**
@@ -105,6 +120,7 @@ export const useAuthStore = defineStore('auth', {
      */
     limpiar() {
       this.usuario = null
+      this.csrfToken = null
     },
   },
 })
