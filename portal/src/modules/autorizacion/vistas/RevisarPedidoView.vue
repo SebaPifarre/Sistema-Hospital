@@ -51,10 +51,16 @@
         return `${pedido.value.sector}, ${cuando}`
     })
 
-    const resumen = computed(
-        () =>
-            `${solicitudes.value.length} solicitudes · ${excepciones.value} excepciones · modificado ${fechaHora(pedido.value.ultima_modificacion)}`,
-    )
+    // "8 solicitudes · 1 excepción · modificado 18/11 19:45"
+    const resumen = computed(() => {
+        const cantidad = solicitudes.value.length
+        const exc = excepciones.value
+        return [
+            `${cantidad} ${cantidad === 1 ? 'solicitud' : 'solicitudes'}`,
+            `${exc} ${exc === 1 ? 'excepción' : 'excepciones'}`,
+            `modificado ${fechaHora(pedido.value.ultima_modificacion)}`,
+        ].join(' · ')
+    })
 
     // la grilla: un bloque por día (hoy el backend todavía puede crear pedidos de varios días),
     // y en cada día una fila por persona con la solicitud de cada comida

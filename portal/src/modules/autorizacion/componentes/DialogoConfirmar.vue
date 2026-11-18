@@ -11,9 +11,9 @@
     import { COMIDAS } from '@/utils/comidas'
 
     const props = defineProps({
-        titulo: { type: String, required: true }, // "Laboratorio, jueves 19 de noviembre"
-        solicitudes: { type: Array, required: true }, // todas las del pedido
-        marcadas: { type: Set, required: true }, // solicitud_id de las que se autorizan
+        titulo: { type: String, required: true },
+        solicitudes: { type: Array, required: true },
+        marcadas: { type: Set, required: true },
         enviando: { type: Boolean, default: false },
     })
     const emit = defineEmits(['confirmar', 'volver'])
@@ -22,7 +22,6 @@
 
     const dialogo = ref(null)
 
-    // una fila por comida: { comida, pedidas, autorizadas, menus: [...] }
     const filas = computed(() =>
         COMIDAS.map((comida) => ({
             comida,
@@ -31,7 +30,6 @@
     )
     const total = computed(() => contar(props.solicitudes))
 
-    // de una lista de solicitudes: cuántas se pidieron y cuántas se autorizan, en total y por menú
     function contar(solicitudes) {
         const autorizadas = solicitudes.filter((s) => props.marcadas.has(s.solicitud_id))
         return {
@@ -45,7 +43,6 @@
         }
     }
 
-    // "(−2)" si se autorizan menos de las que se pidieron
     function diferencia(fila) {
         const faltan = fila.pedidas - fila.autorizadas
         return faltan > 0 ? `(−${faltan})` : ''
@@ -55,7 +52,6 @@
         if (!props.enviando) emit('volver')
     }
 
-    // al abrir, el foco pasa al diálogo: así el teclado y el lector de pantalla quedan adentro
     onMounted(() => dialogo.value.focus())
 </script>
 
@@ -290,8 +286,6 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
-
-/* ---------- celular ---------- */
 
 @media (max-width: 767px) {
     .fondo-modal {
