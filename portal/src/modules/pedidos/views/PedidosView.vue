@@ -6,8 +6,14 @@ import { useUsuario } from '@/stores/useUsuario'
 import GenerarPedidoModal from '../components/GenerarPedidoModal.vue'
 
 import { obtenerPedidos } from '../services/pedidoService'
+import FiltrosPedidos from '../components/FiltrosPedidos.vue'
 
-const mostrarModalPedido = ref(false)
+
+
+const filtrosActivos = ref({})
+
+
+const mostrarModalPedido = ref(false) // rep los filtros que el user ya aplicó.
 
 // Datos del usuario autenticado.
 const { sector } = useUsuario()
@@ -32,7 +38,7 @@ async function cargarPedidos(pagina = 1) {
   error.value = ''
 
   try {
-    const respuesta = await obtenerPedidos(pagina)
+    const respuesta = await obtenerPedidos(pagina, filtrosActivos.value)
 
     pedidos.value = respuesta.pedidos ?? []
 
