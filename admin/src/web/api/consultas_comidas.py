@@ -22,6 +22,37 @@ servicio= ComidasService()
 
 
 
+def formatear_comida(solicitud, personal):
+    """
+    Arma la salida de una solicitud de comida para los listados de la API.
+
+    La usan GET /authorized-meals y GET /meal-requests, para que las dos respondan igual.
+
+    Args:
+        solicitud (Solicitud): La solicitud de comida.
+        personal (Personal): La persona a la que pertenece.
+
+    Returns:
+        dict: fecha de retiro, tipo de comida, estado de la solicitud, si ya fue entregada,
+        sector, menú y datos de la persona (con su person_id).
+    """
+    return {
+        "fecha_retiro": solicitud.fecha_para_retiro,
+        "tipo_comida": solicitud.id_tipo_comida,
+        "estado": solicitud.estado.nombre.lower(),
+        "ya_entregada": solicitud.id_entrega is not None,
+        "sector_id": solicitud.id_sector,
+        "menu": {"id": solicitud.menu.id, "nombre": solicitud.menu.name},
+        "persona": {
+            "id": personal.id,    # person_id, necesario para registrar la entrega (POST /deliveries)
+            "dni": personal.dni,
+            "nombre": personal.nombre,
+            "apellido": personal.apellido,
+            "sector_id": personal.sector_id,
+        },
+    }
+
+
 @bp.get('/')
 @requiere_permiso_api('comida_show')
 def consultar_comidas():
@@ -74,21 +105,7 @@ def consultar_comidas():
     # Formatear la salida
     items_formateados = []
     for Solicitud, Personal in resultados:
-        items_formateados.append({
-            "fecha_retiro": Solicitud.fecha_para_retiro, 
-            "tipo_comida": Solicitud.id_tipo_comida, 
-            "estado": 'autorizado',
-            "ya_entregada": Solicitud.id_entrega is not None,
-            "sector_id": Solicitud.id_sector,
-            "menu": {"id": Solicitud.menu.id, "nombre": Solicitud.menu.name},
-            "persona": {
-                "id": Personal.id,    # person_id, necesario para registrar la entrega (POST /deliveries)
-                "dni": Personal.dni,
-                "nombre": Personal.nombre,
-                "apellido": Personal.apellido,
-                "sector_id": Personal.sector_id
-            }
-        })
+        items_formateados.append(formatear_comida(Solicitud, Personal))
 
         # Prepara el diccionario global de PaginatedComidasSchema
     datos_a_serializar = {

@@ -16,11 +16,23 @@ class ComidasService:
         """
         Obtiene un listado paginado de solicitudes de comidas autorizadas según diversos filtros.
 
+        Es buscar_solicitudes limitada al estado 'autorizado': los argumentos y el resultado
+        son los mismos.
+        """
+        return self.buscar_solicitudes(("autorizado",), fecha_desde, fecha_hasta, dni, nya, sector,
+                                       tipo_comida, pagina, por_page, formato)
+
+    def buscar_solicitudes(self, estados, fecha_desde, fecha_hasta, dni, nya, sector, tipo_comida, pagina:int, por_page:int, formato="json"):
+        """
+        Obtiene un listado paginado de solicitudes de comidas, en cualquiera de sus estados.
+
         Permite filtrar los resultados por fecha de retiro, documento (DNI), 
         nombre o apellido de la persona, sector o tipo de comida y aplica
         paginación sobre los resultados obtenidos.
 
         Args:
+            estados (tuple[str] | None): Nombres de los estados a incluir ('confirmado',
+                'autorizado', 'rechazado'). None incluye todos.
             fecha (str | date, optional): Fecha de retiro para filtrar las solicitudes.
             dni (int , optional): Número de documento de la persona.
             nya (str, optional): Nombre o apellido para búsqueda parcial e insensible a mayúsculas.
@@ -34,7 +46,9 @@ class ComidasService:
                 - resultados (list): Lista de tuplas con las solicitudes y el personal correspondiente.
                 - total (int): Cantidad total de registros que coinciden con los filtros.
         """
-        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Solicitud.id_sector == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
+        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Solicitud.id_sector == Sector.id).where(Solicitud.borrado_logico == False)
+        if estados:
+            query = query.where(func.lower(Estado.nombre).in_(estados))
 
         if fecha_desde and fecha_hasta:
             if isinstance(fecha_desde, str):
