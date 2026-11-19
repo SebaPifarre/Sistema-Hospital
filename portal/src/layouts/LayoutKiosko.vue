@@ -2,164 +2,277 @@
 /**
  * Layout del kiosco del Sector Comedor (tablet, solo con el tacto).
  *
- * Pantalla completa, sin menú de navegación ni opciones ajenas a la entrega: solo el
- * nombre de la pantalla, la fecha y la hora, y un acceso discreto (☰) para cerrar
- * sesión. Debajo va la pantalla de la ruta (RouterView).
+ * Pantalla completa, sin menú de navegación. La barra
+ * celeste lleva el logo y quién atiende, la comida en curso en el centro (sobre el arco
+ * del día), si hay conexión con la API, el reloj y el botón de la esquina que abre el
+ * turno. Si se cae la conexión, aparece una banda roja y la pantalla deshabilita las
+ * acciones. Debajo va la pantalla de la ruta (RouterView).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import IconoLinea from '@/componentes/IconoLinea.vue'
+import { useUsuario } from '@/stores/useUsuario'
 import logo from '@/recursos/imagenes/logo-hospital.png'
+import { useKioscoStore } from '@/modules/entregas/useKiosco'
+import { useConexion } from '@/modules/entregas/useConexion'
+import MiniArco from '@/modules/entregas/componentes/MiniArco.vue'
+import PanelTurno from '@/modules/entregas/componentes/PanelTurno.vue'
 
-const router = useRouter()
-const auth = useAuthStore()
-const menuAbierto = ref(false)
-const cerrando = ref(false)
+const kiosco = useKioscoStore()
+const { nombre, apellido } = useUsuario()
 
-// fecha (dd/mm/aaaa) y hora, que se actualizan solas
-const ahora = ref(new Date())
-let reloj = null
-onMounted(() => {
-  reloj = setInterval(() => (ahora.value = new Date()), 30_000)
-})
-onBeforeUnmount(() => clearInterval(reloj))
+useConexion()
+onMounted(() => kiosco.iniciar())
+onBeforeUnmount(() => kiosco.detener())
 
-const fecha = computed(() =>
-  ahora.value.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+const reloj = computed(() =>
+  kiosco.ahora.toLocaleTimeString('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }),
 )
-const hora = computed(() =>
-  ahora.value.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
-)
-
-/** Cierra la sesión (aunque el servidor falle, se cierra la local) y va al login. */
-async function cerrarSesion() {
-  if (cerrando.value) return
-  cerrando.value = true
-  await auth.logout()
-  router.push({ name: 'login' })
-}
 </script>
 
 <template>
   <div class="kiosco">
     <header class="barra">
       <div class="marca">
-        <img :src="logo" alt="" class="logo" />
-        <strong>Entrega de comidas</strong>
+        <img :src="logo" alt="Hospital Sor María Ludovica" class="logo" />
+        <div class="marca-texto">
+          <strong>Comedor</strong>
+          <span>Atiende {{ nombre }} {{ apellido }}</span>
+        </div>
       </div>
-      <span class="reloj">{{ fecha }} · {{ hora }}</span>
-      <div class="acceso">
+
+      <div class="comida" role="status" aria-live="polite">
+        <MiniArco :activa="kiosco.comidaId" />
+        <div class="comida-texto">
+          <strong class="comida-nombre">{{ kiosco.comida?.nombre }}</strong>
+          <span class="comida-hasta numeros">hasta las {{ kiosco.comida?.hasta }}</span>
+          <span v-if="kiosco.esManual" class="comida-manual">Elegida a mano</span>
+        </div>
+      </div>
+
+      <div class="derecha">
+        <span class="conexion" :class="{ sin: !kiosco.enLinea }" role="status">
+          <span class="punto" aria-hidden="true" />
+          {{ kiosco.enLinea ? 'En línea' : 'Sin conexión' }}
+        </span>
+        <time class="reloj numeros">{{ reloj }}</time>
         <button
           type="button"
-          class="boton-menu"
-          :aria-expanded="menuAbierto"
-          aria-controls="menu-kiosco"
-          aria-label="Menú"
-          @click="menuAbierto = !menuAbierto"
+          class="mas"
+          aria-label="Abrir el turno y las opciones"
+          aria-haspopup="dialog"
+          @click="kiosco.turnoAbierto = true"
         >
-          <span aria-hidden="true">☰</span>
+          <IconoLinea nombre="mas" :tamano="26" />
         </button>
-        <ul v-if="menuAbierto" id="menu-kiosco" class="menu">
-          <li>
-            <button type="button" :disabled="cerrando" @click="cerrarSesion">Cerrar sesión</button>
-          </li>
-        </ul>
       </div>
     </header>
+
+    <div>
+      <p v-if="!kiosco.enLinea" class="banda" role="alert">
+        <IconoLinea nombre="sin-conexion" :tamano="20" />
+        Se perdió la conexión con el servidor. Reintentamos solos; mientras tanto no se pueden
+        buscar personas ni registrar entregas.
+      </p>
+    </div>
+
     <main class="contenido">
       <router-view />
     </main>
+
+    <PanelTurno v-if="kiosco.turnoAbierto" />
   </div>
 </template>
 
 <style scoped>
 .kiosco {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--fondo);
 }
 
 .barra {
   display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 10px 20px;
+  min-height: 86px;
+  padding: 12px 24px;
   color: var(--barra-texto);
-  background: linear-gradient(180deg, var(--barra), var(--barra-2));
+  background: linear-gradient(100deg, var(--barra) 0%, var(--barra-2) 100%);
+  box-shadow:
+    0 1px 0 rgb(13 42 71 / 12%),
+    0 10px 24px -16px rgb(13 42 71 / 55%);
 }
 
 .marca {
   display: flex;
+  gap: 14px;
   align-items: center;
-  gap: 12px;
-  font-size: 1.2rem;
 }
 
 .logo {
-  height: 40px;
+  height: 56px;
+}
+
+.marca-texto {
+  display: grid;
+  padding-left: 14px;
+  border-left: 1.5px solid rgb(13 42 71 / 25%);
+}
+
+.marca-texto strong {
+  font-size: 16px;
+  font-stretch: 118%;
+  font-weight: 760;
+}
+
+.marca-texto span {
+  font-size: 12.5px;
+  opacity: 0.8;
+}
+
+.comida {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 64px;
+  padding: 6px 18px 6px 8px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 18px -10px rgb(13 42 71 / 60%);
+}
+
+.comida-texto {
+  display: grid;
+}
+
+.comida-nombre {
+  font-size: 21px;
+  font-stretch: 118%;
+  font-weight: 760;
+  line-height: 1.1;
+  color: var(--tinta);
+}
+
+.comida-hasta {
+  font-size: 13.5px;
+  color: var(--barra-texto-suave);
+}
+
+.comida-manual {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #8a4d00;
+}
+
+.derecha {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.conexion {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--tinta);
+  background: #fff;
+  border-radius: 999px;
+}
+
+.punto {
+  width: 9px;
+  height: 9px;
+  background: var(--autorizado-solido);
+  border-radius: 50%;
+  animation: pulso 2.2s ease-out infinite;
+}
+
+.conexion.sin {
+  color: #fff;
+  background: var(--rechazado-solido);
+}
+
+.conexion.sin .punto {
+  background: #fff;
+  animation: none;
 }
 
 .reloj {
-  font-size: 1.15rem;
-  font-weight: 650;
+  font-size: 30px;
+  font-stretch: 112%;
+  font-weight: 760;
+  color: var(--tinta);
 }
 
-.acceso {
-  position: relative;
-}
-
-.boton-menu {
-  min-width: 48px;
-  min-height: 48px;
-  font-size: 1.5rem;
-  color: inherit;
-  background: transparent;
-  border: 1.5px solid currentcolor;
-  border-radius: var(--radio-chico);
+.mas {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  color: var(--tinta);
   cursor: pointer;
-}
-
-.menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 10;
-  min-width: 220px;
-  margin: 0;
-  padding: 8px;
-  list-style: none;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-chico);
-  box-shadow: var(--sombra);
-}
-
-.menu button {
-  width: 100%;
-  min-height: 52px;
-  padding: 0 16px;
-  font: inherit;
-  font-size: 1.1rem;
-  text-align: left;
-  color: var(--texto);
-  background: transparent;
+  touch-action: manipulation;
+  background: rgb(255 255 255 / 90%);
   border: 0;
-  border-radius: var(--radio-chico);
-  cursor: pointer;
+  border-radius: 14px;
+  place-items: center;
 }
 
-.menu button:hover:not(:disabled) {
-  background: var(--hundido);
+.mas:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.banda {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 12px 24px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--rechazado-solido);
 }
 
 .contenido {
-  flex: 1;
-  padding: 20px 16px 32px;
+  min-height: 0;
+}
+
+@keyframes pulso {
+  0% {
+    box-shadow: 0 0 0 0 rgb(29 135 87 / 50%);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgb(29 135 87 / 0%);
+  }
+}
+
+/* tablet vertical y pantallas chicas: la comida en curso ocupa todo el ancho de la barra */
+@media (width <= 900px) and (orientation: portrait), (width <= 760px) {
+  .comida {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .reloj {
+    font-size: 24px;
+  }
 }
 
 @media (width <= 600px) {
-  .reloj {
+  .marca-texto span {
     display: none;
   }
 }

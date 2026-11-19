@@ -1,0 +1,115 @@
+/**
+ * Estado compartido del kiosco: el reloj, la comida en curso (o la elegida a mano), los
+ * catálogos que usa y si hay conexión con la API.
+ *
+ * Lo comparten el layout (barra, turno) y la pantalla de entrega. El retiro en curso
+ * (las personas elegidas) no está acá: es de la pantalla y se descarta al salir.
+ */
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { listarSectores, listarTiposComida } from '@/api/catalogos'
+import { COMIDAS } from '@/utils/comidas'
+import { comidaEnCurso } from './comidaEnCurso'
+
+const MS_RELOJ = 15_000
+
+export const useKioscoStore = defineStore('kiosco', () => {
+  const ahora = ref(new Date())
+  const comidaManual = ref(null) // id de la comida elegida a mano, o null (la automática)
+  const tipos = ref([]) // tipos de comida de la API: [{ id, nombre }]
+  const sectores = ref([]) // sectores de la API: [{ id, nombre, ... }]
+  const enLinea = ref(true)
+  const turnoAbierto = ref(false)
+  let reloj = null
+
+  const enCurso = computed(() => comidaEnCurso(ahora.value))
+  const comidaId = computed(() => comidaManual.value ?? enCurso.value)
+  const esManual = computed(
+    () => comidaManual.value !== null && comidaManual.value !== enCurso.value,
+  )
+
+  // COMIDAS + el id que tiene cada una en la API (se relacionan por el nombre)
+  const comidas = computed(() =>
+    COMIDAS.map((comida) => ({
+      ...comida,
+      idApi:
+        tipos.value.find((t) => normalizar(t.nombre) === normalizar(comida.nombre))?.id ?? null,
+    })),
+  )
+  const comida = computed(() => comidas.value.find((c) => c.id === comidaId.value))
+
+  /**
+   * Pasa un texto a minúsculas y sin tildes, para comparar nombres.
+   *
+   * @param {string} texto - texto a normalizar.
+   * @returns {string} el texto normalizado.
+   */
+  function normalizar(texto) {
+    return texto
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+  }
+
+  /**
+   * Nombre de un sector a partir de su id.
+   *
+   * @param {number|null} id - id del sector.
+   * @returns {string|null} el nombre, o null si no se conoce.
+   */
+  function nombreDeSector(id) {
+    return sectores.value.find((s) => s.id === id)?.nombre ?? null
+  }
+
+  /** Elige la comida a mano; elegir la que ya corresponde a la hora vuelve a la automática. */
+  function elegirComida(id) {
+    comidaManual.value = id === enCurso.value ? null : id
+  }
+
+  function volverALaAutomatica() {
+    comidaManual.value = null
+  }
+
+  async function cargarCatalogos() {
+    try {
+      const [tiposApi, sectoresApi] = await Promise.all([listarTiposComida(), listarSectores()])
+      tipos.value = tiposApi
+      sectores.value = sectoresApi
+    } catch {
+      // el cliente HTTP ya mostró el aviso; sin los tipos de comida no se puede entregar
+    }
+  }
+
+  /** Arranca el reloj y carga los catálogos. Se llama al montar el layout. */
+  function iniciar() {
+    ahora.value = new Date()
+    reloj = setInterval(() => (ahora.value = new Date()), MS_RELOJ)
+    cargarCatalogos()
+  }
+
+  /** Detiene el reloj. Se llama al desmontar el layout. */
+  function detener() {
+    clearInterval(reloj)
+    reloj = null
+  }
+
+  return {
+    ahora,
+    comidaManual,
+    tipos,
+    sectores,
+    enLinea,
+    turnoAbierto,
+    enCurso,
+    comidaId,
+    esManual,
+    comidas,
+    comida,
+    nombreDeSector,
+    elegirComida,
+    volverALaAutomatica,
+    cargarCatalogos,
+    iniciar,
+    detener,
+  }
+})
