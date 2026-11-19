@@ -154,7 +154,7 @@ def error_http(error):
     Returns:
         Response: Respuesta JSON con el detalle del error y su código HTTP.
     """
-    return responder_error(error.description, error.code)
+    return responder_error(error.description, error.code, error.name, getattr(error, "campo", None))
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
@@ -167,7 +167,7 @@ def error_bbdd(error):
     Returns:
         Response: Respuesta JSON con el mensaje descriptivo del error y código HTTP 500.
     """
-    return responder_error(f"Error al conectarse con la base de datos. {str(error)}", 500)
+    return responder_error(f"Error al conectarse con la base de datos. {str(error)}", 500, "Internal Server Error")
 
 
 @bp.errorhandler(Exception)
@@ -181,22 +181,37 @@ def error_inesperado(error):
     Returns:
         Response: Respuesta JSON indicando el fallo del sistema y código HTTP 500.
     """
-    return responder_error(f"Error en el sistema. {str(error)}", 500)
+    return responder_error(f"Error en el sistema. {str(error)}", 500, "Internal Server Error")
 
 
-def responder_error(mensaje, codigo):
+def responder_error(mensaje, codigo, nombre=None, campo=None):
     """
     Deshace los cambios pendientes de la sesión y arma la respuesta de error.
+
+    Sigue el formato del resto de la API ({"error", "detalle"}). Cuando el error
+    afecta a varias personas, el mensaje es una lista: "detalle" las une en un solo
+    texto (el que muestra el cliente HTTP del portal) y "errores" conserva la lista,
+    una línea por persona y comida, para que la pantalla las muestre por separado.
 
     Args:
         mensaje (str | list): Detalle del error.
         codigo (int): Código HTTP de la respuesta.
+        nombre (str | None): Nombre del error HTTP (por ejemplo "Conflict").
+        campo (str | None): Dato inválido, si el error lo informa.
 
     Returns:
-        Response: Respuesta JSON con el mensaje de error y el código indicado.
+        Response: Respuesta JSON con el error y el código indicado.
     """
     db.session.rollback()
-    return jsonify(error=mensaje), codigo
+    cuerpo = {"error": nombre or "Error"}
+    if isinstance(mensaje, (list, tuple)):
+        cuerpo["errores"] = [str(m).strip() for m in mensaje]
+        cuerpo["detalle"] = " ".join(cuerpo["errores"])
+    else:
+        cuerpo["detalle"] = str(mensaje)
+    if campo:
+        cuerpo["campo"] = campo
+    return jsonify(cuerpo), codigo
 
 
 # metodos
