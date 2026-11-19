@@ -6,6 +6,7 @@
     import TiraDias from '../componentes/TiraDias.vue'
     import ListaDelDia from '../componentes/ListaDelDia.vue'
     import { listarFechasConPedidos, listarPedidos } from '../servicio'
+    import { listarMenus, listarSectores, listarTiposComida } from '@/api/catalogos'
     import { useAvisosStore } from '@/stores/avisos'
     import {
         fechaConPedidos,
@@ -24,6 +25,14 @@
         { valor: 'rechazado', nombre: 'Rechazados' },
     ]
 
+    const CONDICIONES = [
+        { valor: '', nombre: 'Todas las condiciones' },
+        { valor: 'regular', nombre: 'Con regulares' },
+        { valor: 'excepcion', nombre: 'Con excepciones' },
+    ]
+
+    const SIN_FILTROS = { sector: '', tipo_comida: '', tipo_menu: '', condicion: '', estado: '' }
+
     const ORDEN_ESTADO = { confirmado: 0, autorizado: 1, rechazado: 2 }
 
     const route = useRoute()
@@ -36,7 +45,18 @@
     const modo = ref('dia')
     const inicioTira = ref(inicioDeSemana(fechaInicial))
     const conteos = ref({})
-    const filtros = ref({ estado: '' })
+    const filtros = ref({ ...SIN_FILTROS })
+
+    const sectores = ref([])
+    const comidas = ref([])
+    const menus = ref([])
+
+    const hayFiltros = computed(() => Object.values(filtros.value).some((valor) => valor !== ''))
+
+    const filtrosDeLaTira = computed(() => ({
+        sector: filtros.value.sector,
+        estado: filtros.value.estado,
+    }))
 
     const textoSemana = computed(
         () =>
@@ -65,7 +85,7 @@
             const lista = await listarFechasConPedidos({
                 fecha_inicio: inicioTira.value,
                 fecha_fin: sumarDias(inicioTira.value, 13),
-                ...filtros.value,
+                ...filtrosDeLaTira.value,
             })
             conteos.value = Object.fromEntries(lista.map((dia) => [dia.fecha, dia]))
         } catch {
@@ -116,7 +136,7 @@
                 ? { fecha_inicio: sumarDias(desde, 1), fecha_fin: sumarDias(desde, 90) }
                 : { fecha_inicio: sumarDias(desde, -90), fecha_fin: sumarDias(desde, -1) }
         try {
-            const lista = await listarFechasConPedidos({ ...rango, ...filtros.value })
+            const lista = await listarFechasConPedidos({ ...rango, ...filtrosDeLaTira.value })
             const destino = fechaConPedidos(lista, desde, direccion)
             if (destino) fecha.value = destino
             else
@@ -130,6 +150,21 @@
 
     function abrir(pedido) {
         router.push({ name: 'autorizacion-detalle', params: { id: pedido.pedido_id } })
+    }
+
+    function limpiarFiltros() {
+        filtros.value = { ...SIN_FILTROS }
+    }
+
+    async function cargarOpciones() {
+        const [listaSectores, listaComidas, listaMenus] = await Promise.all([
+            listarSectores(),
+            listarTiposComida(),
+            listarMenus(),
+        ]).catch(() => [[], [], []])
+        sectores.value = listaSectores
+        comidas.value = listaComidas
+        menus.value = listaMenus
     }
 
     // cambia el día: si queda fuera de la tira, la tira pasa a esa semana; y se piden sus pedidos
@@ -155,6 +190,7 @@
     )
 
     onMounted(() => {
+        cargarOpciones()
         cargarConteos()
         cargarPedidos()
     })
@@ -210,14 +246,49 @@
             </div>
 
             <b v-if="modo === 'semana'" class="semana">{{ textoSemana }}</b>
+        </div>
 
-            <div class="control filtro-estado">
+        <div class="filtros" role="group" aria-label="Filtros">
+            <div class="control">
+                <select v-model="filtros.sector" aria-label="Sector">
+                    <option value="">Todos los sectores</option>
+                    <option v-for="s in sectores" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+                </select>
+            </div>
+            <div class="control">
+                <select v-model="filtros.tipo_comida" aria-label="Comida">
+                    <option value="">Todas las comidas</option>
+                    <option v-for="c in comidas" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+                </select>
+            </div>
+            <div class="control">
+                <select v-model="filtros.tipo_menu" aria-label="Menú">
+                    <option value="">Todos los menús</option>
+                    <option v-for="m in menus" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                </select>
+            </div>
+            <div class="control">
+                <select v-model="filtros.condicion" aria-label="Condición">
+                    <option v-for="c in CONDICIONES" :key="c.valor" :value="c.valor">
+                        {{ c.nombre }}
+                    </option>
+                </select>
+            </div>
+            <div class="control">
                 <select v-model="filtros.estado" aria-label="Estado">
                     <option v-for="e in ESTADOS" :key="e.valor" :value="e.valor">
                         {{ e.nombre }}
                     </option>
                 </select>
             </div>
+            <button
+                v-if="hayFiltros"
+                type="button"
+                class="boton boton-secundario"
+                @click="limpiarFiltros"
+            >
+                Limpiar
+            </button>
         </div>
 
         <TiraDias
@@ -260,7 +331,9 @@
 
         <div v-else-if="pedidos.length === 0" class="estado">
             <span class="estado-icono"><IconoLinea nombre="pedidos" :tamano="32" /></span>
-            <h2>No hay pedidos el {{ fechaLarga(fecha) }}</h2>
+            <h2>
+                No hay pedidos el {{ fechaLarga(fecha) }}{{ hayFiltros ? ' con estos filtros' : '' }}
+            </h2>
         </div>
 
         <template v-else>
@@ -320,8 +393,10 @@
     font-variant-numeric: tabular-nums;
 }
 
-.filtro-estado {
-    margin-left: auto;
+.filtros {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
 }
 
 .izquierda {
@@ -447,9 +522,8 @@
         min-width: 0;
     }
 
-    .filtro-estado {
-        width: 100%;
-        margin-left: 0;
+    .filtros {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .hoja-encabezado {
