@@ -180,8 +180,11 @@
                 })),
                 pedido.value.ultima_modificacion, // tal cual vino: si se pasa por new Date(), el PUT da 409
             )
+            const cantidad = marcadas.value.size
             avisos.avisar(
-                `Autorizaste ${marcadas.value.size} solicitudes de ${pedido.value.sector}`,
+                cantidad
+                    ? `Autorizaste ${cantidad} ${cantidad === 1 ? 'solicitud' : 'solicitudes'} de ${pedido.value.sector}`
+                    : `Dejaste sin efecto el pedido de ${pedido.value.sector}`,
                 'exito',
             )
             router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
@@ -322,7 +325,7 @@
                 :disabled="enviando"
                 @click="confirmando = true"
             >
-                Autorizar {{ marcadas.size }}
+                {{ marcadas.size ? `Autorizar ${marcadas.size}` : 'Dejar sin efecto' }}
             </button>
         </div>
 

@@ -52,10 +52,11 @@
             aria-labelledby="titulo-confirmar"
             tabindex="-1"
         >
-            <h2 id="titulo-confirmar">
+            <h2 v-if="total.autorizadas" id="titulo-confirmar">
                 Autorizar {{ total.autorizadas }}
                 {{ total.autorizadas === 1 ? 'solicitud' : 'solicitudes' }}
             </h2>
+            <h2 v-else id="titulo-confirmar">Dejar sin efecto el pedido</h2>
             <p class="subtitulo">{{ titulo }}</p>
 
             <div class="desplazable">
@@ -115,7 +116,9 @@
                     :disabled="enviando"
                     @click="emit('confirmar')"
                 >
-                    {{ enviando ? 'Autorizando…' : 'Confirmar autorización' }}
+                    <template v-if="enviando">Guardando…</template>
+                    <template v-else-if="total.autorizadas">Confirmar autorización</template>
+                    <template v-else>Dejar sin efecto</template>
                 </button>
             </div>
         </div>
