@@ -12,7 +12,7 @@ export async function obtenerPedidos(pagina = 1, filtros = {}) {
       page: pagina,
       sort_by: 'fecha_inicio',
       order: 'desc',
-      ...filtros /* Me deja incorporar las propr del objet filtros dentro de params.""
+      ...filtros /* Me deja incorporar las propr del objet filtros dentro de params.*/
     },
   })
 
