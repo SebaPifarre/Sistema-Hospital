@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import SelectorPersonal from './SelectorPersonal.vue'
 import SelectorResidentes from './SelectorResidentes.vue'
+import { crearPedido } from '../services/pedidoService'
 
 // Comunicación con PedidosView.vue
 const emit = defineEmits(['cerrar', 'creado'])
