@@ -7,6 +7,7 @@ from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
 from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequest
 from datetime import date
+from flask import current_app
 import re
 
 CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "usuario_que_entrega")
@@ -57,6 +58,9 @@ class validador_entrega:
                 or not all(isinstance(p, int) and not isinstance(p, bool) for p in personas)
                 or len(set(personas)) != len(personas)):
             raise UnprocessableEntity(["error: las personas deben ser una lista de ids enteros sin repetidos"])
+        maximo = current_app.config.get("MAX_PERSONAS_POR_ENTREGA", 20)
+        if len(personas) > maximo:
+            raise BadRequest(f"error: una entrega puede incluir hasta {maximo} personas")
         for persona_id in datos["personas"]:
             if ServicioPersonal.get_personal_by_id(persona_id) is None:
                 errores.append(f"error: no existe el personal con id {persona_id} (solicitud de retiro)")

@@ -20,6 +20,9 @@ class Config:
 
     SESSION_USE_SIGNER = True
 
+    # cantidad máxima de personas en una misma entrega (configurable por variable de entorno)
+    MAX_PERSONAS_POR_ENTREGA = int(os.environ.get('MAX_PERSONAS_POR_ENTREGA', 20))
+
     # --- JWT de la API (Flask-JWT-Extended) ---
     # clave que firma y verifica los JWT. Si no esta definida, la extension usa SECRET_KEY
     JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')

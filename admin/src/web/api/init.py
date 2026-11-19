@@ -28,6 +28,12 @@ api_bp.register_blueprint(entregas)
 api_bp.register_blueprint(fechas_autorizacion)
 api_bp.register_blueprint(almuerzos_residentes)
 
+@api_bp.get("/health")
+def health():
+    """Responde 200 si la API está activa. Es público: el kiosco lo consulta para detectar la pérdida de conexión."""
+    return jsonify(estado="ok"), 200
+
+
 @api_bp.errorhandler(HTTPException)
 @api_bp.errorhandler(NotFound)
 @api_bp.errorhandler(Unauthorized)
