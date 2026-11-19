@@ -6,12 +6,13 @@ import cliente from '@/api/cliente'
  * @param {number} pagina Número de página.
  * @returns {Promise<Object>} Pedidos y datos de paginación.
  */
-export async function obtenerPedidos(pagina = 1) {
+export async function obtenerPedidos(pagina = 1, filtros = {}) {
   const { data } = await cliente.get('/requests', {
     params: {
       page: pagina,
       sort_by: 'fecha_inicio',
       order: 'desc',
+      ...filtros /* Me deja incorporar las propr del objet filtros dentro de params.""
     },
   })
 

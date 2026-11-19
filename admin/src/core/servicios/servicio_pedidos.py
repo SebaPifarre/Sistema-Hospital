@@ -1,7 +1,7 @@
 from collections import defaultdict
 import logging
 from datetime import date, datetime, timedelta
-from sqlalchemy import func, select, _and
+from sqlalchemy import func, select, and_
 from src.core.database import db
 from src.core.servicios.comidas_asignadas import comidas_asignadas
 
