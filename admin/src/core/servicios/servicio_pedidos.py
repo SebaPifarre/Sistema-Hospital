@@ -1105,9 +1105,9 @@ class ServicioPedido:
                 query = query.join(Estado, Pedido.id_estado == Estado.id)
 
             if order == "asc":
-                query = query.order_by(campo.asc())
+                query = query.order_by(campo.asc(), Pedido.id.asc())
             else: 
-                query = query.order_by(campo.desc())
+                query = query.order_by(campo.desc(), Pedido.id.desc())
 
 
             # Pagnación.
