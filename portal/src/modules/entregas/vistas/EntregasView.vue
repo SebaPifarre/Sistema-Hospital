@@ -18,7 +18,7 @@ import { horaLocal } from '@/utils/fechas'
 import { crearEntrega } from '../servicio'
 import { personaPorDni } from '../busquedas'
 import { estadoDeComida } from '../estados'
-import { MAX_PERSONAS, validarTercero } from '../validaciones'
+import { validarTercero } from '../validaciones'
 import { useKioscoStore } from '../useKiosco'
 import { useInactividad } from '../useInactividad'
 import PasosKiosco from '../componentes/PasosKiosco.vue'
@@ -49,7 +49,7 @@ const elegibles = computed(() =>
       !excluidos.value.includes(p.id) && estadoDeComida(p, comida.value?.idApi) === 'pendiente',
   ),
 )
-const lugares = computed(() => MAX_PERSONAS - personas.value.length)
+const lugares = computed(() => kiosco.maxPersonas - personas.value.length)
 const sinConexion = computed(() => !kiosco.enLinea)
 const bloqueadoBusqueda = computed(
   () => sinConexion.value || confirmando.value || kiosco.turnoAbierto || registrada.value !== null,
@@ -203,7 +203,7 @@ function siguiente() {
       <div class="izquierda">
         <PanelBusqueda
           :lugares="lugares"
-          :maximo="MAX_PERSONAS"
+          :maximo="kiosco.maxPersonas"
           :incluidos="personas.map((p) => p.id)"
           :bloqueado="bloqueadoBusqueda"
           @agregar="agregar"

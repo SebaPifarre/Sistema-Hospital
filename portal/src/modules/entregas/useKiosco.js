@@ -8,6 +8,8 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { listarSectores, listarTiposComida } from '@/api/catalogos'
+import { obtenerConfiguracionEntregas } from './servicio'
+import { MAX_PERSONAS } from './validaciones'
 import { COMIDAS } from '@/utils/comidas'
 import { normalizarTexto } from '@/utils/formatos'
 import { comidaEnCurso } from './comidaEnCurso'
@@ -21,6 +23,7 @@ export const useKioscoStore = defineStore('kiosco', () => {
   const sectores = ref([]) // sectores de la API: [{ id, nombre, ... }]
   const enLinea = ref(true)
   const turnoAbierto = ref(false)
+  const maxPersonas = ref(MAX_PERSONAS) // tope de personas por entrega; se actualiza con el del servidor
   let reloj = null
 
   const enCurso = computed(() => comidaEnCurso(ahora.value))
@@ -59,7 +62,17 @@ export const useKioscoStore = defineStore('kiosco', () => {
     comidaManual.value = null
   }
 
+  /** Pide al servidor cuántas personas entran en una entrega. Si falla, queda el valor por defecto. */
+  async function cargarConfiguracion() {
+    try {
+      maxPersonas.value = (await obtenerConfiguracionEntregas()).max_personas
+    } catch {
+      // se usa MAX_PERSONAS; igual el servidor rechaza una entrega que se pase del tope
+    }
+  }
+
   async function cargarCatalogos() {
+    cargarConfiguracion()
     try {
       const [tiposApi, sectoresApi] = await Promise.all([listarTiposComida(), listarSectores()])
       tipos.value = tiposApi
@@ -89,6 +102,7 @@ export const useKioscoStore = defineStore('kiosco', () => {
     sectores,
     enLinea,
     turnoAbierto,
+    maxPersonas,
     enCurso,
     comidaId,
     esManual,

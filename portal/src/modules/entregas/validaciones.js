@@ -1,8 +1,9 @@
 import { validarCampo, requerido, dni, nombre } from '@/utils/validaciones'
 
 /**
- * Máximo de personas en una misma entrega. Es el mismo valor que MAX_PERSONAS_POR_ENTREGA
- * del servidor (que es quien lo hace cumplir: este es solo para avisar antes de enviar).
+ * Máximo de personas en una misma entrega, por defecto. El valor real lo configura el servidor
+ * (MAX_PERSONAS_POR_ENTREGA) y el kiosco lo pide con GET /deliveries/config (ver useKiosco); este
+ * se usa mientras no llega o si falla. Quien lo hace cumplir es siempre el servidor.
  */
 export const MAX_PERSONAS = 20
 
