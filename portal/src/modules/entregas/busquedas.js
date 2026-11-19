@@ -6,40 +6,88 @@
  * { status, detalle, campo, errores } de @/api/cliente.
  */
 import { hoy } from '@/utils/fechas'
-import { buscarComidasAutorizadas, listarSectoresPendientes } from './servicio'
+import {
+  buscarComidasAutorizadas,
+  buscarPersonal,
+  buscarSolicitudes,
+  listarSectoresPendientes,
+} from './servicio'
 
 const MAX_PAGINAS = 8 // tope de páginas al listar un sector, para no pedir sin fin
 
 /**
- * Comidas autorizadas de hoy de la persona con ese DNI.
+ * Pasa una persona del personal registrado al formato del kiosco, sin comidas autorizadas.
  *
- * @param {string} dni - DNI, solo con dígitos.
- * @returns {Promise<object|null>} la persona con sus comidas, o null si no tiene ninguna hoy.
+ * @param {{id: number, dni: number, nombre: string, apellido: string, sector: {id: number}|null}} registro -
+ *   la persona tal como la devuelve GET /personal.
+ * @returns {object} la persona, con "comidas" vacío.
  */
-export async function personaPorDni(dni) {
-  const dia = hoy()
-  const { comidas } = await buscarComidasAutorizadas({
-    dni,
-    fecha_desde: dia,
-    fecha_hasta: dia,
-  })
-  return agruparPorPersona(comidas)[0] ?? null
+function personaSinComidas(registro) {
+  return {
+    id: registro.id,
+    dni: String(registro.dni),
+    nombre: registro.nombre,
+    apellido: registro.apellido,
+    sector_id: registro.sector?.id ?? null,
+    comidas: {},
+  }
 }
 
 /**
- * Personas con comidas autorizadas hoy cuyo nombre o apellido contiene el texto.
+ * Personal activo que coincide con los filtros. Si la consulta falla devuelve una lista
+ * vacía: las comidas autorizadas ya se pidieron aparte y no hay que perderlas por esto.
+ *
+ * @param {{dni?: string, texto?: string}} filtros - qué buscar.
+ * @returns {Promise<object[]>} las personas, sin comidas.
+ */
+async function personalRegistrado(filtros) {
+  try {
+    const registros = await buscarPersonal({ ...filtros, estado: 'activo' })
+    return registros.map(personaSinComidas)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * La persona con ese DNI y sus solicitudes de comida de hoy, en cualquier estado.
+ *
+ * Si no tiene ninguna solicitud pero está registrada, se devuelve igual, con las comidas
+ * vacías: así se la puede ver y la pantalla explica que no pidió nada para hoy.
+ *
+ * @param {string} dni - DNI, solo con dígitos.
+ * @returns {Promise<object|null>} la persona, o null si no figura en el personal.
+ */
+export async function personaPorDni(dni) {
+  const dia = hoy()
+  const { comidas } = await buscarSolicitudes({ dni, fecha_desde: dia, fecha_hasta: dia })
+  const conComidas = agruparPorPersona(comidas)[0]
+  if (conComidas) return conComidas
+  // la búsqueda por DNI del personal coincide por el principio: se queda con el DNI exacto
+  const registradas = await personalRegistrado({ dni })
+  return registradas.find((p) => p.dni === dni) ?? null
+}
+
+/**
+ * Personas cuyo nombre o apellido contiene el texto, con sus solicitudes de comida de hoy.
+ *
+ * Incluye a las que están registradas pero no pidieron nada para hoy (con las comidas
+ * vacías), para que quien atiende las pueda ver y saber por qué no se les entrega.
  *
  * @param {string} texto - parte del nombre o del apellido.
- * @returns {Promise<object[]>} las personas encontradas, con sus comidas.
+ * @returns {Promise<object[]>} las personas encontradas, ordenadas por apellido.
  */
 export async function personasPorNombre(texto) {
   const dia = hoy()
-  const { comidas } = await buscarComidasAutorizadas({
-    nya: texto,
-    fecha_desde: dia,
-    fecha_hasta: dia,
-  })
-  return agruparPorPersona(comidas)
+  const [respuesta, registradas] = await Promise.all([
+    buscarSolicitudes({ nya: texto, fecha_desde: dia, fecha_hasta: dia }),
+    personalRegistrado({ texto }),
+  ])
+  const personas = agruparPorPersona(respuesta.comidas)
+  for (const registrada of registradas) {
+    if (!personas.some((p) => p.id === registrada.id)) personas.push(registrada)
+  }
+  return personas.sort((a, b) => a.apellido.localeCompare(b.apellido, 'es'))
 }
 
 /**
@@ -84,11 +132,11 @@ export async function personasPorSector(idSector, idTipoComida) {
 /**
  * Agrupa las filas del listado de comidas autorizadas por persona.
  *
- * @param {Array<{tipo_comida: number, ya_entregada: boolean, menu: {id: number, nombre: string},
+ * @param {Array<{tipo_comida: number, ya_entregada: boolean, estado: string, menu: {id: number, nombre: string},
  *   persona: {id: number, dni: string, nombre: string, apellido: string, sector_id: number}}>} filas -
  *   la propiedad "comidas" de la respuesta de la API.
  * @returns {Array<{id: number, dni: string, nombre: string, apellido: string, sector_id: number,
- *   comidas: Record<number, {entregada: boolean, menu: {id: number, nombre: string}}>}>}
+ *   comidas: Record<number, {entregada: boolean, estado: string, menu: {id: number, nombre: string}}>}>}
  *   una entrada por persona; "comidas" tiene una clave por cada tipo de comida autorizada.
  */
 export function agruparPorPersona(filas) {
@@ -99,6 +147,7 @@ export function agruparPorPersona(filas) {
     }
     porPersona.get(fila.persona.id).comidas[fila.tipo_comida] = {
       entregada: fila.ya_entregada,
+      estado: fila.estado,
       menu: fila.menu,
     }
   }
