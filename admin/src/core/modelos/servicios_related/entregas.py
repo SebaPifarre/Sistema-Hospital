@@ -71,7 +71,8 @@ class Entrega(BaseModel):
         personas = [
             {
                 "person_id": s.id_personal,
-                "dni": s.personal.dni,
+                "dni": str(s.personal.dni),
+                "sector_id": s.id_sector,
                 "nombre": s.personal.nombre,
                 "apellido": s.personal.apellido,
                 "menu": {"id": s.id_menu, "nombre": s.menu.name},
