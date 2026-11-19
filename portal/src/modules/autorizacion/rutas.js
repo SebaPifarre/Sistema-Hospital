@@ -16,4 +16,10 @@ export default [
         props: (ruta) => ({ id: Number(ruta.params.id) }), // la vista recibe el id como prop numérica
         meta: soloAlimentacion,
     },
+    {
+        path: 'residentes',
+        name: 'residentes',
+        component: () => import('./vistas/ResidentesView.vue'),
+        meta: soloAlimentacion,
+    },
 ]
