@@ -6,7 +6,7 @@ export async function listarSectores({ incluirInactivos = false } = {}) {
 }
 
 export async function listarTiposComida() {
-    const { data } = await cliente.get('/authorized-meals/tipos-comida')
+    const { data } = await cliente.get('/requests/tipos-comida')
     return data // [{ id, nombre }]
 }
 

@@ -180,6 +180,12 @@ async function pedidoCreado() {
 
       </div>
 
+
+      <FiltrosPedidos
+        @aplicar="aplicarFiltros"
+        @limpiar="limpiarFiltros"
+      />
+      
       <!-- Cargando -->
       <div v-if="cargandoPedidos" class="estado-listado">
         <p>Cargando pedidos...</p>
@@ -204,6 +210,7 @@ async function pedidoCreado() {
       <div v-else-if="pedidos.length === 0" class="estado-listado">
         <p>Todavía no hay pedidos registrados en este sector.</p>
       </div>
+
 
       <!-- Tabla -->
       <template v-else>
