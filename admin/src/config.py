@@ -30,6 +30,9 @@ class Config:
     # No se acepta el header Authorization: Bearer
     JWT_TOKEN_LOCATION = ['cookies']
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
+    # el Sector Comedor deja la tablet con la sesion abierta todo un turno (el kiosco no pide el login en
+    # cada operacion), asi que su sesion dura mas.
+    JWT_ACCESS_TOKEN_EXPIRES_COMEDOR = timedelta(hours=int(os.environ.get('SESION_COMEDOR_HORAS', 12)))
     JWT_ACCESS_COOKIE_PATH = '/api/'
     JWT_COOKIE_SAMESITE = 'Lax'
     # False: la cookie lleva fecha de expiracion (la misma que el token)
