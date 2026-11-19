@@ -5,6 +5,7 @@
     import IconoLinea from '@/componentes/IconoLinea.vue'
     import TiraDias from '../componentes/TiraDias.vue'
     import ListaDelDia from '../componentes/ListaDelDia.vue'
+    import MatrizSemana from '../componentes/MatrizSemana.vue'
     import { listarFechasConPedidos, listarPedidos } from '../servicio'
     import { listarMenus, listarSectores, listarTiposComida } from '@/api/catalogos'
     import { useAvisosStore } from '@/stores/avisos'
@@ -15,6 +16,7 @@
         formatoCorto,
         hoy,
         inicioDeSemana,
+        rangoDeFechas,
         sumarDias,
     } from '@/utils/fechas'
 
@@ -63,6 +65,22 @@
             `Semana del ${formatoCorto(inicioDeSemana(fecha.value))} al ${formatoCorto(finDeSemana(fecha.value))}`,
     )
 
+    const diasDeLaSemana = computed(() =>
+        rangoDeFechas(inicioDeSemana(fecha.value), finDeSemana(fecha.value)),
+    )
+
+    const tituloHoja = computed(() =>
+        modo.value === 'semana' ? textoSemana.value : `Pedidos del ${fechaLarga(fecha.value)}`,
+    )
+
+    const textoVacio = computed(() => {
+        const cuando =
+            modo.value === 'semana'
+                ? `en la ${textoSemana.value.toLowerCase()}`
+                : `el ${fechaLarga(fecha.value)}`
+        return `No hay pedidos ${cuando}${hayFiltros.value ? ' con estos filtros' : ''}`
+    })
+
     const pedidos = ref([])
     const pagina = ref(1)
     const totalPaginas = ref(1)
@@ -93,11 +111,29 @@
         }
     }
 
+    async function pedidosDeLaSemana() {
+        const consulta = {
+            fecha_inicio: inicioDeSemana(fecha.value),
+            fecha_fin: finDeSemana(fecha.value),
+            ...filtros.value,
+        }
+        const primera = await listarPedidos({ ...consulta, pagina: 1 })
+        const resto = await Promise.all(
+            Array.from({ length: Math.max(primera.total_paginas - 1, 0) }, (_, i) =>
+                listarPedidos({ ...consulta, pagina: i + 2 }),
+            ),
+        )
+        return [primera, ...resto].flatMap((respuesta) => respuesta.pedidos)
+    }
+
     async function cargarPedidos() {
-        if (modo.value !== 'dia') return
         cargando.value = true
         errorCarga.value = false
         try {
+            if (modo.value === 'semana') {
+                pedidos.value = await pedidosDeLaSemana()
+                return
+            }
             const respuesta = await listarPedidos({
                 fecha_inicio: fecha.value,
                 fecha_fin: fecha.value,
@@ -244,8 +280,6 @@
                     <IconoLinea nombre="flecha" class="derecha" />
                 </button>
             </div>
-
-            <b v-if="modo === 'semana'" class="semana">{{ textoSemana }}</b>
         </div>
 
         <div class="filtros" role="group" aria-label="Filtros">
@@ -300,16 +334,9 @@
         />
     </section>
 
-    <section v-if="modo === 'semana'" class="tarjeta hoja">
-        <div class="estado">
-            <h2>{{ textoSemana }}</h2>
-            <p>Falta la vista semanal (Paso 5).</p>
-        </div>
-    </section>
-
-    <section v-else class="tarjeta hoja" aria-label="Pedidos del día">
+    <section class="tarjeta hoja" :aria-label="tituloHoja">
         <header class="hoja-encabezado">
-            <h2>Pedidos del {{ fechaLarga(fecha) }}</h2>
+            <h2>{{ tituloHoja }}</h2>
             <span v-if="!cargando && porRevisar" class="pastilla pastilla-revisar"
                 >{{ porRevisar }} por revisar</span
             >
@@ -331,10 +358,17 @@
 
         <div v-else-if="pedidos.length === 0" class="estado">
             <span class="estado-icono"><IconoLinea nombre="pedidos" :tamano="32" /></span>
-            <h2>
-                No hay pedidos el {{ fechaLarga(fecha) }}{{ hayFiltros ? ' con estos filtros' : '' }}
-            </h2>
+            <h2>{{ textoVacio }}</h2>
         </div>
+
+        <MatrizSemana
+            v-else-if="modo === 'semana'"
+            :pedidos="pedidos"
+            :dias="diasDeLaSemana"
+            :conteos="conteos"
+            :seleccionada="fecha"
+            @abrir="abrir"
+        />
 
         <template v-else>
             <ListaDelDia :pedidos="pedidosOrdenados" @abrir="abrir" />
@@ -384,12 +418,6 @@
 }
 
 .fecha .control input {
-    font-variant-numeric: tabular-nums;
-}
-
-.semana {
-    font-size: 17px;
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
 
