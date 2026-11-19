@@ -1,0 +1,78 @@
+/**
+ * Llamadas a la API de autorizaciones (Servicio de Alimentación).
+ *
+ * Cada función devuelve directamente lo útil de la respuesta. Los errores ya llegan con la
+ * forma { status, detalle, campo } de @/api/cliente, que además muestra el aviso.
+ * Las listas para los filtros (sectores, comidas, menús) están en @/api/catalogos.
+ */
+import cliente from '@/api/cliente'
+
+/**
+ * Saca los filtros vacíos ('', null o undefined) para no mandarlos en la URL.
+ * El listado de autorizaciones responde 400 si recibe, por ejemplo, sector=''.
+ */
+function sinVacios(filtros) {
+    return Object.fromEntries(
+        Object.entries(filtros).filter(
+            ([, valor]) => valor !== '' && valor !== null && valor !== undefined,
+        ),
+    )
+}
+
+/**
+ * Pedidos de un rango de fechas, con filtros y paginados.
+ *
+ * @param {object} filtros - fecha_inicio, fecha_fin, estado, sector, tipo_comida, tipo_menu, condicion, pagina.
+ * @returns {Promise<{pedidos: Array, pagina_actual: number, total_paginas: number, total_pedidos: number}>}
+ */
+export async function listarPedidos(filtros = {}) {
+    const { data } = await cliente.get('/authorizations', { params: sinVacios(filtros) })
+    return data
+}
+
+/**
+ * Detalle de un pedido: sus solicitudes, cantidades, ultima_modificacion y si se puede editar.
+ *
+ * @param {number} id - pedido_id.
+ */
+export async function obtenerPedido(id) {
+    const { data } = await cliente.get(`/authorizations/${id}`)
+    return data
+}
+
+/**
+ * Autoriza (o corrige) un pedido.
+ *
+ * @param {number} id - pedido_id.
+ * @param {{solicitud_id: number, autorizada: boolean}[]} solicitudes - todas las solicitudes del pedido.
+ * @param {string} ultimaModificacion - el texto tal cual vino en obtenerPedido (si no coincide, la API da 409).
+ */
+export async function autorizarPedido(id, solicitudes, ultimaModificacion) {
+    const { data } = await cliente.put(`/authorizations/${id}`, {
+        ultima_modificacion: ultimaModificacion,
+        solicitudes,
+    })
+    return data
+}
+
+/**
+ * Rechaza un pedido entero. El motivo es obligatorio (hasta 500 caracteres).
+ *
+ * @param {number} id - pedido_id.
+ * @param {string} motivo
+ */
+export async function rechazarPedido(id, motivo) {
+    const { data } = await cliente.post(`/authorizations/${id}/reject`, { motivo_rechazo: motivo })
+    return data
+}
+
+/**
+ * Días de un rango que tienen pedidos, con cuántos hay en cada estado.
+ *
+ * @param {object} filtros - fecha_inicio y fecha_fin (obligatorias), sector y estado.
+ * @returns {Promise<{fecha: string, pendientes: number, autorizados: number, rechazados: number}[]>}
+ */
+export async function listarFechasConPedidos(filtros = {}) {
+    const { data } = await cliente.get('/authorization-dates', { params: sinVacios(filtros) })
+    return data.data
+}

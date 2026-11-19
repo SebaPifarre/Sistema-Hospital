@@ -3,6 +3,7 @@ import logging
 from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from src.core.database import db
+from src.core.servicios.comidas_asignadas import comidas_asignadas
 
 from werkzeug.exceptions import NotFound, Conflict, Forbidden
 
@@ -90,6 +91,55 @@ class ServicioPedido:
             raise ValueError(f"Errores de validación: {errores}")
         return personal
     
+
+    def _chequear_comidas_de_residentes(self, session, personas: dict[int, Personal], por_comida: dict,
+                                        mapa_comidas: dict[str, int], inicio: date, fin: date,
+                                        sector, id_rechazado: int) -> None:
+        """
+        Valida que los residentes del pedido no tengan ya esa comida en otro sector.
+
+        Un residente puede recibir comida de cualquier sector, pero como máximo
+        una de cada tipo por día. Cuenta lo de otros sectores (por ejemplo, el
+        almuerzo generado en Residentes), incluidas las rechazadas; dentro del
+        mismo sector ya no puede haber pedidos superpuestos. El índice único de
+        solicitudes lo garantiza igual; esto es para responder con un mensaje claro.
+        """
+
+        # (id_personal, id_comida) pedidos para residentes.
+        pedidas = {
+            (item["id_personal"], id_comida)
+            for id_comida, items in por_comida.items()
+            for item in items
+            if self._es_residente(personas[item["id_personal"]])
+        }
+        if not pedidas:
+            return
+
+        ids_residentes = sorted({id_personal for id_personal, _ in pedidas})
+
+        filas = comidas_asignadas(
+            session, ids_residentes, inicio, fin,
+            sorted({id_comida for _, id_comida in pedidas}),
+            id_rechazado, sector_id_excluir=sector.id,
+        )
+
+        nombres_comidas = {id_comida: nombre for nombre, id_comida in mapa_comidas.items()}
+
+        errores = []
+        for id_personal, fecha, id_comida, otro_sector, rechazada in sorted(filas, key=lambda f: (f[1], f[0], f[2])):
+            if (id_personal, id_comida) not in pedidas:
+                continue
+
+            persona = personas[id_personal]
+            estado = " rechazado" if rechazada else ""
+            errores.append(
+                f"El residente {persona.nombre} {persona.apellido} ya tiene {nombres_comidas[id_comida]}{estado} "
+                f"el {fecha:%d/%m/%Y} en el sector {otro_sector.nombre}."
+            )
+
+        if errores:
+            raise ValueError(f"Errores de validación: {errores}")
+
 
     def _mapear_tipos_comida(self, session, nombres_tipos: set[str]) -> dict[str, int]:
         """Obtiene un diccionario que relaciona los nombres de los tipos de comida con sus IDs."""
@@ -311,6 +361,10 @@ class ServicioPedido:
             id_rechazado = self._id_por_nombre(session, Estado, Estado.nombre, "rechazado")
             id_regular = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "regular")
             id_excepcion = self._id_por_nombre(session, TipoSolicitud, TipoSolicitud.nombre, "excepcion")
+
+            self._chequear_comidas_de_residentes(
+                session, personas, por_comida, mapa_comidas, inicio, fin, sector, id_rechazado
+            )
 
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
             usados = self._regulares_usados(
@@ -550,7 +604,11 @@ class ServicioPedido:
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
-            # Obtengo los cupos actuales.            
+            self._chequear_comidas_de_residentes(
+                session, personas, por_comida, mapa_comidas, inicio, fin, sector, id_rechazado
+            )
+
+            # Obtengo los cupos actuales.          
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
 
             # Obtego los cupos usados x OTROS pedidos

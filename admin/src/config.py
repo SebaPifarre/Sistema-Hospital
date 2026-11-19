@@ -47,6 +47,18 @@ class Config:
         'GOOGLE_CLIENT_ID', '478437982974-0sgae3i1tk407jq9drlsuvaelffsm062.apps.googleusercontent.com'
     )
 
+    # --- CORS de la API ---
+    # Orígenes (esquema + dominio + puerto) desde los que el portal puede llamar a /api con las
+    # cookies de la sesión. En producción el portal y la API están en dominios distintos:
+    # el portal en grupo27.proyecto2026... y Flask en admin-grupo27.proyecto2026...
+    # En desarrollo el proxy de Vite hace que sea el mismo origen, pero dejarlo no molesta.
+    # La variable de entorno CORS_ORIGINS (separados por coma) permite cambiarlos sin tocar el código
+    CORS_ORIGINS = [
+        origen.strip() for origen in os.environ.get(
+            'CORS_ORIGINS', 'https://grupo27.proyecto2026.linti.unlp.edu.ar,http://localhost:5173'
+        ).split(',') if origen.strip()
+    ]
+
 
 class DevelopmentConfig(Config):
     load_dotenv()  

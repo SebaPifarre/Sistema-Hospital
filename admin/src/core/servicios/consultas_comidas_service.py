@@ -34,7 +34,7 @@ class ComidasService:
                 - resultados (list): Lista de tuplas con las solicitudes y el personal correspondiente.
                 - total (int): Cantidad total de registros que coinciden con los filtros.
         """
-        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Personal.sector_id == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
+        query = select(Solicitud, Personal).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).join(Sector, Solicitud.id_sector == Sector.id).where(Estado.nombre == 'autorizado' , Solicitud.borrado_logico == False)
 
         if fecha_desde and fecha_hasta:
             if isinstance(fecha_desde, str):
@@ -56,9 +56,10 @@ class ComidasService:
         subquery = query.subquery()
         count_stmt = select(func.count()).select_from(subquery)
         total = db.session.scalar(count_stmt) or 0
+        # Solo se pagina el JSON; el CSV exporta todos los resultados.
         if formato.lower() == "json":
-            query_paginada = query.offset((pagina - 1) * por_page).limit(por_page)
-        resultados = db.session.execute(query_paginada).all()
+            query = query.offset((pagina - 1) * por_page).limit(por_page)
+        resultados = db.session.execute(query).all()
         return resultados, total
     
     def listar_comida_por_id_fecha(self,id, fecha):

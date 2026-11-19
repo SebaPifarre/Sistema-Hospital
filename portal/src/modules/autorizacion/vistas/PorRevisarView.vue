@@ -1,0 +1,465 @@
+<script setup>
+    import { computed, onMounted, ref, watch } from 'vue'
+    import { useRoute, useRouter } from 'vue-router'
+    import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
+    import IconoLinea from '@/componentes/IconoLinea.vue'
+    import TiraDias from '../componentes/TiraDias.vue'
+    import ListaDelDia from '../componentes/ListaDelDia.vue'
+    import { listarFechasConPedidos, listarPedidos } from '../servicio'
+    import { useAvisosStore } from '@/stores/avisos'
+    import {
+        fechaConPedidos,
+        fechaLarga,
+        finDeSemana,
+        formatoCorto,
+        hoy,
+        inicioDeSemana,
+        sumarDias,
+    } from '@/utils/fechas'
+
+    const ESTADOS = [
+        { valor: '', nombre: 'Todos los estados' },
+        { valor: 'confirmado', nombre: 'Por revisar' },
+        { valor: 'autorizado', nombre: 'Autorizados' },
+        { valor: 'rechazado', nombre: 'Rechazados' },
+    ]
+
+    const ORDEN_ESTADO = { confirmado: 0, autorizado: 1, rechazado: 2 }
+
+    const route = useRoute()
+    const router = useRouter()
+
+    const fechaInicial = /^\d{4}-\d{2}-\d{2}$/.test(route.query.fecha) ? route.query.fecha : hoy()
+    const avisos = useAvisosStore()
+
+    const fecha = ref(fechaInicial)
+    const modo = ref('dia')
+    const inicioTira = ref(inicioDeSemana(fechaInicial))
+    const conteos = ref({})
+    const filtros = ref({ estado: '' })
+
+    const textoSemana = computed(
+        () =>
+            `Semana del ${formatoCorto(inicioDeSemana(fecha.value))} al ${formatoCorto(finDeSemana(fecha.value))}`,
+    )
+
+    const pedidos = ref([])
+    const pagina = ref(1)
+    const totalPaginas = ref(1)
+    const cargando = ref(true)
+    const errorCarga = ref(false)
+
+    const pedidosOrdenados = computed(() =>
+        [...pedidos.value].sort(
+            (a, b) =>
+                ORDEN_ESTADO[a.estado.toLowerCase()] - ORDEN_ESTADO[b.estado.toLowerCase()] ||
+                a.sector.localeCompare(b.sector),
+        ),
+    )
+    const porRevisar = computed(
+        () => pedidos.value.filter((p) => p.estado.toLowerCase() === 'confirmado').length,
+    )
+
+    async function cargarConteos() {
+        try {
+            const lista = await listarFechasConPedidos({
+                fecha_inicio: inicioTira.value,
+                fecha_fin: sumarDias(inicioTira.value, 13),
+                ...filtros.value,
+            })
+            conteos.value = Object.fromEntries(lista.map((dia) => [dia.fecha, dia]))
+        } catch {
+            // el aviso ya lo muestra el cliente
+        }
+    }
+
+    async function cargarPedidos() {
+        if (modo.value !== 'dia') return
+        cargando.value = true
+        errorCarga.value = false
+        try {
+            const respuesta = await listarPedidos({
+                fecha_inicio: fecha.value,
+                fecha_fin: fecha.value,
+                pagina: pagina.value,
+                ...filtros.value,
+            })
+            pedidos.value = respuesta.pedidos
+            totalPaginas.value = Math.max(respuesta.total_paginas, 1)
+        } catch {
+            // el aviso ya lo muestra el cliente; acá queda el botón para reintentar
+            errorCarga.value = true
+        } finally {
+            cargando.value = false
+        }
+    }
+
+    function irAPagina(numero) {
+        pagina.value = numero
+        cargarPedidos()
+    }
+
+    function elegirDelInput(evento) {
+        if (evento.target.value) fecha.value = evento.target.value
+        else evento.target.value = fecha.value
+    }
+
+    async function saltar(direccion) {
+        const desde =
+            modo.value === 'dia'
+                ? fecha.value
+                : direccion > 0
+                  ? finDeSemana(fecha.value)
+                  : inicioDeSemana(fecha.value)
+        const rango =
+            direccion > 0
+                ? { fecha_inicio: sumarDias(desde, 1), fecha_fin: sumarDias(desde, 90) }
+                : { fecha_inicio: sumarDias(desde, -90), fecha_fin: sumarDias(desde, -1) }
+        try {
+            const lista = await listarFechasConPedidos({ ...rango, ...filtros.value })
+            const destino = fechaConPedidos(lista, desde, direccion)
+            if (destino) fecha.value = destino
+            else
+                avisos.avisar(
+                    direccion > 0 ? 'No hay pedidos más adelante' : 'No hay pedidos más atrás',
+                )
+        } catch {
+            // el aviso ya lo muestra el cliente
+        }
+    }
+
+    function abrir(pedido) {
+        router.push({ name: 'autorizacion-detalle', params: { id: pedido.pedido_id } })
+    }
+
+    // cambia el día: si queda fuera de la tira, la tira pasa a esa semana; y se piden sus pedidos
+    watch(fecha, (nueva) => {
+        if (nueva < inicioTira.value || nueva > sumarDias(inicioTira.value, 13)) {
+            inicioTira.value = inicioDeSemana(nueva)
+        }
+        pagina.value = 1
+        cargarPedidos()
+    })
+
+    watch(inicioTira, cargarConteos)
+    watch(modo, cargarPedidos)
+
+    watch(
+        filtros,
+        () => {
+            cargarConteos()
+            pagina.value = 1
+            cargarPedidos()
+        },
+        { deep: true },
+    )
+
+    onMounted(() => {
+        cargarConteos()
+        cargarPedidos()
+    })
+</script>
+
+<template>
+    <EncabezadoPagina icono="autorizaciones" titulo="Pedidos" />
+
+    <section class="tarjeta barra-fechas" aria-label="Fecha">
+        <div class="navegacion">
+            <div class="segmentado" role="group" aria-label="Vista">
+                <button type="button" :aria-pressed="modo === 'dia'" @click="modo = 'dia'">
+                    <IconoLinea nombre="pedidos" :tamano="17" /> Día
+                </button>
+                <button type="button" :aria-pressed="modo === 'semana'" @click="modo = 'semana'">
+                    <IconoLinea nombre="calendario" :tamano="17" /> Semana
+                </button>
+            </div>
+
+            <div class="fecha">
+                <button
+                    type="button"
+                    class="boton boton-secundario boton-icono"
+                    :aria-label="
+                        modo === 'dia' ? 'Día anterior con pedidos' : 'Semana anterior con pedidos'
+                    "
+                    @click="saltar(-1)"
+                >
+                    <IconoLinea nombre="flecha" class="izquierda" />
+                </button>
+
+                <div class="control">
+                    <input
+                        type="date"
+                        :value="fecha"
+                        aria-label="Elegir día"
+                        @change="elegirDelInput"
+                    />
+                </div>
+
+                <button
+                    type="button"
+                    class="boton boton-secundario boton-icono"
+                    :aria-label="
+                        modo === 'dia'
+                            ? 'Día siguiente con pedidos'
+                            : 'Semana siguiente con pedidos'
+                    "
+                    @click="saltar(1)"
+                >
+                    <IconoLinea nombre="flecha" class="derecha" />
+                </button>
+            </div>
+
+            <b v-if="modo === 'semana'" class="semana">{{ textoSemana }}</b>
+
+            <div class="control filtro-estado">
+                <select v-model="filtros.estado" aria-label="Estado">
+                    <option v-for="e in ESTADOS" :key="e.valor" :value="e.valor">
+                        {{ e.nombre }}
+                    </option>
+                </select>
+            </div>
+        </div>
+
+        <TiraDias
+            :desde="inicioTira"
+            :conteos="conteos"
+            :seleccionada="fecha"
+            :modo="modo"
+            @seleccionar="fecha = $event"
+        />
+    </section>
+
+    <section v-if="modo === 'semana'" class="tarjeta hoja">
+        <div class="estado">
+            <h2>{{ textoSemana }}</h2>
+            <p>Falta la vista semanal (Paso 5).</p>
+        </div>
+    </section>
+
+    <section v-else class="tarjeta hoja" aria-label="Pedidos del día">
+        <header class="hoja-encabezado">
+            <h2>Pedidos del {{ fechaLarga(fecha) }}</h2>
+            <span v-if="!cargando && porRevisar" class="pastilla pastilla-revisar"
+                >{{ porRevisar }} por revisar</span
+            >
+        </header>
+
+        <div v-if="cargando" class="esqueletos" aria-busy="true" aria-label="Cargando pedidos">
+            <div v-for="n in 3" :key="n" class="esqueleto-fila">
+                <span class="esqueleto esqueleto-nombre"></span>
+                <span class="esqueleto esqueleto-dato"></span>
+            </div>
+        </div>
+
+        <div v-else-if="errorCarga" class="estado">
+            <h2>No se pudieron cargar los pedidos</h2>
+            <button type="button" class="boton boton-secundario" @click="cargarPedidos">
+                Reintentar
+            </button>
+        </div>
+
+        <div v-else-if="pedidos.length === 0" class="estado">
+            <span class="estado-icono"><IconoLinea nombre="pedidos" :tamano="32" /></span>
+            <h2>No hay pedidos el {{ fechaLarga(fecha) }}</h2>
+        </div>
+
+        <template v-else>
+            <ListaDelDia :pedidos="pedidosOrdenados" @abrir="abrir" />
+
+            <nav v-if="totalPaginas > 1" class="paginador" aria-label="Páginas">
+                <button
+                    type="button"
+                    class="boton boton-secundario"
+                    :disabled="pagina <= 1"
+                    @click="irAPagina(pagina - 1)"
+                >
+                    Anterior
+                </button>
+                <span class="numeros">Página {{ pagina }} de {{ totalPaginas }}</span>
+                <button
+                    type="button"
+                    class="boton boton-secundario"
+                    :disabled="pagina >= totalPaginas"
+                    @click="irAPagina(pagina + 1)"
+                >
+                    Siguiente
+                </button>
+            </nav>
+        </template>
+    </section>
+</template>
+
+<style scoped>
+.barra-fechas {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 22px 22px;
+}
+
+.navegacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+}
+
+.fecha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.fecha .control input {
+    font-variant-numeric: tabular-nums;
+}
+
+.semana {
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.filtro-estado {
+    margin-left: auto;
+}
+
+.izquierda {
+    transform: rotate(90deg);
+}
+
+.derecha {
+    transform: rotate(-90deg);
+}
+
+.hoja {
+    margin-top: 26px;
+    overflow: hidden;
+}
+
+.hoja-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 18px 22px 14px;
+}
+
+.hoja-encabezado h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.hoja-encabezado h2::first-letter {
+    text-transform: uppercase;
+}
+
+.paginador {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--borde);
+}
+
+.esqueleto-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 22px;
+    border-top: 1px solid var(--borde);
+}
+
+.esqueleto {
+    display: block;
+    height: 14px;
+    border-radius: 8px;
+    background: linear-gradient(
+        90deg,
+        var(--hundido),
+        color-mix(in srgb, var(--hundido) 40%, var(--superficie)),
+        var(--hundido)
+    );
+    background-size: 300% 100%;
+    animation: brillo 1.3s ease-in-out infinite;
+}
+
+.esqueleto-nombre {
+    width: 40%;
+}
+
+.esqueleto-dato {
+    width: 20%;
+}
+
+@keyframes brillo {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: 0 0;
+    }
+}
+
+.estado {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.estado h2 {
+    margin: 0;
+    font-size: 1.06rem;
+}
+
+.estado p {
+    max-width: 46ch;
+    margin: 0;
+    color: var(--texto-suave);
+}
+
+.estado-icono {
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    color: var(--datos);
+    background: var(--celeste-fondo);
+    border-radius: 50%;
+}
+
+@media (max-width: 767px) {
+    .barra-fechas {
+        padding: 14px 16px 18px;
+    }
+
+    .fecha {
+        width: 100%;
+    }
+
+    .fecha .control {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .filtro-estado {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .hoja-encabezado {
+        padding: 14px 16px 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .esqueleto {
+        animation: none;
+    }
+}
+</style>
