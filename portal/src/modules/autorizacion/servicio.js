@@ -76,3 +76,31 @@ export async function listarFechasConPedidos(filtros = {}) {
     const { data } = await cliente.get('/authorization-dates', { params: sinVacios(filtros) })
     return data.data
 }
+
+async function descargarCsv(ruta, filtros, nombreArchivo) {
+    const { data } = await cliente.get(ruta, {
+        params: { ...sinVacios(filtros), formato: 'csv' },
+        responseType: 'blob',
+    })
+    const enlace = document.createElement('a')
+    enlace.href = URL.createObjectURL(data)
+    enlace.download = nombreArchivo
+    enlace.click()
+    URL.revokeObjectURL(enlace.href)
+}
+
+export function exportarPersonasAutorizadas(filtros) {
+    return descargarCsv(
+        '/authorized-meals',
+        filtros,
+        `personas-autorizadas_${filtros.fecha_desde}_${filtros.fecha_hasta}.csv`,
+    )
+}
+
+export function exportarTotalesPorSector(filtros) {
+    return descargarCsv(
+        '/summaries/authorizations',
+        { ...filtros, agrupar_por: 'sector' },
+        `totales-por-sector_${filtros.fecha_desde}_${filtros.fecha_hasta}.csv`,
+    )
+}

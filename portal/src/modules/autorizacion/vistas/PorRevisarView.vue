@@ -6,7 +6,12 @@
     import TiraDias from '../componentes/TiraDias.vue'
     import ListaDelDia from '../componentes/ListaDelDia.vue'
     import MatrizSemana from '../componentes/MatrizSemana.vue'
-    import { listarFechasConPedidos, listarPedidos } from '../servicio'
+    import {
+        exportarPersonasAutorizadas,
+        exportarTotalesPorSector,
+        listarFechasConPedidos,
+        listarPedidos,
+    } from '../servicio'
     import { listarMenus, listarSectores, listarTiposComida } from '@/api/catalogos'
     import { useAvisosStore } from '@/stores/avisos'
     import {
@@ -188,6 +193,30 @@
         router.push({ name: 'autorizacion-detalle', params: { id: pedido.pedido_id } })
     }
 
+    const menuExportar = ref(null)
+    const exportando = ref(false)
+
+    async function exportar(descargar, filtrosDelCsv) {
+        menuExportar.value.open = false
+        exportando.value = true
+        const rango =
+            modo.value === 'semana'
+                ? { fecha_desde: inicioDeSemana(fecha.value), fecha_hasta: finDeSemana(fecha.value) }
+                : { fecha_desde: fecha.value, fecha_hasta: fecha.value }
+        await descargar({ ...rango, ...filtrosDelCsv }).catch(() => {})
+        exportando.value = false
+    }
+
+    function exportarPersonas() {
+        const { sector, tipo_comida } = filtros.value
+        return exportar(exportarPersonasAutorizadas, { sector, tipo_comida })
+    }
+
+    function exportarTotales() {
+        const { sector, tipo_comida, tipo_menu, condicion } = filtros.value
+        return exportar(exportarTotalesPorSector, { sector, tipo_comida, tipo_menu, condicion })
+    }
+
     function limpiarFiltros() {
         filtros.value = { ...SIN_FILTROS }
     }
@@ -233,7 +262,24 @@
 </script>
 
 <template>
-    <EncabezadoPagina icono="autorizaciones" titulo="Pedidos" />
+    <EncabezadoPagina icono="autorizaciones" titulo="Pedidos">
+        <template #acciones>
+            <details ref="menuExportar" class="exportar">
+                <summary class="boton boton-secundario">
+                    <IconoLinea nombre="descargar" :tamano="17" />
+                    {{ exportando ? 'Exportando…' : 'Exportar CSV' }}
+                </summary>
+                <div class="opciones-exportar tarjeta">
+                    <button type="button" :disabled="exportando" @click="exportarPersonas">
+                        Personas autorizadas
+                    </button>
+                    <button type="button" :disabled="exportando" @click="exportarTotales">
+                        Totales por sector
+                    </button>
+                </div>
+            </details>
+        </template>
+    </EncabezadoPagina>
 
     <section class="tarjeta barra-fechas" aria-label="Fecha">
         <div class="navegacion">
@@ -397,6 +443,46 @@
 </template>
 
 <style scoped>
+.exportar {
+    position: relative;
+}
+
+.exportar summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.exportar summary::-webkit-details-marker {
+    display: none;
+}
+
+.opciones-exportar {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+    padding: 6px;
+}
+
+.opciones-exportar button {
+    padding: 10px 12px;
+    font: inherit;
+    text-align: left;
+    color: var(--texto);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.opciones-exportar button:hover,
+.opciones-exportar button:focus-visible {
+    background: var(--hundido);
+}
+
 .barra-fechas {
     display: flex;
     flex-direction: column;
@@ -537,6 +623,15 @@
 }
 
 @media (max-width: 767px) {
+    .exportar,
+    .exportar summary {
+        width: 100%;
+    }
+
+    .opciones-exportar {
+        left: 0;
+    }
+
     .barra-fechas {
         padding: 14px 16px 18px;
     }
