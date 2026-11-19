@@ -185,7 +185,7 @@ async function pedidoCreado() {
         @aplicar="aplicarFiltros"
         @limpiar="limpiarFiltros"
       />
-      
+
       <!-- Cargando -->
       <div v-if="cargandoPedidos" class="estado-listado">
         <p>Cargando pedidos...</p>
@@ -208,8 +208,14 @@ async function pedidoCreado() {
 
       <!-- Sin pedidos -->
       <div v-else-if="pedidos.length === 0" class="estado-listado">
-        <p>Todavía no hay pedidos registrados en este sector.</p>
-      </div>
+        <p v-if="Object.keys(filtrosActivos).length > 0">
+            No se encontraron pedidos que coincidan con los filtros seleccionados.
+          </p>
+
+          <p v-else>
+            Todavía no hay pedidos registrados en este sector.
+          </p>      
+        </div>
 
 
       <!-- Tabla -->
