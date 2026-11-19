@@ -76,3 +76,54 @@ export async function listarFechasConPedidos(filtros = {}) {
     const { data } = await cliente.get('/authorization-dates', { params: sinVacios(filtros) })
     return data.data
 }
+
+export async function listarResidentesActivos() {
+    const { data: tipos } = await cliente.get('/personal/tipos')
+    const residente = tipos.data.find((tipo) => tipo.nombre.trim().toLowerCase() === 'residente')
+    if (!residente) return []
+    const filtros = { tipo: residente.id, estado: 'activo' }
+    const primera = await cliente.get('/personal', { params: { ...filtros, pagina: 1 } })
+    const resto = await Promise.all(
+        Array.from({ length: Math.max(primera.data.paginas - 1, 0) }, (_, i) =>
+            cliente.get('/personal', { params: { ...filtros, pagina: i + 2 } }),
+        ),
+    )
+    return [primera, ...resto].flatMap((respuesta) => respuesta.data.data)
+}
+
+export async function generarAlmuerzosResidentes(fechaInicio, fechaFin, excluir) {
+    const { data } = await cliente.post('/resident-lunches', {
+        fecha_inicio: fechaInicio,
+        fecha_fin: fechaFin,
+        excluir,
+    })
+    return data
+}
+
+async function descargarCsv(ruta, filtros, nombreArchivo) {
+    const { data } = await cliente.get(ruta, {
+        params: { ...sinVacios(filtros), formato: 'csv' },
+        responseType: 'blob',
+    })
+    const enlace = document.createElement('a')
+    enlace.href = URL.createObjectURL(data)
+    enlace.download = nombreArchivo
+    enlace.click()
+    URL.revokeObjectURL(enlace.href)
+}
+
+export function exportarPersonasAutorizadas(filtros) {
+    return descargarCsv(
+        '/authorized-meals',
+        filtros,
+        `personas-autorizadas_${filtros.fecha_desde}_${filtros.fecha_hasta}.csv`,
+    )
+}
+
+export function exportarTotalesPorSector(filtros) {
+    return descargarCsv(
+        '/summaries/authorizations',
+        { ...filtros, agrupar_por: 'sector' },
+        `totales-por-sector_${filtros.fecha_desde}_${filtros.fecha_hasta}.csv`,
+    )
+}

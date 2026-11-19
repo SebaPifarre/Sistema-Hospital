@@ -13,11 +13,26 @@
         return pedido.solicitudes.filter(esExcepcion).length
     }
 
+    function autorizado(pedido) {
+        return pedido.estado.toLowerCase() === 'autorizado'
+    }
+
+    function totalAutorizadas(pedido) {
+        return COMIDAS.reduce((suma, comida) => suma + pedido[`cant_autorizado_${comida.id}`], 0)
+    }
+
+    function cantidad(pedido, autorizadas, pedidas) {
+        return autorizado(pedido) ? `${autorizadas} de ${pedidas}` : `${pedidas}`
+    }
+
     function porMenu(pedido) {
         const cantidades = {}
-        for (const s of pedido.solicitudes)
-            cantidades[s.tipo_menu] = (cantidades[s.tipo_menu] ?? 0) + 1
-        return Object.entries(cantidades).map(([menu, cantidad]) => ({ menu, cantidad }))
+        for (const s of pedido.solicitudes) {
+            cantidades[s.tipo_menu] ??= { menu: s.tipo_menu, pedidas: 0, autorizadas: 0 }
+            cantidades[s.tipo_menu].pedidas++
+            if (s.estado.toLowerCase() === 'autorizado') cantidades[s.tipo_menu].autorizadas++
+        }
+        return Object.values(cantidades)
     }
 </script>
 
@@ -28,7 +43,7 @@
                 <th scope="col">Sector</th>
                 <th scope="col">Solicitudes</th>
                 <th scope="col">Por comida</th>
-                <th scope="col">Menús</th>
+                <th scope="col">Por menú</th>
                 <th scope="col">Estado</th>
                 <th scope="col"><span class="oculto">Acciones</span></th>
             </tr>
@@ -41,7 +56,9 @@
                 </td>
 
                 <td class="col-solicitudes">
-                    <b class="numeros">{{ pedido.solicitudes.length }}</b>
+                    <b class="numeros">{{
+                        cantidad(pedido, totalAutorizadas(pedido), pedido.solicitudes.length)
+                    }}</b>
                     <span v-if="excepciones(pedido)" class="pastilla pastilla-excepcion"
                         >{{ excepciones(pedido) }} exc.</span
                     >
@@ -59,15 +76,26 @@
                         :title="comida.nombre"
                     >
                         <IconoLinea :nombre="comida.icono" :tamano="15" />
-                        <span class="numeros">{{ pedido[`cant_pedido_${comida.id}`] }}</span>
+                        <span class="numeros">{{
+                            cantidad(
+                                pedido,
+                                pedido[`cant_autorizado_${comida.id}`],
+                                pedido[`cant_pedido_${comida.id}`],
+                            )
+                        }}</span>
                         <span class="oculto">{{ comida.nombre }}</span>
                     </span>
                 </td>
 
                 <td class="col-menus">
-                    <span v-for="m in porMenu(pedido)" :key="m.menu"
-                        >{{ m.menu }} {{ m.cantidad }}</span
-                    >
+                    <dl class="menus">
+                        <template v-for="m in porMenu(pedido)" :key="m.menu">
+                            <dt>{{ m.menu }}</dt>
+                            <dd class="numeros">
+                                {{ cantidad(pedido, m.autorizadas, m.pedidas) }}
+                            </dd>
+                        </template>
+                    </dl>
                 </td>
 
                 <td class="col-estado">
@@ -173,6 +201,7 @@
     align-items: center;
     gap: 4px;
     margin-right: 12px;
+    white-space: nowrap;
 }
 
 .comida.cero {
@@ -196,8 +225,17 @@
     color: var(--texto-suave);
 }
 
-.col-menus span + span::before {
-    content: ' · ';
+.menus {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: 2px 12px;
+    margin: 0;
+}
+
+.menus dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--texto);
 }
 
 .col-abrir {
@@ -276,6 +314,7 @@
     .col-abrir {
         grid-area: 2 / 2;
         justify-self: end;
+        width: auto; /* el 1% de la tabla dejaba el › afuera de la tarjeta */
     }
 
     .col-comidas {

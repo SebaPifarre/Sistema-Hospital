@@ -5,7 +5,14 @@
     import IconoLinea from '@/componentes/IconoLinea.vue'
     import TiraDias from '../componentes/TiraDias.vue'
     import ListaDelDia from '../componentes/ListaDelDia.vue'
-    import { listarFechasConPedidos, listarPedidos } from '../servicio'
+    import MatrizSemana from '../componentes/MatrizSemana.vue'
+    import {
+        exportarPersonasAutorizadas,
+        exportarTotalesPorSector,
+        listarFechasConPedidos,
+        listarPedidos,
+    } from '../servicio'
+    import { listarMenus, listarSectores, listarTiposComida } from '@/api/catalogos'
     import { useAvisosStore } from '@/stores/avisos'
     import {
         fechaConPedidos,
@@ -14,6 +21,7 @@
         formatoCorto,
         hoy,
         inicioDeSemana,
+        rangoDeFechas,
         sumarDias,
     } from '@/utils/fechas'
 
@@ -23,6 +31,14 @@
         { valor: 'autorizado', nombre: 'Autorizados' },
         { valor: 'rechazado', nombre: 'Rechazados' },
     ]
+
+    const CONDICIONES = [
+        { valor: '', nombre: 'Todas las condiciones' },
+        { valor: 'regular', nombre: 'Con regulares' },
+        { valor: 'excepcion', nombre: 'Con excepciones' },
+    ]
+
+    const SIN_FILTROS = { sector: '', tipo_comida: '', tipo_menu: '', condicion: '', estado: '' }
 
     const ORDEN_ESTADO = { confirmado: 0, autorizado: 1, rechazado: 2 }
 
@@ -36,12 +52,39 @@
     const modo = ref('dia')
     const inicioTira = ref(inicioDeSemana(fechaInicial))
     const conteos = ref({})
-    const filtros = ref({ estado: '' })
+    const filtros = ref({ ...SIN_FILTROS })
+
+    const sectores = ref([])
+    const comidas = ref([])
+    const menus = ref([])
+
+    const hayFiltros = computed(() => Object.values(filtros.value).some((valor) => valor !== ''))
+
+    const filtrosDeLaTira = computed(() => ({
+        sector: filtros.value.sector,
+        estado: filtros.value.estado,
+    }))
 
     const textoSemana = computed(
         () =>
             `Semana del ${formatoCorto(inicioDeSemana(fecha.value))} al ${formatoCorto(finDeSemana(fecha.value))}`,
     )
+
+    const diasDeLaSemana = computed(() =>
+        rangoDeFechas(inicioDeSemana(fecha.value), finDeSemana(fecha.value)),
+    )
+
+    const tituloHoja = computed(() =>
+        modo.value === 'semana' ? textoSemana.value : `Pedidos del ${fechaLarga(fecha.value)}`,
+    )
+
+    const textoVacio = computed(() => {
+        const cuando =
+            modo.value === 'semana'
+                ? `en la ${textoSemana.value.toLowerCase()}`
+                : `el ${fechaLarga(fecha.value)}`
+        return `No hay pedidos ${cuando}${hayFiltros.value ? ' con estos filtros' : ''}`
+    })
 
     const pedidos = ref([])
     const pagina = ref(1)
@@ -65,7 +108,7 @@
             const lista = await listarFechasConPedidos({
                 fecha_inicio: inicioTira.value,
                 fecha_fin: sumarDias(inicioTira.value, 13),
-                ...filtros.value,
+                ...filtrosDeLaTira.value,
             })
             conteos.value = Object.fromEntries(lista.map((dia) => [dia.fecha, dia]))
         } catch {
@@ -73,11 +116,29 @@
         }
     }
 
+    async function pedidosDeLaSemana() {
+        const consulta = {
+            fecha_inicio: inicioDeSemana(fecha.value),
+            fecha_fin: finDeSemana(fecha.value),
+            ...filtros.value,
+        }
+        const primera = await listarPedidos({ ...consulta, pagina: 1 })
+        const resto = await Promise.all(
+            Array.from({ length: Math.max(primera.total_paginas - 1, 0) }, (_, i) =>
+                listarPedidos({ ...consulta, pagina: i + 2 }),
+            ),
+        )
+        return [primera, ...resto].flatMap((respuesta) => respuesta.pedidos)
+    }
+
     async function cargarPedidos() {
-        if (modo.value !== 'dia') return
         cargando.value = true
         errorCarga.value = false
         try {
+            if (modo.value === 'semana') {
+                pedidos.value = await pedidosDeLaSemana()
+                return
+            }
             const respuesta = await listarPedidos({
                 fecha_inicio: fecha.value,
                 fecha_fin: fecha.value,
@@ -116,7 +177,7 @@
                 ? { fecha_inicio: sumarDias(desde, 1), fecha_fin: sumarDias(desde, 90) }
                 : { fecha_inicio: sumarDias(desde, -90), fecha_fin: sumarDias(desde, -1) }
         try {
-            const lista = await listarFechasConPedidos({ ...rango, ...filtros.value })
+            const lista = await listarFechasConPedidos({ ...rango, ...filtrosDeLaTira.value })
             const destino = fechaConPedidos(lista, desde, direccion)
             if (destino) fecha.value = destino
             else
@@ -130,6 +191,45 @@
 
     function abrir(pedido) {
         router.push({ name: 'autorizacion-detalle', params: { id: pedido.pedido_id } })
+    }
+
+    const menuExportar = ref(null)
+    const exportando = ref(false)
+
+    async function exportar(descargar, filtrosDelCsv) {
+        menuExportar.value.open = false
+        exportando.value = true
+        const rango =
+            modo.value === 'semana'
+                ? { fecha_desde: inicioDeSemana(fecha.value), fecha_hasta: finDeSemana(fecha.value) }
+                : { fecha_desde: fecha.value, fecha_hasta: fecha.value }
+        await descargar({ ...rango, ...filtrosDelCsv }).catch(() => {})
+        exportando.value = false
+    }
+
+    function exportarPersonas() {
+        const { sector, tipo_comida } = filtros.value
+        return exportar(exportarPersonasAutorizadas, { sector, tipo_comida })
+    }
+
+    function exportarTotales() {
+        const { sector, tipo_comida, tipo_menu, condicion } = filtros.value
+        return exportar(exportarTotalesPorSector, { sector, tipo_comida, tipo_menu, condicion })
+    }
+
+    function limpiarFiltros() {
+        filtros.value = { ...SIN_FILTROS }
+    }
+
+    async function cargarOpciones() {
+        const [listaSectores, listaComidas, listaMenus] = await Promise.all([
+            listarSectores(),
+            listarTiposComida(),
+            listarMenus(),
+        ]).catch(() => [[], [], []])
+        sectores.value = listaSectores
+        comidas.value = listaComidas
+        menus.value = listaMenus
     }
 
     // cambia el día: si queda fuera de la tira, la tira pasa a esa semana; y se piden sus pedidos
@@ -155,13 +255,31 @@
     )
 
     onMounted(() => {
+        cargarOpciones()
         cargarConteos()
         cargarPedidos()
     })
 </script>
 
 <template>
-    <EncabezadoPagina icono="autorizaciones" titulo="Pedidos" />
+    <EncabezadoPagina icono="autorizaciones" titulo="Pedidos">
+        <template #acciones>
+            <details ref="menuExportar" class="exportar">
+                <summary class="boton boton-secundario">
+                    <IconoLinea nombre="descargar" :tamano="17" />
+                    {{ exportando ? 'Exportando…' : 'Exportar CSV' }}
+                </summary>
+                <div class="opciones-exportar tarjeta">
+                    <button type="button" :disabled="exportando" @click="exportarPersonas">
+                        Personas autorizadas
+                    </button>
+                    <button type="button" :disabled="exportando" @click="exportarTotales">
+                        Totales por sector
+                    </button>
+                </div>
+            </details>
+        </template>
+    </EncabezadoPagina>
 
     <section class="tarjeta barra-fechas" aria-label="Fecha">
         <div class="navegacion">
@@ -208,16 +326,49 @@
                     <IconoLinea nombre="flecha" class="derecha" />
                 </button>
             </div>
+        </div>
 
-            <b v-if="modo === 'semana'" class="semana">{{ textoSemana }}</b>
-
-            <div class="control filtro-estado">
+        <div class="filtros" role="group" aria-label="Filtros">
+            <div class="control">
+                <select v-model="filtros.sector" aria-label="Sector">
+                    <option value="">Todos los sectores</option>
+                    <option v-for="s in sectores" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+                </select>
+            </div>
+            <div class="control">
+                <select v-model="filtros.tipo_comida" aria-label="Comida">
+                    <option value="">Todas las comidas</option>
+                    <option v-for="c in comidas" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+                </select>
+            </div>
+            <div class="control">
+                <select v-model="filtros.tipo_menu" aria-label="Menú">
+                    <option value="">Todos los menús</option>
+                    <option v-for="m in menus" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                </select>
+            </div>
+            <div class="control">
+                <select v-model="filtros.condicion" aria-label="Condición">
+                    <option v-for="c in CONDICIONES" :key="c.valor" :value="c.valor">
+                        {{ c.nombre }}
+                    </option>
+                </select>
+            </div>
+            <div class="control">
                 <select v-model="filtros.estado" aria-label="Estado">
                     <option v-for="e in ESTADOS" :key="e.valor" :value="e.valor">
                         {{ e.nombre }}
                     </option>
                 </select>
             </div>
+            <button
+                v-if="hayFiltros"
+                type="button"
+                class="boton boton-secundario"
+                @click="limpiarFiltros"
+            >
+                Limpiar
+            </button>
         </div>
 
         <TiraDias
@@ -229,16 +380,9 @@
         />
     </section>
 
-    <section v-if="modo === 'semana'" class="tarjeta hoja">
-        <div class="estado">
-            <h2>{{ textoSemana }}</h2>
-            <p>Falta la vista semanal (Paso 5).</p>
-        </div>
-    </section>
-
-    <section v-else class="tarjeta hoja" aria-label="Pedidos del día">
+    <section class="tarjeta hoja" :aria-label="tituloHoja">
         <header class="hoja-encabezado">
-            <h2>Pedidos del {{ fechaLarga(fecha) }}</h2>
+            <h2>{{ tituloHoja }}</h2>
             <span v-if="!cargando && porRevisar" class="pastilla pastilla-revisar"
                 >{{ porRevisar }} por revisar</span
             >
@@ -260,8 +404,17 @@
 
         <div v-else-if="pedidos.length === 0" class="estado">
             <span class="estado-icono"><IconoLinea nombre="pedidos" :tamano="32" /></span>
-            <h2>No hay pedidos el {{ fechaLarga(fecha) }}</h2>
+            <h2>{{ textoVacio }}</h2>
         </div>
+
+        <MatrizSemana
+            v-else-if="modo === 'semana'"
+            :pedidos="pedidos"
+            :dias="diasDeLaSemana"
+            :conteos="conteos"
+            :seleccionada="fecha"
+            @abrir="abrir"
+        />
 
         <template v-else>
             <ListaDelDia :pedidos="pedidosOrdenados" @abrir="abrir" />
@@ -290,6 +443,46 @@
 </template>
 
 <style scoped>
+.exportar {
+    position: relative;
+}
+
+.exportar summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.exportar summary::-webkit-details-marker {
+    display: none;
+}
+
+.opciones-exportar {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+    padding: 6px;
+}
+
+.opciones-exportar button {
+    padding: 10px 12px;
+    font: inherit;
+    text-align: left;
+    color: var(--texto);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.opciones-exportar button:hover,
+.opciones-exportar button:focus-visible {
+    background: var(--hundido);
+}
+
 .barra-fechas {
     display: flex;
     flex-direction: column;
@@ -314,14 +507,10 @@
     font-variant-numeric: tabular-nums;
 }
 
-.semana {
-    font-size: 17px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-.filtro-estado {
-    margin-left: auto;
+.filtros {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
 }
 
 .izquierda {
@@ -434,6 +623,15 @@
 }
 
 @media (max-width: 767px) {
+    .exportar,
+    .exportar summary {
+        width: 100%;
+    }
+
+    .opciones-exportar {
+        left: 0;
+    }
+
     .barra-fechas {
         padding: 14px 16px 18px;
     }
@@ -447,9 +645,8 @@
         min-width: 0;
     }
 
-    .filtro-estado {
-        width: 100%;
-        margin-left: 0;
+    .filtros {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .hoja-encabezado {

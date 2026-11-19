@@ -159,34 +159,31 @@ class ResumenService:
         tipo = func.lower(TipoSolicitud.nombre)
         es_regular = and_(not_(es_residente), tipo == "regular")
         es_excepcion = and_(not_(es_residente), tipo.in_(("excepcion", "excepción")))
-        es_otro = and_(not_(es_residente), not_(or_(tipo == "regular", tipo.in_(("excepcion", "excepción")))))
-        return es_regular, es_excepcion, es_residente, es_otro
+        return es_regular, es_excepcion, es_residente
 
     @staticmethod
     def _aplicar_condicion_categoria(query, condicion):
         """Filtra por categoría si se solicitó una; 'todas' no restringe."""
         valor = (condicion or "todas").strip().lower()
-        regular, excepcion, residente, otro = ResumenService._condiciones_categoria()
+        regular, excepcion, residente = ResumenService._condiciones_categoria()
         condiciones = {
             "regular": regular, "regulares": regular,
             "excepcion": excepcion, "excepciones": excepcion,
             "residente": residente, "residentes": residente,
-            "otro": otro, "otros": otro,
         }
         if valor in ("todas", "todos", ""):
             return query
         if valor not in condiciones:
-            raise ValueError("La condición debe ser todas, regulares, excepciones, residentes u otros.")
+            raise ValueError("La condición debe ser todas, regulares, excepciones o residentes.")
         return query.where(condiciones[valor])
 
     @staticmethod
     def _conteos_categoria():
-        regular, excepcion, residente, otro = ResumenService._condiciones_categoria()
+        regular, excepcion, residente = ResumenService._condiciones_categoria()
         return (
             func.count(case((regular, Solicitud.id))).label("regulares"),
             func.count(case((excepcion, Solicitud.id))).label("excepciones"),
             func.count(case((residente, Solicitud.id))).label("residentes"),
-            func.count(case((otro, Solicitud.id))).label("otros"),
         )
 
     @staticmethod
@@ -245,7 +242,6 @@ class ResumenService:
             "regulares": fila.regulares or 0,
             "excepciones": fila.excepciones or 0,
             "residentes": fila.residentes or 0,
-            "otros": fila.otros or 0,
             "total": (
                 fila.total if hasattr(fila, "total")
                 else fila.comidas if hasattr(fila, "comidas")
