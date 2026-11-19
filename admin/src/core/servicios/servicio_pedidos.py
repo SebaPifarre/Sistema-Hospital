@@ -946,22 +946,32 @@ class ServicioPedido:
             raise
 
 
-    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
+    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int,
+        fecha_desde: date | None = None, 
+        fecha_hasta: date | None = None, 
+        tipo_comida: int | None = None, 
+        tipo_menu: int | None = None,
+        estado: str | None = None):
         """
             Obtiene un listado paginado de los pedidos de un sector.
 
-            Permite ordenar los resultados por un campo determinado,
-            en sentido ascendente o descendente.
+            Permite filtrar por rango de fechas, tipo de comida,
+            tipo de menú y estado, además de ordenar los resultados.
 
             Args:
                 page (int): Número de página solicitada.
                 sort_by (str): Campo por el cual ordenar los pedidos.
                 order (str): Sentido del ordenamiento ('asc' o 'desc').
                 sector_id (int): ID del sector cuyos pedidos se consultan.
+                fecha_desde (date | None): Fecha inicial del rango.
+                fecha_hasta (date | None): Fecha final del rango.
+                tipo_comida (int | None): ID del tipo de comida.
+                tipo_menu (int | None): ID del tipo de menú.
+                estado (str | None): Nombre del estado.
+
 
             Returns:
-                Paginador: Objeto con los pedidos de la página y los datos
-                    necesarios para la paginación.
+                Paginador: Pedidos de la página y datos de paginación.
 
             Raises:
                 ValueError: Si los parámetros de paginación u ordenamiento son inválidos.
@@ -976,12 +986,103 @@ class ServicioPedido:
                 raise ValueError("El número de página debe ser mayor o igual a 1.")
 
 
+            # Validar rango de fechas.
+            if fecha_desde is not None and not isinstance(fecha_desde, date):
+                raise ValueError("Fecha desde inválida.")
+
+            if fecha_hasta is not None and not isinstance(fecha_hasta, date):
+                raise ValueError("Fecha hasta inválida.")
+
+            if (
+                fecha_desde is not None
+                and fecha_hasta is not None
+                and fecha_desde > fecha_hasta
+            ):
+                raise ValueError(
+                    "La fecha desde no puede ser posterior a la fecha hasta."
+                )
+
+            # Validar IDs recibidos.
+            if tipo_comida is not None:
+                if type(tipo_comida) is not int or tipo_comida <= 0:
+                    raise ValueError("Tipo de comida inválido.")
+
+            if tipo_menu is not None:
+                if type(tipo_menu) is not int or tipo_menu <= 0:
+                    raise ValueError("Tipo de menú inválido.")
+
+
             # Agarro solo los pedidos del sector.
             query = db.session.query(Pedido).filter(
                 Pedido.id_sector == sector_id,
                 Pedido.borrado_logico.is_(False)
             )
 
+
+            # Filtros por fecha
+            if fecha_desde is not None:
+                query = query.filter(
+                    Pedido.fecha_inicio >= datetime.combine(
+                        fecha_desde,
+                        datetime.min.time()
+                    )
+                )
+
+            if fecha_hasta is not None:
+                query = query.filter(
+                    Pedido.fecha_inicio < datetime.combine(
+                        fecha_hasta + timedelta(days=1),
+                        datetime.min.time()
+                    )
+                )
+
+
+            # Filtros por comida y menú
+            condiciones_solicitud = [
+                Solicitud.borrado_logico.is_(False)
+            ]
+
+            if tipo_comida is not None:
+                condiciones_solicitud.append(
+                    Solicitud.id_tipo_comida == tipo_comida
+                )
+
+            if tipo_menu is not None:
+                condiciones_solicitud.append(
+                    Solicitud.id_menu == tipo_menu
+                )
+
+            # Filtramos por solicitudes solo cuando el usuario
+            # seleccionó al menos uno de estos dos criterios.
+            if tipo_comida is not None or tipo_menu is not None:
+                query = query.filter(
+                    Pedido.solicitudes.any(
+                        and_(*condiciones_solicitud)
+                    )
+                )
+
+            # Filtros por estado
+
+            # Necesitamos unir Estado si filtramos u ordenamos
+            # utilizando el nombre del estado.
+            if estado is not None or sort_by == "estado":
+                query = query.join(
+                    Estado,
+                    Pedido.id_estado == Estado.id
+                )
+
+            if estado is not None:
+                estado = estado.strip().casefold()
+
+                if estado not in ("confirmado", "autorizado", "rechazado"):
+                    raise ValueError("Estado inválido.")
+
+                query = query.filter(
+                    func.lower(Estado.nombre) == estado
+                )
+
+
+            # Ordenamiento.
 
             campos_ordenables = {
                 "fecha_inicio": Pedido.fecha_inicio,
@@ -1008,6 +1109,8 @@ class ServicioPedido:
             else: 
                 query = query.order_by(campo.desc())
 
+
+            # Pagnación.
             total = query.count()
             items = query.offset((page - 1) * per_page).limit(per_page).all()
 
