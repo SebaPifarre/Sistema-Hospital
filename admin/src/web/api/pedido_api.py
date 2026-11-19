@@ -8,11 +8,40 @@ from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
 from datetime import datetime
 
+from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
+
 
 
 api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 
 servicio = servicio_pedidos.ServicioPedido()
+
+@api_pedido_bp.route("/tipos-comida", methods=["GET"])
+@requiere_permiso_api("pedido_index")
+@requiere_jefe_servicio()
+def listar_tipos_comida_pedidos():
+    """
+    Obtiene los tipos de comida disponibles para filtrar pedidos.
+
+    Permite al Jefe de Servicio consultar los identificadores
+    y nombres de los tipos de comida, sin otorgarle permisos
+    sobre las operaciones del Servicio de Alimentación.
+
+    Returns:
+        Response: JSON con los tipos de comida disponibles (200).
+    """
+
+    tipos = ServicioTipoComida.get_all_tipos_de_comida()
+
+    return jsonify([
+        {
+            "id": tipo.id,
+            "nombre": tipo.tipo
+        }
+        for tipo in tipos
+    ]), 200
+
+    
 
 def _leer_fecha(param):
     """
@@ -126,7 +155,7 @@ def listar_pedidos():
                 for pedido in pedidos.items
             ]
         }), 200
-        
+
     
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
