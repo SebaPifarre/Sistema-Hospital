@@ -110,3 +110,16 @@ export function fechaHora(texto) {
     const fecha = new Date(texto)
     return `${dosCifras(fecha.getDate())}/${dosCifras(fecha.getMonth() + 1)} ${dosCifras(fecha.getHours())}:${dosCifras(fecha.getMinutes())}`
 }
+
+/**
+ * La hora local de un momento que manda la API ("2026-11-18T12:39:05-03:00") → "12:39", en 24 h.
+ * Si no viene el momento, devuelve un texto vacío.
+ */
+export function horaLocal(texto) {
+    if (!texto) return ''
+    return new Date(texto).toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    })
+}

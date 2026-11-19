@@ -22,3 +22,15 @@ export function aMinutos(hora) {
   const [h, m] = hora.split(':').map(Number)
   return h * 60 + m
 }
+
+/**
+ * Nombre de una comida en singular o plural según la cantidad ("almuerzo" / "almuerzos").
+ *
+ * @param {string} nombre - nombre de la comida ("Almuerzo").
+ * @param {number} cantidad - cuántas.
+ * @returns {string} el nombre en minúscula, con "s" si la cantidad no es 1.
+ */
+export function comidaConCantidad(nombre, cantidad) {
+  const base = nombre.toLowerCase()
+  return cantidad === 1 ? base : `${base}s`
+}
