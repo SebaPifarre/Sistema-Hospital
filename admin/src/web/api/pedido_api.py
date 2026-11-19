@@ -60,59 +60,73 @@ def _leer_entero_positivo(param):
 @requiere_jefe_servicio()
 def listar_pedidos():
     """
-    Obtiene un listado paginado de pedidos del sector del Jefe de Servicio.
+    Obtiene los pedidos paginados del sector del Jefe de Servicio.
 
-    Recupera los pedidos correspondientes al sector del usuario autenticado,
-    permitiendo ordenar los resultados por un campo y sentido determinados
-    mediante parámetros de consulta.
+    Permite filtrar por rango de fechas, tipo de comida,
+    tipo de menú y estado.
 
-    El sector se obtiene del decorador de autorización, evitando que
-    el usuario consulte pedidos pertenecientes a otros sectores.
+    El sector se obtiene del usuario autenticado.
 
     Returns:
-        Response: Respuesta JSON con los pedidos paginados (200)
+        Response: JSON con los pedidos paginados (200)
         o un mensaje de error (400 o 500).
     """
 
     try:
-        page = request.args.get("page", default=1) # Agarro la página que el usuario quiere ver.
-        try:
-            page = int(page)
-        except (ValueError, TypeError):
-            raise ValueError("El número de página debe ser un entero válido.")
-        sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
-        order = request.args.get('order', 'asc')
-        pedidos = servicio.obtener_pedidos_paginados(page, sort_by, order, g.sector_id) # g.sector_id sale del decorador.
-        # pipiripi
+        page = _leer_entero_positivo("page") # Agarro la página que el usuario quiere ver.
 
-        # Construyo la respuesta JSON.
-        ''' Ejemplo de respuesta:
-                {
-                    "pages": 3,
-                    "current_page": 1,
-                    "total": 60,
-                    "pedidos": [
-                        {
-                            "id": 1,
-                            "fecha_inicio": "2026-10-01",
-                            "fecha_fin": "2026-10-05",
-                            "estado": "pendiente"
-                        },
-                        {
-                            "id": 2,
-                            "fecha_inicio": "2026-10-03",
-                            "fecha_fin": "2026-10-08",
-                            "estado": "aprobado"
-                        }
-                    ]
-                }
-        '''
+        if page is None: 
+            page = 1
+
+
+        # Ordenamiento x default 
+
+        sort_by = request.args.get(
+            "sort by",
+            default="fecha_inicio",
+            type=str
+        )
+
+        order = request.args.get(
+            "order",
+            default="asc",
+            type=str
+        )
+
+        # Filtros
+        fecha_desde = _leer_fecha("fecha_desde")
+        fecha_hasta = _leer_fecha("fecha_hasta")
+
+        tipo_comida = _leer_entero_positivo("tipo_comida")
+        tipo_menu = _leer_entero_positivo("tipo_menu")
+
+        estado = request.args.get("estado", type=str)
+
+        if estado is not None:
+            estado = estado.strip().casefold() or None
+
+        pedidos = servicio.obtener_pedidos_paginados(
+            page=page,
+            sort_by=sort_by,
+            order=order,
+            sector_id=g.sector_id,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            tipo_comida=tipo_comida,
+            tipo_menu=tipo_menu,
+            estado=estado
+        )
+
         return jsonify({
-            "pages": pedidos.pages, # Cant total de páginas
-            "current_page": pedidos.page, # Número de la página actual
-            "total": pedidos.total, # Cant total de pedidos
-            "pedidos": [pedido.to_dict() for pedido in pedidos.items] 
+            "pages": pedidos.pages,
+            "current_page": pedidos.page,
+            "total": pedidos.total,
+            "pedidos": [
+                pedido.to_dict()
+                for pedido in pedidos.items
+            ]
         }), 200
+        
     
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
