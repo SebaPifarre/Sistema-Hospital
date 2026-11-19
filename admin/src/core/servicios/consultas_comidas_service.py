@@ -62,6 +62,41 @@ class ComidasService:
         resultados = db.session.execute(query).all()
         return resultados, total
     
+    def pendientes_por_sector(self, fecha, tipo_comida):
+        """
+        Cuenta, por sector, las comidas autorizadas que todavía no se entregaron.
+
+        Lo usa el kiosco del Sector Comedor para ofrecer primero los sectores con más
+        comidas pendientes.
+
+        Args:
+            fecha (date): Fecha de retiro a consultar.
+            tipo_comida (int): Identificador del tipo de comida.
+
+        Returns:
+            list[dict]: Una entrada {"id", "nombre", "pendientes"} por cada sector con al
+            menos una comida pendiente, ordenadas de mayor a menor cantidad.
+        """
+        consulta = (
+            select(Sector.id, Sector.nombre, func.count())
+            .select_from(Solicitud)
+            .join(Sector, Solicitud.id_sector == Sector.id)
+            .join(Estado, Solicitud.id_estado == Estado.id)
+            .where(
+                func.lower(Estado.nombre) == "autorizado",
+                Solicitud.borrado_logico == False,
+                Solicitud.id_entrega.is_(None),
+                Solicitud.fecha_para_retiro == fecha,
+                Solicitud.id_tipo_comida == tipo_comida,
+            )
+            .group_by(Sector.id, Sector.nombre)
+            .order_by(func.count().desc(), Sector.nombre)
+        )
+        return [
+            {"id": id_sector, "nombre": nombre, "pendientes": cantidad}
+            for id_sector, nombre, cantidad in db.session.execute(consulta).all()
+        ]
+
     def listar_comida_por_id_fecha(self,id, fecha):
         """
         Obtiene el detalle de las comidas asociadas a una persona específica en una fecha dada.

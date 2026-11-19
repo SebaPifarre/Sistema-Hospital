@@ -123,6 +123,33 @@ def listar_sectores():
     return jsonify(resultado), 200
  
 
+@bp.get('/sectores-pendientes')
+@requiere_permiso_api('comida_index')
+def listar_sectores_pendientes():
+    """
+    Obtiene los sectores con comidas autorizadas pendientes de entrega.
+
+    Parámetros de consulta: tipo_comida (obligatorio) y fecha (AAAA-MM-DD, por defecto hoy).
+    Lo usa el kiosco del Sector Comedor para buscar por sector.
+
+    Returns:
+        Response: Respuesta JSON con una lista de {id, nombre, pendientes}, de mayor a menor
+        cantidad de pendientes (200), o un mensaje de error (400).
+    """
+    tipo_comida = request.args.get('tipo_comida', type=int)
+    if tipo_comida is None:
+        raise ValueError("Debe indicar el tipo de comida.")
+    fecha = request.args.get('fecha')
+    if fecha:
+        try:
+            fecha = datetime.strptime(fecha, "%Y-%m-%d").date()
+        except ValueError:
+            raise ValueError("La fecha debe tener formato AAAA-MM-DD.")
+    else:
+        fecha = date.today()
+    return jsonify(servicio.pendientes_por_sector(fecha, tipo_comida)), 200
+
+
 @bp.get('/tipos-comida')
 @requiere_permiso_api('comida_index')
 def listar_tipos_comida():
