@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { listarSectores, listarTiposComida } from '@/api/catalogos'
 import { COMIDAS } from '@/utils/comidas'
+import { normalizarTexto } from '@/utils/formatos'
 import { comidaEnCurso } from './comidaEnCurso'
 
 const MS_RELOJ = 15_000
@@ -33,23 +34,11 @@ export const useKioscoStore = defineStore('kiosco', () => {
     COMIDAS.map((comida) => ({
       ...comida,
       idApi:
-        tipos.value.find((t) => normalizar(t.nombre) === normalizar(comida.nombre))?.id ?? null,
+        tipos.value.find((t) => normalizarTexto(t.nombre) === normalizarTexto(comida.nombre))?.id ??
+        null,
     })),
   )
   const comida = computed(() => comidas.value.find((c) => c.id === comidaId.value))
-
-  /**
-   * Pasa un texto a minúsculas y sin tildes, para comparar nombres.
-   *
-   * @param {string} texto - texto a normalizar.
-   * @returns {string} el texto normalizado.
-   */
-  function normalizar(texto) {
-    return texto
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase()
-  }
 
   /**
    * Nombre de un sector a partir de su id.

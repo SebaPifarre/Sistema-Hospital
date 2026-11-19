@@ -16,7 +16,8 @@ import cliente from '@/api/cliente'
  *
  * @param {number} id - person_id (id del personal).
  * @param {{fecha?: string}} [filtros] - fecha en formato AAAA-MM-DD (por defecto, hoy).
- * @returns {Promise<Array<{fecha_retiro: string, tipo_comida: string, menu: string, estado: string}>>}
+ * @returns {Promise<Array<{fecha_retiro: string, id_tipo_comida: number, tipo_comida: string,
+ *   menu: string, estado: string, ya_entregada: boolean}>>}
  */
 export async function buscarComidasAutorizadasPersona(id, filtros = {}) {
   const { data } = await cliente.get(`/authorized-meals/${id}`, { params: filtros, sinAviso: true })
@@ -26,8 +27,11 @@ export async function buscarComidasAutorizadasPersona(id, filtros = {}) {
 /**
  * Listado paginado de comidas autorizadas. Hay que mandar al menos un filtro.
  *
- * @param {{fecha?: string, dni?: number, nya?: string, sector?: number, tipo_comida?: number, pagina?: number}} [filtros]
- * @returns {Promise<{total_registros: number, pagina_actual: number, por_pagina: number, total_paginas: number, comidas: Array}>}
+ * @param {{fecha_desde?: string, fecha_hasta?: string, dni?: number, nya?: string, sector?: number, tipo_comida?: number, pagina?: number}} [filtros] - las fechas van juntas (AAAA-MM-DD).
+ * @returns {Promise<{total_registros: number, pagina_actual: number, por_pagina: number,
+ *   total_paginas: number, comidas: Array<{fecha_retiro: string, tipo_comida: number,
+ *   estado: string, ya_entregada: boolean, sector_id: number, menu: {id: number, nombre: string},
+ *   persona: {id: number, dni: string, nombre: string, apellido: string, sector_id: number}}>}>}
  */
 export async function buscarComidasAutorizadas(filtros = {}) {
   const { data } = await cliente.get('/authorized-meals/', { params: filtros, sinAviso: true })
@@ -56,7 +60,7 @@ export async function crearEntrega(entrega) {
  * @param {number} idEntrega
  * @returns {Promise<object>}
  */
-export async function listarEntrega(idEntrega) {
+export async function obtenerEntrega(idEntrega) {
   const { data } = await cliente.get(`/deliveries/${idEntrega}/`)
   return data.data
 }
@@ -82,4 +86,57 @@ export async function listarEntregas(filtros = {}) {
 export async function resumenDelDia(filtros = {}) {
   const { data } = await cliente.get('/deliveries/summary/', { params: filtros })
   return data.data
+}
+
+/**
+ * Sectores con comidas autorizadas todavía sin entregar, de mayor a menor cantidad.
+ *
+ * @param {{tipo_comida: number, fecha?: string}} filtros - el tipo de comida es obligatorio;
+ *   la fecha (AAAA-MM-DD) es hoy si no se manda.
+ * @returns {Promise<Array<{id: number, nombre: string, pendientes: number}>>}
+ */
+export async function listarSectoresPendientes(filtros) {
+  const { data } = await cliente.get('/authorized-meals/sectores-pendientes', {
+    params: filtros,
+    sinAviso: true,
+  })
+  return data
+}
+
+/**
+ * Busca personal registrado (haya o no comidas autorizadas), por DNI o por nombre.
+ *
+ * Sirve para encontrar a una persona que existe pero no tiene ninguna comida autorizada,
+ * que GET /authorized-meals no devuelve.
+ *
+ * @param {{dni?: string, texto?: string, estado?: 'activo'|'inactivo'}} filtros - dni (puede
+ *   coincidir por el principio), texto (parte del nombre o apellido) y estado.
+ * @returns {Promise<Array<{id: number, dni: number, nombre: string, apellido: string,
+ *   sector: {id: number, nombre: string}|null}>>} la primera página de resultados.
+ */
+export async function buscarPersonal(filtros) {
+  const { data } = await cliente.get('/personal', { params: filtros, sinAviso: true })
+  return data.data
+}
+
+/**
+ * Solicitudes de comida de las personas, en el estado que se pida.
+ *
+ * Es la versión general de buscarComidasAutorizadas: acepta los mismos filtros y suma "estado".
+ * Cada comida trae el estado real de su solicitud, así se distingue una comida rechazada
+ * (no autorizada) de una pendiente de autorización o de una que nunca se pidió (no aparece).
+ *
+ * @param {{estado?: string, fecha_desde?: string, fecha_hasta?: string, dni?: number, nya?: string,
+ *   sector?: number, tipo_comida?: number, pagina?: number}} filtros - estado es autorizado,
+ *   confirmado, rechazado (también varios separados por coma) o todos, que es el valor por defecto.
+ *   Hay que mandar al menos un filtro; las fechas van juntas (AAAA-MM-DD).
+ * @returns {Promise<{total_registros: number, pagina_actual: number, por_pagina: number,
+ *   total_paginas: number, comidas: Array<{fecha_retiro: string, tipo_comida: number,
+ *   estado: 'autorizado'|'confirmado'|'rechazado', ya_entregada: boolean, sector_id: number,
+ *   menu: {id: number, nombre: string},
+ *   persona: {id: number, dni: string, nombre: string, apellido: string, sector_id: number}}>}>}
+ */
+export async function buscarSolicitudes(filtros) {
+  const { data } = await cliente.get('/meal-requests/', { params: filtros, sinAviso: true })
+  return data
 }
