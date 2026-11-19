@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
+import { fecha, validarCampo } from '@/utils/validaciones'
 import {
   descargarResumen,
   obtenerDistribucionPorMenu,
@@ -23,6 +24,7 @@ const CONDICIONES = [
   { id: 'regulares', nombre: 'Regulares' },
   { id: 'excepciones', nombre: 'Excepciones' },
 ]
+const TIPOS_CSV = ['pedidos', 'autorizaciones', 'entregas']
 
 const filtros = reactive({
   fecha_desde: '',
@@ -202,36 +204,69 @@ async function cargarPagina() {
   await Promise.all([cargarResumenes(), cargarDistribucionMenus()])
 }
 
-function validarFechas() {
-  if (Boolean(filtros.fecha_desde) !== Boolean(filtros.fecha_hasta)) {
+function opcionDisponible(valor, lista) {
+  return lista.some((opcion) => String(opcion.id) === String(valor))
+}
+
+function validarFiltros(estado, { csv = false } = {}) {
+  if (csv && !TIPOS_CSV.includes(tipoCsv.value)) {
+    errorFechas.value = 'Elegí un tipo de reporte válido para exportar.'
+    return false
+  }
+
+  if (estado.fecha_desde && validarCampo(estado.fecha_desde, [fecha()])) {
+    errorFechas.value = 'La fecha desde no es válida.'
+    return false
+  }
+  if (estado.fecha_hasta && validarCampo(estado.fecha_hasta, [fecha()])) {
+    errorFechas.value = 'La fecha hasta no es válida.'
+    return false
+  }
+  if (Boolean(estado.fecha_desde) !== Boolean(estado.fecha_hasta)) {
     errorFechas.value = 'Completá las dos fechas para filtrar por período.'
     return false
   }
-  if (filtros.fecha_desde && filtros.fecha_desde > filtros.fecha_hasta) {
+  if (csv && (!estado.fecha_desde || !estado.fecha_hasta)) {
+    errorFechas.value = 'Para descargar el CSV, indicá una fecha desde y una fecha hasta.'
+    return false
+  }
+  if (estado.fecha_desde && estado.fecha_desde > estado.fecha_hasta) {
     errorFechas.value = 'La fecha desde no puede ser posterior a la fecha hasta.'
     return false
   }
+
+  const filtrosCatalogo = [
+    ['sector', opciones.sectores, 'El sector seleccionado ya no está disponible.'],
+    ['tipo_comida', opciones.comidas, 'El tipo de comida seleccionado ya no está disponible.'],
+    ['tipo_menu', opciones.menus, 'El menú seleccionado ya no está disponible.'],
+  ]
+  for (const [campo, lista, mensaje] of filtrosCatalogo) {
+    if (estado[campo] && (!lista.length || !opcionDisponible(estado[campo], lista))) {
+      errorFechas.value = mensaje
+      return false
+    }
+  }
+  if (!AGRUPACIONES.some((opcion) => opcion.id === estado.agrupar_por)) {
+    errorFechas.value = 'Elegí una agrupación válida.'
+    return false
+  }
+  if (!CONDICIONES.some((opcion) => opcion.id === estado.condicion)) {
+    errorFechas.value = 'Elegí una condición válida.'
+    return false
+  }
+
   errorFechas.value = ''
   return true
 }
 
 async function aplicarFiltros() {
-  if (!validarFechas()) return
+  if (!validarFiltros(filtros)) return
   Object.assign(filtrosAplicados.value, filtros)
   await Promise.all([cargarResumenes(), cargarDistribucionMenus()])
 }
 
-function validarFechasCsv() {
-  if (!filtrosAplicados.value.fecha_desde || !filtrosAplicados.value.fecha_hasta) {
-    errorFechas.value = 'Para descargar el CSV, indicá una fecha desde y una fecha hasta.'
-    return false
-  }
-  errorFechas.value = ''
-  return true
-}
-
 async function exportarCsv() {
-  if (!validarFechasCsv()) return
+  if (!validarFiltros(filtrosAplicados.value, { csv: true })) return
   descargando.value = true
   try {
     await descargarResumen(tipoCsv.value, parametros(filtrosAplicados.value))
@@ -247,7 +282,7 @@ async function alternarVistaPrevia() {
     vistaPreviaVisible.value = false
     return
   }
-  if (!validarFechasCsv()) return
+  if (!validarFiltros(filtrosAplicados.value, { csv: true })) return
   cargandoCsv.value = true
   try {
     vistaPreviaCsv.value = await previsualizarResumenCsv(tipoCsv.value, parametros(filtrosAplicados.value))
