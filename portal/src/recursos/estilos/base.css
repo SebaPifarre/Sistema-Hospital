@@ -384,3 +384,14 @@ a {
   background: var(--superficie);
   box-shadow: 0 4px 12px -6px rgb(13 42 71 / 45%);
 }
+
+/* sin animaciones para quien lo pide en su sistema (guía de estilos, sección 5) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.001ms !important;
+  }
+}
