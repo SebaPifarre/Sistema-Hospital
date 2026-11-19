@@ -7,24 +7,12 @@
  * con new Date(año, mes, día), que usa la hora local.
  *
  * Como "AAAA-MM-DD" ordena igual que las fechas, se pueden comparar con < y >.
+ *
+ * En pantalla las fechas se muestran como dd/mm/aaaa, como pide la rúbrica.
  */
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-const MESES = [
-    'enero',
-    'febrero',
-    'marzo',
-    'abril',
-    'mayo',
-    'junio',
-    'julio',
-    'agosto',
-    'septiembre',
-    'octubre',
-    'noviembre',
-    'diciembre',
-]
 
 const dosCifras = (n) => String(n).padStart(2, '0')
 
@@ -81,15 +69,14 @@ export function fechaConPedidos(fechas, desde, direccion) {
     return ordenadas.reverse().find((f) => f < desde) ?? null
 }
 
-/** "2026-10-28" → "28/10". */
+/** "2026-10-28" → "28/10/2026". */
 export function formatoCorto(texto) {
-    return `${texto.slice(8)}/${texto.slice(5, 7)}`
+    return `${texto.slice(8)}/${texto.slice(5, 7)}/${texto.slice(0, 4)}`
 }
 
-/** "2026-10-28" → "miércoles 28 de octubre", para los lectores de pantalla. */
+/** "2026-10-28" → "miércoles 28/10/2026". */
 export function fechaLarga(texto) {
-    const fecha = aFecha(texto)
-    return `${DIAS[fecha.getDay()]} ${fecha.getDate()} de ${MESES[fecha.getMonth()]}`
+    return `${DIAS[aFecha(texto).getDay()]} ${formatoCorto(texto)}`
 }
 
 /** "2026-10-28" → "Mié". */
@@ -103,12 +90,13 @@ export function numeroDelDia(texto) {
 }
 
 /**
- * Un momento que manda la API con hora y zona horaria ("2026-11-18T09:14:05.123-03:00") → "18/11 09:14".
+ * Un momento que manda la API con hora y zona horaria ("2026-11-18T09:14:05.123-03:00")
+ * → "18/11/2026 09:14".
  * Acá sí sirve new Date: el texto trae la zona horaria, así que no hay corrimiento de día.
  */
 export function fechaHora(texto) {
     const fecha = new Date(texto)
-    return `${dosCifras(fecha.getDate())}/${dosCifras(fecha.getMonth() + 1)} ${dosCifras(fecha.getHours())}:${dosCifras(fecha.getMinutes())}`
+    return `${formatoCorto(aTexto(fecha))} ${dosCifras(fecha.getHours())}:${dosCifras(fecha.getMinutes())}`
 }
 
 /**

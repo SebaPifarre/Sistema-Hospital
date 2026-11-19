@@ -276,6 +276,7 @@
     .col-abrir {
         grid-area: 2 / 2;
         justify-self: end;
+        width: auto; /* el 1% de la tabla dejaba el › afuera de la tarjeta */
     }
 
     .col-comidas {

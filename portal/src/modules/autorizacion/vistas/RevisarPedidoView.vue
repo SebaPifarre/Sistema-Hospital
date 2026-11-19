@@ -7,14 +7,18 @@
      * estaban autorizadas (es una corrección). La "E" es una excepción: superó el cupo del sector.
      *
      * Si el pedido no se puede tocar (día anterior, rechazado o con entregas), todo queda en solo lectura.
-     * Si cambió mientras se revisaba, la API responde 409: se avisa y se ofrece recargar.
+     * Si cambió mientras se revisaba, la API responde 409: el cliente muestra el aviso y el pedido
+     * se recarga solo, como pide el enunciado.
      *
-     * FALTA (Paso 3): confirmar antes de autorizar. FALTA (Paso 4): rechazar.
+     * Antes de autorizar se abre DialogoConfirmar con los totales.
+     * «Rechazar» abre DialogoRechazo, con el motivo obligatorio.
      */
     import { computed, onMounted, ref } from 'vue'
     import { useRouter } from 'vue-router'
     import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
     import IconoLinea from '@/componentes/IconoLinea.vue'
+    import DialogoConfirmar from '../componentes/DialogoConfirmar.vue'
+    import DialogoRechazo from '../componentes/DialogoRechazo.vue'
     import { useAvisosStore } from '@/stores/avisos'
     import { COMIDAS } from '@/utils/comidas'
     import { fechaHora, fechaLarga, formatoCorto } from '@/utils/fechas'
@@ -33,7 +37,10 @@
     const errorCarga = ref('') // '', 'no-existe' o 'error'
     const marcadas = ref(new Set()) // solicitud_id de las que se autorizan
     const enviando = ref(false)
-    const conflicto = ref('') // el mensaje del 409, mientras haya que recargar
+    const confirmando = ref(false) // el diálogo de confirmación está abierto
+    const botonAutorizar = ref(null)
+    const rechazando = ref(false) // la ventanita de rechazo está abierta
+    const botonRechazar = ref(null)
 
     const solicitudes = computed(() => pedido.value?.solicitudes ?? [])
     const excepciones = computed(() => solicitudes.value.filter(esExcepcion).length)
@@ -48,10 +55,16 @@
         return `${pedido.value.sector}, ${cuando}`
     })
 
-    const resumen = computed(
-        () =>
-            `${solicitudes.value.length} solicitudes · ${excepciones.value} excepciones · modificado ${fechaHora(pedido.value.ultima_modificacion)}`,
-    )
+    // "8 solicitudes · 1 excepción · modificado 18/11 19:45"
+    const resumen = computed(() => {
+        const cantidad = solicitudes.value.length
+        const exc = excepciones.value
+        return [
+            `${cantidad} ${cantidad === 1 ? 'solicitud' : 'solicitudes'}`,
+            `${exc} ${exc === 1 ? 'excepción' : 'excepciones'}`,
+            `modificado ${fechaHora(pedido.value.ultima_modificacion)}`,
+        ].join(' · ')
+    })
 
     // la grilla: un bloque por día (hoy el backend todavía puede crear pedidos de varios días),
     // y en cada día una fila por persona con la solicitud de cada comida
@@ -122,7 +135,6 @@
     async function cargar() {
         cargando.value = true
         errorCarga.value = ''
-        conflicto.value = ''
         try {
             pedido.value = await obtenerPedido(props.id)
             marcarSegunEstado()
@@ -133,7 +145,30 @@
         }
     }
 
-    // FALTA (Paso 3): esto se llama desde el diálogo de confirmación
+    // cerrar el diálogo con "Volver": el foco vuelve al botón "Autorizar"
+    function cerrarConfirmacion() {
+        confirmando.value = false
+        botonAutorizar.value.focus()
+    }
+
+    // "Volver" en la ventanita de rechazo: el foco vuelve al botón "Rechazar"
+    function cerrarRechazo() {
+        rechazando.value = false
+        botonRechazar.value.focus()
+    }
+
+    function alRechazar() {
+        avisos.avisar(`Rechazaste el pedido de ${pedido.value.sector}`, 'exito')
+        router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
+    }
+
+    // 409 al rechazar: se cierra y se recarga, igual que al autorizar
+    function alConflictoDeRechazo() {
+        rechazando.value = false
+        cargar()
+    }
+
+    // "Confirmar autorización" en el diálogo
     async function autorizar() {
         enviando.value = true
         try {
@@ -145,14 +180,20 @@
                 })),
                 pedido.value.ultima_modificacion, // tal cual vino: si se pasa por new Date(), el PUT da 409
             )
+            const cantidad = marcadas.value.size
             avisos.avisar(
-                `Autorizaste ${marcadas.value.size} solicitudes de ${pedido.value.sector}`,
+                cantidad
+                    ? `Autorizaste ${cantidad} ${cantidad === 1 ? 'solicitud' : 'solicitudes'} de ${pedido.value.sector}`
+                    : `Dejaste sin efecto el pedido de ${pedido.value.sector}`,
                 'exito',
             )
             router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
         } catch (error) {
-            // 409: el pedido cambió, es de un día anterior, tiene entregas o lo rechazaron
-            if (error.status === 409) conflicto.value = error.detalle
+            // se cierra el diálogo para que se vea el aviso que muestra el cliente.
+            // 409: el pedido cambió, es de un día anterior, tiene entregas o lo rechazaron;
+            // se recarga para mostrar cómo está ahora
+            confirmando.value = false
+            if (error.status === 409) cargar()
         } finally {
             enviando.value = false
         }
@@ -204,12 +245,6 @@
         <p v-if="pedido.motivo_rechazo" class="aviso aviso-error">
             Rechazado: {{ pedido.motivo_rechazo }}
         </p>
-
-        <!-- 409 (p. 36): no se autoriza sobre datos viejos -->
-        <div v-if="conflicto" class="conflicto" role="alert">
-            <span>{{ conflicto }}</span>
-            <button type="button" class="boton boton-secundario" @click="cargar">Recargar</button>
-        </div>
 
         <section class="tarjeta hoja" aria-label="Solicitudes">
             <div v-if="pedido.editable" class="atajos" role="group" aria-label="Marcar">
@@ -273,20 +308,45 @@
             <span>
                 <b class="numeros">{{ marcadas.size }}</b> de {{ solicitudes.length }} marcadas
             </span>
-            <!-- FALTA (Paso 4): abre el diálogo de rechazo -->
-            <button v-if="porRevisar" type="button" class="boton boton-peligro" disabled>
+            <button
+                v-if="porRevisar"
+                ref="botonRechazar"
+                type="button"
+                class="boton boton-peligro"
+                :disabled="enviando"
+                @click="rechazando = true"
+            >
                 Rechazar
             </button>
-            <!-- FALTA (Paso 3): abre el diálogo de confirmación, que llama a autorizar() -->
             <button
+                ref="botonAutorizar"
                 type="button"
                 class="boton boton-primario"
-                :disabled="enviando || Boolean(conflicto)"
-                @click="autorizar"
+                :disabled="enviando"
+                @click="confirmando = true"
             >
-                Autorizar {{ marcadas.size }}
+                {{ marcadas.size ? `Autorizar ${marcadas.size}` : 'Dejar sin efecto' }}
             </button>
         </div>
+
+        <DialogoConfirmar
+            v-if="confirmando"
+            :titulo="titulo"
+            :solicitudes="solicitudes"
+            :marcadas="marcadas"
+            :enviando="enviando"
+            @volver="cerrarConfirmacion"
+            @confirmar="autorizar"
+        />
+
+        <DialogoRechazo
+            v-if="rechazando"
+            :pedido-id="props.id"
+            :titulo="titulo"
+            @volver="cerrarRechazo"
+            @rechazado="alRechazar"
+            @conflicto="alConflictoDeRechazo"
+        />
     </template>
 </template>
 
@@ -307,22 +367,8 @@
     transform: rotate(90deg);
 }
 
-.aviso,
-.conflicto {
+.aviso {
     margin: 0 0 16px;
-}
-
-.conflicto {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 18px;
-    font-weight: 600;
-    color: var(--excepcion);
-    background: var(--excepcion-fondo);
-    border-radius: 14px;
 }
 
 .hoja {
