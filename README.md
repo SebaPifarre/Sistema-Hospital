@@ -713,7 +713,7 @@ Los errores de `/api/deliveries` (y solo los de ese blueprint) responden con el 
 - **Permiso nuevo:** `delivery_cancel` (Sector Comedor y Admin). Se crea solo al iniciar la aplicación.
 - **Variables de entorno nuevas:** `MAX_PERSONAS_POR_ENTREGA` (por defecto 20) y `SESION_COMEDOR_HORAS` (por defecto 12).
 - **Base de datos:** al cambiar las columnas de `Entrega` y el índice de `Solicitud`, una base ya creada hay que recrearla (`flask reset-db`): `create_all` no modifica tablas existentes.
-- **Pruebas:** la colección de Postman (75 requests, 163 comprobaciones) y el script que carga sus datos están en `admin/postman/entregas/`.
+- **Pruebas:** la colección de Postman (75 requests, 163 comprobaciones) y el script que carga sus datos están en `admin/pruebas/entregas/`.
 
 ## Instalación y ejecución
 
