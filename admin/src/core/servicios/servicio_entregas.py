@@ -14,6 +14,7 @@ FILTROS_PERMITIDOS = {
     'fecha': lambda v: cast(Entrega.created_at, Date) == v,
     'tipo_comida_id': lambda v: Entrega.id_tipo_comida == v,  
     'id_sector': lambda v: exists().where(Solicitud.id_entrega == Entrega.id, Solicitud.id_sector == v),
+    'usuario_que_entrega': lambda v: Entrega.usuario_que_entrega == v,
     }
 
 AUTORIZADO = "autorizado"
@@ -76,6 +77,9 @@ class servicio_entregas:
         # devuelve una máscara de bits por cada filtro
         condiciones = [FILTROS_PERMITIDOS[campo](valor) for campo, valor in filtros.items()
                     if valor is not None and campo in FILTROS_PERMITIDOS]
+        # las entregas anuladas no se listan, salvo que se pidan (filtro incluir_anuladas)
+        if not filtros.get('incluir_anuladas'):
+            condiciones.append(Entrega.anulada.is_(False))
 
         # Como no pide un orden voy a ordenar por fecha de creación
         columna_orden, columna_desempate = (Entrega.created_at, Entrega.id)
@@ -103,6 +107,40 @@ class servicio_entregas:
     # 4. Retornar la lista de entregas y el número total.
         return entregas_paginadas, total_resultados
 
+
+    def anular_entrega(entrega, id_usuario) -> Entrega:
+        """
+        Anula una entrega cargada por error.
+
+        La marca como anulada (con quién y cuándo), guarda las personas que tenía y deja sus
+        solicitudes otra vez sin entregar, para que esas comidas se puedan volver a entregar.
+        Todo en una sola transacción. La marca se hace con un UPDATE condicional: si dos personas
+        la anulan a la vez, solo una lo logra.
+
+        Args:
+            entrega (Entrega): La entrega a anular, ya validada.
+            id_usuario (int): Usuario que la anula.
+
+        Returns:
+            Entrega: La entrega anulada.
+
+        Raises:
+            Conflict: Si la entrega ya estaba anulada.
+        """
+        personas = entrega.personas_actuales()
+        resultado = db.session.execute(
+            update(Entrega)
+            .where(Entrega.id == entrega.id, Entrega.anulada.is_(False))
+            .values(anulada=True, anulada_en=func.now(), usuario_que_anula=id_usuario,
+                    personas_anuladas=personas)
+        )
+        if resultado.rowcount == 0:
+            db.session.rollback()
+            raise Conflict("La entrega ya fue anulada.")
+        db.session.execute(update(Solicitud).where(Solicitud.id_entrega == entrega.id).values(id_entrega=None))
+        db.session.commit()
+        db.session.refresh(entrega)
+        return entrega
 
     def registrar_entrega(datos, usuario_que_entrega) -> Entrega:
         """

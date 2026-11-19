@@ -25,6 +25,8 @@ from flask import g
 
 bp = Blueprint("api_deliveries", __name__, url_prefix="/deliveries")
 
+ROL_SECTOR_COMEDOR = "Sector Comedor"
+
 # ahora responsable agrupa los datos del personal o del 3ro que retira
 CAMPOS_ENTREGA = ("id_tipo_comida", "personas", "responsable", "usuario_que_entrega")
 POR_PAGINA_DEFECTO = 25
@@ -38,7 +40,9 @@ def get_entregas():
 
     Permite filtrar por fecha, sector y tipo de comida mediante
     parámetros de consulta. Si no se indica una fecha, se muestran
-    las entregas del día actual.
+    las entregas del día actual. El Sector Comedor ve solo las entregas
+    que registró él; el Servicio de Alimentación ve todas. Las entregas
+    anuladas no se listan, salvo que se mande incluir_anuladas=true.
 
     Returns:
         Response: Respuesta JSON con las entregas paginadas (200)
@@ -53,6 +57,9 @@ def get_entregas():
         "fecha": leer_fecha("fecha") or date.today(),
         "id_sector": request.args.get("id_sector", type=int),
         "tipo_comida_id": request.args.get("tipo_comida_id", type=int),
+        # el Sector Comedor solo ve las propias; el Servicio de Alimentación (reportes) ve todas
+        "usuario_que_entrega": None if ve_todas_las_entregas() else usuario_actual_id(),
+        "incluir_anuladas": request.args.get("incluir_anuladas") == "true",
     }
     entregas, total = servicio_entregas.obtener_entregas_paginadas(filtros, page, por_pagina)
 
@@ -97,6 +104,21 @@ def post_entrega():
     return jsonify(mensaje="Entrega registrada exitosamente.", data=entrega.to_dict()), 201
 
 
+@bp.get("/config/")
+@requiere_permiso_api("delivery_new")
+def get_config_entregas():
+    """
+    Devuelve los límites que tiene que respetar quien registra entregas.
+
+    Hoy es la cantidad máxima de personas por entrega (MAX_PERSONAS_POR_ENTREGA), para que
+    el kiosco la conozca y avise antes de enviar. Quien la hace cumplir es el servidor.
+
+    Returns:
+        Response: Respuesta JSON con max_personas (200).
+    """
+    return jsonify(max_personas=current_app.config.get("MAX_PERSONAS_POR_ENTREGA", 20)), 200
+
+
 @bp.get("/summary/")
 @requiere_permiso_api("delivery_summary")
 def get_resumen():
@@ -138,6 +160,30 @@ def get_entrega(delivery_id):
     validador_entrega.validar_entrega(delivery_id)   
     return jsonify(data=servicio_entregas.obtener_entrega_id(delivery_id).to_dict()), 200
 
+
+
+@bp.post("/<int:delivery_id>/cancel/")
+@requiere_permiso_api("delivery_cancel")
+def post_anular_entrega(delivery_id):
+    """
+    Anula una entrega cargada por error (por ejemplo, un DNI equivocado).
+
+    No la borra: queda marcada como anulada, con quién y cuándo, y las comidas vuelven a
+    quedar pendientes de entrega. Solo la puede anular quien la registró, el mismo día.
+
+    Args:
+        delivery_id: Identificador de la entrega que se desea anular.
+
+    Returns:
+        Response: Respuesta JSON con la entrega anulada (200) o un mensaje de error
+        (403 si la registró otro usuario, 404 si no existe, 409 si ya estaba anulada
+        o no es de hoy).
+    """
+    validador_entrega.validar_entrega(delivery_id)
+    entrega = servicio_entregas.obtener_entrega_id(delivery_id)
+    validador_entrega.validar_anulable(entrega, g.usuario)
+    entrega = servicio_entregas.anular_entrega(entrega, usuario_actual_id())
+    return jsonify(mensaje="Entrega anulada.", data=entrega.to_dict()), 200
 
 
 @bp.errorhandler(HTTPException)    # NotFound, BadRequest, UnprocessableEntity, Conflict, Forbidden, etc.
@@ -255,8 +301,7 @@ def ve_todas_las_entregas():
     reportes, mientras que el Sector Comedor solo ve las propias.
 
     Returns:
-        booleano: True si el rol guardado en la sesión es Servicio de Alimentación,
-        False en caso contrario.
+        booleano: False si el usuario es del Sector Comedor, True en caso contrario.
     """
     # Servicio de Alimentacion (reportes) ve todas; Sector Comedor solo las propias
-    return session.get("rol") == "Servicio de Alimentación"
+    return g.usuario.tipo_usuario.rol != ROL_SECTOR_COMEDOR

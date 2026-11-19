@@ -154,7 +154,7 @@ PERMISOS = (
     "cupo_index", "cupo_show", "cupo_new", "cupo_update", "cupo_destroy",
     "pedido_index", "pedido_show", "pedido_new", "pedido_update", "pedido_destroy",
     "autorizacion_index", "autorizacion_show", "autorizacion_update", "autorizacion_reject",
-    "comida_index", "comida_show", "delivery_index", "delivery_show", "delivery_new", "delivery_summary",
+    "comida_index", "comida_show", "delivery_index", "delivery_show", "delivery_new", "delivery_summary", "delivery_cancel",
     "resumen_pedido", "resumen_autorizacion", "resumen_entrega",
     "configuracion_show", "configuracion_update",
     "almuerzo_residente_new",
@@ -174,7 +174,7 @@ PERMISOS_POR_ROL = {
         "sector_index", "sector_show",
         "personal_index", "personal_show",
         "cupo_index", "cupo_show",
-        "comida_index", "comida_show", "delivery_index", "delivery_show", "delivery_new", "delivery_summary",
+        "comida_index", "comida_show", "delivery_index", "delivery_show", "delivery_new", "delivery_summary", "delivery_cancel",
     ),
     "Jefe de Servicio": (
         "personal_index", "personal_show", "personal_new", "personal_update", "personal_destroy",
