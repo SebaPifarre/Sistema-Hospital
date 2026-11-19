@@ -23,6 +23,7 @@ const CONDICIONES = [
   { id: 'todas', nombre: 'Todas' },
   { id: 'regulares', nombre: 'Regulares' },
   { id: 'excepciones', nombre: 'Excepciones' },
+  { id: 'residentes', nombre: 'Residentes' },
 ]
 const TIPOS_CSV = ['pedidos', 'autorizaciones', 'entregas']
 
@@ -62,7 +63,6 @@ const filasGrafico = computed(() => {
         regulares: 0,
         excepciones: 0,
         residentes: 0,
-        otros: 0,
         total_solicitudes: 0,
         diferencia: 0,
       })
@@ -76,7 +76,6 @@ const filasGrafico = computed(() => {
     grupo.regulares = Number(fila.regulares ?? 0)
     grupo.excepciones = Number(fila.excepciones ?? 0)
     grupo.residentes = Number(fila.residentes ?? 0)
-    grupo.otros = Number(fila.otros ?? 0)
   }
   for (const fila of resumenes.value.autorizaciones) {
     const grupo = asegurarGrupo(fila.agrupacion)
