@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import cliente from '@/api/cliente'
 
+let cargaEnCurso = null
+
 export const useConfiguracionStore = defineStore('configuracion', {
   state: () => ({
     valores: null,
@@ -10,17 +12,22 @@ export const useConfiguracionStore = defineStore('configuracion', {
 
   actions: {
     async cargar({ actualizar = false } = {}) {
-      if (this.cargando) return
       if (this.cargada && !actualizar) return
+      if (cargaEnCurso) return cargaEnCurso
 
       this.cargando = true
-      try {
-        const { data } = await cliente.get('/configuracion/')
-        this.valores = data
-        this.cargada = true
-      } finally {
-        this.cargando = false
-      }
+      cargaEnCurso = cliente
+        .get('/configuracion/', { sinAviso: true })
+        .then(({ data }) => {
+          this.valores = data
+          this.cargada = true
+        })
+        .finally(() => {
+          this.cargando = false
+          cargaEnCurso = null
+        })
+
+      return cargaEnCurso
     },
   },
 })
