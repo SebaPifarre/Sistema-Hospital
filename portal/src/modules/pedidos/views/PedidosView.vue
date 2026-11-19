@@ -57,6 +57,18 @@ async function cargarPedidos(pagina = 1) {
 }
 
 
+function aplicarFiltros(filtros) {
+  filtrosActivos.value = { ...filtros } // Recibe el objeto que envía FiltrosPedidos.vue mediante el emit.
+
+  cargarPedidos(1)
+}
+
+function limpiarFiltros() {
+  filtrosActivos.value = {}
+
+  cargarPedidos(1)
+}
+
 /**
  * Muestra u oculta el listado de pedidos.
  */
