@@ -97,7 +97,8 @@ function mensajeDeError(status, cuerpo) {
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
  * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
  * @throws {{status: number, detalle: string, campo: string|null, codigo: string|undefined,
- *   errores: string[]|null}} el error con el formato único; campo es el dato inválido que
+ *   errores: string[]|null, erroresPorPersona: {person_id: number, mensaje: string}[]|null}} el error
+ *   con el formato único; campo es el dato inválido que
  *   informó la API en un 400, o null; codigo es el "error" de la respuesta (por ejemplo
  *   'maintenance_mode'); errores es la lista de mensajes cuando la API informa varios
  *   (las entregas: una línea por persona y comida), o null.
@@ -111,7 +112,12 @@ async function manejarError(error) {
   const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
   // errores: la lista de mensajes (una por persona y comida) que informan las entregas, o null
   const errores = Array.isArray(error.response?.data?.errores) ? error.response.data.errores : null
-  const errorDelPortal = { status, detalle, campo, codigo, errores }
+  // erroresPorPersona: [{ person_id, mensaje }] cuando la API sabe a qué persona corresponde cada error
+  // (las entregas), para que la pantalla lo marque en su ficha; o null
+  const erroresPorPersona = Array.isArray(error.response?.data?.errores_por_persona)
+    ? error.response.data.errores_por_persona
+    : null
+  const errorDelPortal = { status, detalle, campo, codigo, errores, erroresPorPersona }
 
   if (status === 503 && codigo === 'maintenance_mode') {
     // Cuando /auth/me falla dentro del guard, el guard decide la ruta de destino.
