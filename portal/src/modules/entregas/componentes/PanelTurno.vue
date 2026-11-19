@@ -11,9 +11,10 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useAvisosStore } from '@/stores/avisos'
 import { comidaConCantidad } from '@/utils/comidas'
 import { horaLocal } from '@/utils/fechas'
-import { listarEntregas, resumenDelDia } from '../servicio'
+import { anularEntrega, listarEntregas, resumenDelDia } from '../servicio'
 import { useKioscoStore } from '../useKiosco'
 import PanelLateral from './PanelLateral.vue'
 import DialogoKiosko from './DialogoKiosko.vue'
@@ -32,6 +33,9 @@ const resumen = ref([])
 const cambiandoComida = ref(false)
 const confirmandoSalida = ref(false)
 const saliendo = ref(false)
+const entregaAAnular = ref(null) // la fila de la entrega que se está por anular
+const anulando = ref(false)
+const errorAnulacion = ref('')
 
 const titulo = computed(() => `Turno de ${kiosco.comida?.nombre.toLowerCase() ?? ''}`)
 const subtitulo = computed(() =>
@@ -116,6 +120,25 @@ async function cargar() {
   }
 }
 
+/** Anula la entrega elegida y vuelve a pedir los datos del turno. */
+async function anular() {
+  if (anulando.value || !entregaAAnular.value) return
+  anulando.value = true
+  errorAnulacion.value = ''
+  try {
+    await anularEntrega(entregaAAnular.value.id)
+    entregaAAnular.value = null
+    useAvisosStore().avisar('Entrega anulada: las comidas vuelven a estar pendientes.', 'exito')
+    await cargar()
+  } catch (fallo) {
+    errorAnulacion.value = fallo?.detalle ?? 'No se pudo anular la entrega.'
+    // si ya estaba anulada o cambió, lo que se ve ya no es cierto
+    if (fallo?.status === 409) cargar()
+  } finally {
+    anulando.value = false
+  }
+}
+
 async function cerrarSesion() {
   if (saliendo.value) return
   saliendo.value = true
@@ -175,6 +198,13 @@ onMounted(cargar)
                 <strong class="numeros">{{ m.cantidad }}</strong> <EtiquetaMenu :menu="m.menu" />
               </span>
             </p>
+            <button
+              type="button"
+              class="boton boton-peligro anular"
+              @click="((errorAnulacion = ''), (entregaAAnular = fila))"
+            >
+              Anular
+            </button>
           </div>
         </li>
       </ol>
@@ -231,6 +261,31 @@ onMounted(cargar)
   </PanelLateral>
 
   <DialogoComida v-if="cambiandoComida" @cerrar="cambiandoComida = false" />
+
+  <DialogoKiosko
+    v-if="entregaAAnular"
+    titulo="¿Anular esta entrega?"
+    :descripcion="`${entregaAAnular.cantidad} ${comidaConCantidad(kiosco.comida.nombre, entregaAAnular.cantidad)} a las ${entregaAAnular.hora}: ${entregaAAnular.personas}. Las comidas vuelven a quedar pendientes de entrega.`"
+    icono="alerta"
+    tono="peligro"
+    @cerrar="!anulando && (entregaAAnular = null)"
+  >
+    <p v-if="errorAnulacion" class="aviso aviso-error" role="alert">{{ errorAnulacion }}</p>
+    <template #pie>
+      <button
+        type="button"
+        class="boton boton-secundario"
+        data-foco-inicial
+        :disabled="anulando"
+        @click="entregaAAnular = null"
+      >
+        Volver
+      </button>
+      <button type="button" class="boton peligro-lleno" :disabled="anulando" @click="anular">
+        {{ anulando ? 'Anulando…' : 'Anular entrega' }}
+      </button>
+    </template>
+  </DialogoKiosko>
 
   <DialogoKiosko
     v-if="confirmandoSalida"
@@ -393,6 +448,10 @@ onMounted(cargar)
   display: inline-flex;
   gap: 5px;
   align-items: center;
+}
+
+.anular {
+  margin-top: 8px;
 }
 
 .pastilla-chica {

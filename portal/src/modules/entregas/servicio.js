@@ -140,3 +140,27 @@ export async function buscarSolicitudes(filtros) {
   const { data } = await cliente.get('/meal-requests/', { params: filtros, sinAviso: true })
   return data
 }
+
+/**
+ * Anula una entrega cargada por error. No se borra: queda marcada como anulada y las comidas
+ * vuelven a quedar pendientes de entrega. Solo la puede anular quien la registró, el mismo día.
+ *
+ * @param {number} idEntrega - id de la entrega.
+ * @returns {Promise<object>} la entrega anulada (con anulada: true).
+ * @throws {{status: number, detalle: string}} 403 si la registró otro usuario, 404 si no existe,
+ *   409 si ya estaba anulada o no es de hoy.
+ */
+export async function anularEntrega(idEntrega) {
+  const { data } = await cliente.post(`/deliveries/${idEntrega}/cancel/`, null, { sinAviso: true })
+  return data.data
+}
+
+/**
+ * Límites que tiene que respetar quien registra entregas.
+ *
+ * @returns {Promise<{max_personas: number}>} la cantidad máxima de personas por entrega.
+ */
+export async function obtenerConfiguracionEntregas() {
+  const { data } = await cliente.get('/deliveries/config/', { sinAviso: true })
+  return data
+}
