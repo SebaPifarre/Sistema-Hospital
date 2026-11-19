@@ -14,6 +14,47 @@ api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 
 servicio = servicio_pedidos.ServicioPedido()
 
+def _leer_fecha(param):
+    """
+    Lee una fecha opcional de la URL en formato YYYY-MM-DD.
+    """
+    valor = request.args.get(param)
+
+    if valor is None or valor == "":
+        return None
+
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(
+            f"{param} debe tener el formato YYYY-MM-DD."
+        )
+
+
+def _leer_entero_positivo(param):
+    """
+    Lee un entero positivo opcional de la URL.
+    """
+    valor = request.args.get(param)
+
+    if valor is None or valor == "":
+        return None
+
+    try:
+        numero = int(valor)
+    except (ValueError, TypeError):
+        raise ValueError(
+            f"{param} debe ser un número entero válido."
+        )
+
+    if numero <= 0:
+        raise ValueError(
+            f"{param} debe ser mayor que cero."
+        )
+
+    return numero
+
+
 @api_pedido_bp.route("", methods=["GET"])
 @requiere_permiso_api("pedido_index")
 @requiere_jefe_servicio()
