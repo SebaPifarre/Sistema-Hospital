@@ -181,6 +181,7 @@ class servicio_entregas:
         db.session.flush()    # asigna nueva_entrega.id
 
         errores = []
+        afectadas = []
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id, datos)
             # marca la solicitud como entregada solo si sigue sin entregar.
@@ -193,11 +194,15 @@ class servicio_entregas:
             )
 
             if resultado.rowcount == 0:
-                errores.append(f"error: la persona {solicitud.personal.dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. ")
+                mensaje = f"error: la persona {solicitud.personal.dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
+                errores.append(mensaje)
+                afectadas.append({"person_id": persona_id, "mensaje": mensaje.strip()})
 
         if(len(errores) > 0):
             db.session.rollback()    # descarta la entrega y todo lo agregado en este pedido
-            raise Conflict(errores)
+            error = Conflict(errores)
+            error.personas_afectadas = afectadas    # la API las informa una por una
+            raise error
         db.session.commit()  
         return nueva_entrega
     

@@ -36,7 +36,8 @@ const excluidos = ref([]) // ids de las que el usuario sacó de esta entrega
 const eleccion = ref({ tipo: 'persona', id: null }) // quién retira
 const tercero = ref({ dni: '', nombre: '', apellido: '' })
 const erroresTercero = ref({})
-const erroresEntrega = ref([])
+const erroresEntrega = ref([]) // errores generales de la última entrega
+const erroresPersona = ref({}) // los que corresponden a una persona: { [person_id]: mensaje }
 const confirmando = ref(false)
 const enviando = ref(false)
 const registrada = ref(null) // { resumen, personas } tras entregar
@@ -103,9 +104,11 @@ function poner(persona) {
 function agregar(nuevas) {
   nuevas.forEach(poner)
   erroresEntrega.value = []
+  erroresPersona.value = {}
 }
 
 function quitar(id) {
+  delete erroresPersona.value[id]
   personas.value = personas.value.filter((p) => p.id !== id)
   excluidos.value = excluidos.value.filter((e) => e !== id)
 }
@@ -124,11 +127,13 @@ function vaciar() {
   tercero.value = { dni: '', nombre: '', apellido: '' }
   erroresTercero.value = {}
   erroresEntrega.value = []
+  erroresPersona.value = {}
   confirmando.value = false
 }
 
 function pedirConfirmacion() {
   erroresEntrega.value = []
+  erroresPersona.value = {}
   if (eleccion.value.tipo === 'tercero') {
     erroresTercero.value = validarTercero(tercero.value)
     if (Object.keys(erroresTercero.value).length) return
@@ -167,7 +172,11 @@ async function confirmar() {
     }
   } catch (error) {
     confirmando.value = false
-    erroresEntrega.value = error?.errores ?? [error?.detalle ?? 'No se pudo registrar la entrega.']
+    const porPersona = error?.erroresPorPersona ?? []
+    erroresPersona.value = Object.fromEntries(porPersona.map((e) => [e.person_id, e.mensaje]))
+    // los que no son de una persona quedan en el cartel de arriba
+    const todos = error?.errores ?? [error?.detalle ?? 'No se pudo registrar la entrega.']
+    erroresEntrega.value = todos.filter((m) => !porPersona.some((e) => e.mensaje === m.trim()))
     if (error?.status === 400 || error?.status === 409) await refrescar()
   } finally {
     enviando.value = false
@@ -217,6 +226,7 @@ function siguiente() {
         :excluidos="excluidos"
         :elegibles="elegibles"
         :errores="erroresEntrega"
+        :errores-persona="erroresPersona"
         :errores-tercero="erroresTercero"
         :nombre-responsable="nombreResponsable"
         :restante="restante"

@@ -16,6 +16,21 @@ AUTORIZADO = "autorizado"
 DNI_RE = re.compile(r"^\d{7,8}$")
 
 
+def con_personas_afectadas(error, afectadas):
+    """
+    Adjunta a un error las personas afectadas, para que la API las informe una por una.
+
+    Args:
+        error (HTTPException): El error que se va a lanzar (400 o 409).
+        afectadas (list[dict]): Una entrada {"person_id", "mensaje"} por cada persona con problemas.
+
+    Returns:
+        HTTPException: El mismo error, con el atributo personas_afectadas.
+    """
+    error.personas_afectadas = afectadas
+    return error
+
+
 class validador_entrega:
     """
     Agrupa las validaciones para consultar y registrar entregas.
@@ -185,17 +200,18 @@ class validador_entrega:
         """
         personas = datos["personas"]
         errores=[]
+        afectadas = []
         # el tipo de comida es el mismo para toda la entrega: lo busco una sola vez
         tipo_comida = ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]).tipo
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             # chequeo que exista y este autorizada
             if solicitud is None or (solicitud.estado.nombre.lower()!=AUTORIZADO):
-                errores.append(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada para {tipo_comida}. "
-                    )
+                mensaje = f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada para {tipo_comida}. "
+                errores.append(mensaje)
+                afectadas.append({"person_id": persona_id, "mensaje": mensaje.strip()})
         if(len(errores) > 0):
-            raise BadRequest(errores)
+            raise con_personas_afectadas(BadRequest(errores), afectadas)
         
     def validar_no_entregadas(datos):
         """
@@ -213,11 +229,12 @@ class validador_entrega:
         """
         personas = datos["personas"]
         errores = []
+        afectadas = []
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             if solicitud.id_entrega is not None:
-                errores.append(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
-                    )
+                mensaje = f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
+                errores.append(mensaje)
+                afectadas.append({"person_id": persona_id, "mensaje": mensaje.strip()})
         if(len(errores) > 0):
-            raise Conflict(errores)
+            raise con_personas_afectadas(Conflict(errores), afectadas)

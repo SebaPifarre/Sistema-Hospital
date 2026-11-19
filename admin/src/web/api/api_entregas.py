@@ -200,7 +200,8 @@ def error_http(error):
     Returns:
         Response: Respuesta JSON con el detalle del error y su código HTTP.
     """
-    return responder_error(error.description, error.code, error.name, getattr(error, "campo", None))
+    return responder_error(error.description, error.code, error.name, getattr(error, "campo", None),
+                           getattr(error, "personas_afectadas", None))
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
@@ -230,7 +231,7 @@ def error_inesperado(error):
     return responder_error(f"Error en el sistema. {str(error)}", 500, "Internal Server Error")
 
 
-def responder_error(mensaje, codigo, nombre=None, campo=None):
+def responder_error(mensaje, codigo, nombre=None, campo=None, por_persona=None):
     """
     Deshace los cambios pendientes de la sesión y arma la respuesta de error.
 
@@ -244,6 +245,8 @@ def responder_error(mensaje, codigo, nombre=None, campo=None):
         codigo (int): Código HTTP de la respuesta.
         nombre (str | None): Nombre del error HTTP (por ejemplo "Conflict").
         campo (str | None): Dato inválido, si el error lo informa.
+        por_persona (list[dict] | None): Las personas afectadas, {"person_id", "mensaje"} cada una,
+            para que la pantalla marque a quién corresponde cada error.
 
     Returns:
         Response: Respuesta JSON con el error y el código indicado.
@@ -257,6 +260,8 @@ def responder_error(mensaje, codigo, nombre=None, campo=None):
         cuerpo["detalle"] = str(mensaje)
     if campo:
         cuerpo["campo"] = campo
+    if por_persona:
+        cuerpo["errores_por_persona"] = por_persona
     return jsonify(cuerpo), codigo
 
 

@@ -21,8 +21,10 @@ const props = defineProps({
   excluidos: { type: Array, default: () => [] },
   /** personas a las que se les va a entregar la comida en curso. */
   elegibles: { type: Array, required: true },
-  /** errores que devolvió la API al intentar entregar (uno por persona y comida). */
+  /** errores generales que devolvió la API al intentar entregar (los que no son de una persona). */
   errores: { type: Array, default: () => [] },
+  /** errores de la API que corresponden a una persona: { [person_id]: mensaje }. */
+  erroresPersona: { type: Object, default: () => ({}) },
   /** errores de los campos del tercero. */
   erroresTercero: { type: Object, default: () => ({}) },
   /** nombre de quien retira, para el pie. */
@@ -45,6 +47,9 @@ const cambiando = ref(false)
 const bloque = ref(null)
 
 const comida = computed(() => kiosco.comida)
+const hayErrores = computed(
+  () => props.errores.length > 0 || Object.keys(props.erroresPersona).length > 0,
+)
 const mostrarQuien = computed(() => props.elegibles.length > 1 || cambiando.value)
 const textoBoton = computed(() =>
   props.elegibles.length === 0
@@ -80,14 +85,16 @@ function cambiarResponsable() {
     </header>
 
     <div class="cuerpo">
-      <div v-if="errores.length" class="alerta" role="alert">
+      <div v-if="hayErrores" class="alerta" role="alert">
         <IconoLinea nombre="alerta" :tamano="22" />
         <div>
           <strong>No se pudo registrar la entrega</strong>
-          <ul>
+          <ul v-if="errores.length">
             <li v-for="(texto, i) in errores" :key="i">{{ texto }}</li>
           </ul>
-          <p class="alerta-ayuda">No se registró nada. Revisá el retiro y volvé a intentar.</p>
+          <p class="alerta-ayuda">
+            No se registró nada. Revisá lo marcado en el retiro y volvé a intentar.
+          </p>
         </div>
       </div>
 
@@ -108,6 +115,7 @@ function cambiarResponsable() {
           :comidas="kiosco.comidas"
           :comida-id="kiosco.comidaId"
           :incluida="!excluidos.includes(persona.id)"
+          :error="erroresPersona[persona.id]"
           :sector="kiosco.nombreDeSector(persona.sector_id)"
           :deshabilitado="deshabilitado"
           @quitar="emit('quitar', persona.id)"
