@@ -10,13 +10,15 @@
      * Si cambió mientras se revisaba, la API responde 409: el cliente muestra el aviso y el pedido
      * se recarga solo, como pide el enunciado.
      *
-     * Antes de autorizar se abre DialogoConfirmar con los totales. FALTA (Paso 4): rechazar.
+     * Antes de autorizar se abre DialogoConfirmar con los totales.
+     * «Rechazar» abre DialogoRechazo, con el motivo obligatorio.
      */
     import { computed, onMounted, ref } from 'vue'
     import { useRouter } from 'vue-router'
     import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
     import IconoLinea from '@/componentes/IconoLinea.vue'
     import DialogoConfirmar from '../componentes/DialogoConfirmar.vue'
+    import DialogoRechazo from '../componentes/DialogoRechazo.vue'
     import { useAvisosStore } from '@/stores/avisos'
     import { COMIDAS } from '@/utils/comidas'
     import { fechaHora, fechaLarga, formatoCorto } from '@/utils/fechas'
@@ -37,6 +39,8 @@
     const enviando = ref(false)
     const confirmando = ref(false) // el diálogo de confirmación está abierto
     const botonAutorizar = ref(null)
+    const rechazando = ref(false) // la ventanita de rechazo está abierta
+    const botonRechazar = ref(null)
 
     const solicitudes = computed(() => pedido.value?.solicitudes ?? [])
     const excepciones = computed(() => solicitudes.value.filter(esExcepcion).length)
@@ -145,6 +149,23 @@
     function cerrarConfirmacion() {
         confirmando.value = false
         botonAutorizar.value.focus()
+    }
+
+    // "Volver" en la ventanita de rechazo: el foco vuelve al botón "Rechazar"
+    function cerrarRechazo() {
+        rechazando.value = false
+        botonRechazar.value.focus()
+    }
+
+    function alRechazar() {
+        avisos.avisar(`Rechazaste el pedido de ${pedido.value.sector}`, 'exito')
+        router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
+    }
+
+    // 409 al rechazar: se cierra y se recarga, igual que al autorizar
+    function alConflictoDeRechazo() {
+        rechazando.value = false
+        cargar()
     }
 
     // "Confirmar autorización" en el diálogo
@@ -284,8 +305,14 @@
             <span>
                 <b class="numeros">{{ marcadas.size }}</b> de {{ solicitudes.length }} marcadas
             </span>
-            <!-- FALTA (Paso 4): abre el diálogo de rechazo -->
-            <button v-if="porRevisar" type="button" class="boton boton-peligro" disabled>
+            <button
+                v-if="porRevisar"
+                ref="botonRechazar"
+                type="button"
+                class="boton boton-peligro"
+                :disabled="enviando"
+                @click="rechazando = true"
+            >
                 Rechazar
             </button>
             <button
@@ -307,6 +334,15 @@
             :enviando="enviando"
             @volver="cerrarConfirmacion"
             @confirmar="autorizar"
+        />
+
+        <DialogoRechazo
+            v-if="rechazando"
+            :pedido-id="props.id"
+            :titulo="titulo"
+            @volver="cerrarRechazo"
+            @rechazado="alRechazar"
+            @conflicto="alConflictoDeRechazo"
         />
     </template>
 </template>
