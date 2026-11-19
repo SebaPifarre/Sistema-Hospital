@@ -7,7 +7,7 @@
  * con quién retira, la barra de tiempo hasta que la pantalla se limpie sola y el botón
  * principal, que dice exactamente qué se entrega («Revisar y entregar 2 almuerzos»).
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import { comidaConCantidad } from '@/utils/comidas'
 import { useKioscoStore } from '../useKiosco'
@@ -43,14 +43,11 @@ const eleccion = defineModel('eleccion', { type: Object, required: true })
 const tercero = defineModel('tercero', { type: Object, required: true })
 
 const kiosco = useKioscoStore()
-const cambiando = ref(false)
-const bloque = ref(null)
 
 const comida = computed(() => kiosco.comida)
 const hayErrores = computed(
   () => props.errores.length > 0 || Object.keys(props.erroresPersona).length > 0,
 )
-const mostrarQuien = computed(() => props.elegibles.length > 1 || cambiando.value)
 const textoBoton = computed(() =>
   props.elegibles.length === 0
     ? 'Elegí a quién entregar'
@@ -58,11 +55,6 @@ const textoBoton = computed(() =>
 )
 const segundosRestantes = computed(() => Math.ceil(props.restante * props.segundos))
 
-function cambiarResponsable() {
-  cambiando.value = true
-  // espera a que el bloque se dibuje y lo lleva a la vista
-  requestAnimationFrame(() => bloque.value?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-}
 </script>
 
 <template>
@@ -121,15 +113,14 @@ function cambiarResponsable() {
           @quitar="emit('quitar', persona.id)"
           @alternar="emit('alternar', persona.id)"
         />
-        <div v-if="mostrarQuien && elegibles.length" ref="bloque">
-          <QuienRetira
-            v-model:eleccion="eleccion"
-            v-model:tercero="tercero"
-            :opciones="elegibles"
-            :errores="erroresTercero"
-            :deshabilitado="deshabilitado"
-          />
-        </div>
+        <QuienRetira
+          v-if="elegibles.length"
+          v-model:eleccion="eleccion"
+          v-model:tercero="tercero"
+          :opciones="elegibles"
+          :errores="erroresTercero"
+          :deshabilitado="deshabilitado"
+        />
       </template>
     </div>
 
@@ -139,14 +130,6 @@ function cambiarResponsable() {
         <span
           >Retira <strong>{{ nombreResponsable || 'a elegir' }}</strong></span
         >
-        <button
-          type="button"
-          class="boton-enlace"
-          :disabled="deshabilitado"
-          @click="cambiarResponsable"
-        >
-          Cambiar
-        </button>
       </p>
       <p v-if="personas.length" class="inactividad-texto">
         <IconoLinea nombre="reloj" :tamano="16" />
@@ -287,28 +270,6 @@ function cambiarResponsable() {
   margin: 0;
   font-size: 15px;
   color: var(--texto-suave);
-}
-
-.boton-enlace {
-  min-height: 48px;
-  padding: 0 8px;
-  font: inherit;
-  font-weight: 650;
-  color: var(--datos);
-  cursor: pointer;
-  touch-action: manipulation;
-  background: none;
-  border: 0;
-}
-
-.boton-enlace:hover:not(:disabled) {
-  text-decoration: underline;
-}
-
-.boton-enlace:focus-visible {
-  outline: none;
-  box-shadow: var(--foco);
-  border-radius: 8px;
 }
 
 .inactividad-texto {

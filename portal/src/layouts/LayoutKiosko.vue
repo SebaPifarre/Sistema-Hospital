@@ -10,6 +10,7 @@
  */
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
+import BotonTema from '@/componentes/BotonTema.vue'
 import { useUsuario } from '@/stores/useUsuario'
 import { horaLocal } from '@/utils/fechas'
 import logo from '@/recursos/imagenes/logo-hospital.png'
@@ -55,6 +56,7 @@ const reloj = computed(() => horaLocal(kiosco.ahora.toISOString()))
           {{ kiosco.enLinea ? 'En línea' : 'Sin conexión' }}
         </span>
         <time class="reloj numeros">{{ reloj }}</time>
+        <BotonTema grande />
         <button
           type="button"
           class="mas"
