@@ -10,7 +10,7 @@
  *
  * El cliente maneja todos los errores antes que las vistas: los muestra en un aviso
  * flotante (con "Reintentar" en errores de red y del servidor) y los entrega con la
- * forma { status, detalle, campo }. Ante un 401 cierra la sesión local y va al login.
+ * forma { status, detalle, campo, codigo, errores }. Ante un 401 cierra la sesión local y va al login.
  * Las vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
  *
  * La excepción es el 400 que la API informa con "campo" (el dato que no pasó la
@@ -96,8 +96,11 @@ function mensajeDeError(status, cuerpo) {
  *
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
  * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
- * @throws {{status: number, detalle: string, campo: string|null}} el error con el formato
- *   único; campo es el dato inválido que informó la API en un 400, o null.
+ * @throws {{status: number, detalle: string, campo: string|null, codigo: string|undefined,
+ *   errores: string[]|null}} el error con el formato único; campo es el dato inválido que
+ *   informó la API en un 400, o null; codigo es el "error" de la respuesta (por ejemplo
+ *   'maintenance_mode'); errores es la lista de mensajes cuando la API informa varios
+ *   (las entregas: una línea por persona y comida), o null.
  */
 async function manejarError(error) {
   const status = error.response?.status ?? 0
@@ -106,7 +109,9 @@ async function manejarError(error) {
     ? (error.response?.data?.mensaje ?? 'El sistema está en mantenimiento')
     : mensajeDeError(status, error.response?.data)
   const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
-  const errorDelPortal = { status, detalle, campo, codigo }
+  // errores: la lista de mensajes (una por persona y comida) que informan las entregas, o null
+  const errores = Array.isArray(error.response?.data?.errores) ? error.response.data.errores : null
+  const errorDelPortal = { status, detalle, campo, codigo, errores }
 
   if (status === 503 && codigo === 'maintenance_mode') {
     // Cuando /auth/me falla dentro del guard, el guard decide la ruta de destino.
