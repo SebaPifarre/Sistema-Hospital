@@ -6,8 +6,8 @@ from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
 from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequest, Forbidden
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
+from datetime import date
+from src.core.utils.hora_local import a_hora_local, hoy_local
 from flask import current_app
 import re
 
@@ -67,32 +67,8 @@ class validador_entrega:
             raise Forbidden("Solo quien registró la entrega puede anularla.")
         if entrega.anulada:
             raise Conflict("La entrega ya fue anulada.")
-        zona = ZoneInfo("America/Argentina/Buenos_Aires")
-        if entrega.created_at.astimezone(zona).date() != datetime.now(zona).date():
+        if a_hora_local(entrega.created_at).date() != hoy_local():
             raise Conflict("Solo se pueden anular las entregas de hoy.")
-
-    def validar_anulable(entrega, usuario):
-        """
-        Valida que una entrega se pueda anular.
-
-        Solo la puede anular quien la registró, el mismo día y mientras no esté anulada.
-
-        Args:
-            entrega (Entrega): La entrega que se quiere anular.
-            usuario (Usuario): El usuario que pide anularla.
-
-        Raises:
-            Forbidden: Si la entrega la registró otro usuario.
-            Conflict: Si ya estaba anulada o si no es de hoy.
-        """
-        if entrega.usuario_que_entrega != usuario.id:
-            raise Forbidden("Solo quien registró la entrega puede anularla.")
-        if entrega.anulada:
-            raise Conflict("La entrega ya fue anulada.")
-        zona = ZoneInfo("America/Argentina/Buenos_Aires")
-        if entrega.created_at.astimezone(zona).date() != datetime.now(zona).date():
-            raise Conflict("Solo se pueden anular las entregas de hoy.")
-
 
     def validar_campos(datos:dict):
         """

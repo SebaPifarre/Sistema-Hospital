@@ -112,7 +112,13 @@ export function fechaHora(texto) {
 }
 
 /**
- * La hora local de un momento que manda la API ("2026-11-18T12:39:05-03:00") → "12:39", en 24 h.
+ * Zona horaria del hospital. El servidor usa la misma (src/core/utils/hora_local.py): "hoy" y las
+ * horas que se muestran son las de Buenos Aires, aunque el dispositivo tenga otra zona configurada.
+ */
+export const ZONA_HORARIA = 'America/Argentina/Buenos_Aires'
+
+/**
+ * La hora local del hospital de un momento ("2026-11-18T15:39:05+00:00") → "12:39", en 24 h.
  * Si no viene el momento, devuelve un texto vacío.
  */
 export function horaLocal(texto) {
@@ -121,5 +127,14 @@ export function horaLocal(texto) {
         hour: '2-digit',
         minute: '2-digit',
         hourCycle: 'h23',
+        timeZone: ZONA_HORARIA,
     })
+}
+
+/**
+ * La fecha de hoy según el hospital, "AAAA-MM-DD". Es la que hay que mandarle a la API para pedir
+ * datos de hoy: la API calcula "hoy" con la misma zona. (hoy() usa la del dispositivo.)
+ */
+export function hoyLocal() {
+    return new Date().toLocaleDateString('en-CA', { timeZone: ZONA_HORARIA })
 }

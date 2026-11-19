@@ -1,4 +1,5 @@
 from src.core.database import BaseModel
+from src.core.utils.hora_local import a_hora_local
 from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.personal_hospital_related.personales import Personal
 from flask_sqlalchemy_lite import SQLAlchemy
@@ -105,9 +106,9 @@ class Entrega(BaseModel):
             "id_tipo_comida": self.id_tipo_comida,
             "responsable": responsable,
             "personas": personas,
-            "fecha": self.created_at.isoformat() if self.created_at else None,
+            "fecha": a_hora_local(self.created_at).isoformat() if self.created_at else None,
             "anulada": self.anulada,
-            "anulada_en": self.anulada_en.isoformat() if self.anulada_en else None,
+            "anulada_en": a_hora_local(self.anulada_en).isoformat() if self.anulada_en else None,
         }
 
     

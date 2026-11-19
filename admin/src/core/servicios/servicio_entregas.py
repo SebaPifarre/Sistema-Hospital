@@ -8,10 +8,12 @@ from src.core.modelos.servicios_related.solicitudes import Solicitud
 from sqlalchemy import exists, select, update, func, or_, cast, Date
 from sqlalchemy.orm import selectinload
 from datetime import date
+from src.core.utils.hora_local import NOMBRE_ZONA_LOCAL
 from werkzeug.exceptions import Conflict
 
 FILTROS_PERMITIDOS = {
-    'fecha': lambda v: cast(Entrega.created_at, Date) == v,
+    # el dia de la entrega es el dia en hora local (created_at se guarda con zona horaria)
+    'fecha': lambda v: cast(func.timezone(NOMBRE_ZONA_LOCAL, Entrega.created_at), Date) == v,
     'tipo_comida_id': lambda v: Entrega.id_tipo_comida == v,  
     'id_sector': lambda v: exists().where(Solicitud.id_entrega == Entrega.id, Solicitud.id_sector == v),
     'usuario_que_entrega': lambda v: Entrega.usuario_que_entrega == v,

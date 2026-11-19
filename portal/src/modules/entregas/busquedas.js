@@ -5,7 +5,7 @@
  * autorizada) en una persona con todas sus comidas. Los errores llegan con la forma
  * { status, detalle, campo, errores } de @/api/cliente.
  */
-import { hoy } from '@/utils/fechas'
+import { hoyLocal } from '@/utils/fechas'
 import {
   buscarComidasAutorizadas,
   buscarPersonal,
@@ -59,7 +59,7 @@ async function personalRegistrado(filtros) {
  * @returns {Promise<object|null>} la persona, o null si no figura en el personal.
  */
 export async function personaPorDni(dni) {
-  const dia = hoy()
+  const dia = hoyLocal()
   const { comidas } = await buscarSolicitudes({ dni, fecha_desde: dia, fecha_hasta: dia })
   const conComidas = agruparPorPersona(comidas)[0]
   if (conComidas) return conComidas
@@ -78,7 +78,7 @@ export async function personaPorDni(dni) {
  * @returns {Promise<object[]>} las personas encontradas, ordenadas por apellido.
  */
 export async function personasPorNombre(texto) {
-  const dia = hoy()
+  const dia = hoyLocal()
   const [respuesta, registradas] = await Promise.all([
     buscarSolicitudes({ nya: texto, fecha_desde: dia, fecha_hasta: dia }),
     personalRegistrado({ texto }),
@@ -97,7 +97,7 @@ export async function personasPorNombre(texto) {
  * @returns {Promise<Array<{id: number, nombre: string, pendientes: number}>>} de más a menos pendientes.
  */
 export async function sectoresConPendientes(idTipoComida) {
-  return listarSectoresPendientes({ tipo_comida: idTipoComida, fecha: hoy() })
+  return listarSectoresPendientes({ tipo_comida: idTipoComida, fecha: hoyLocal() })
 }
 
 /**
@@ -110,7 +110,7 @@ export async function sectoresConPendientes(idTipoComida) {
  * @returns {Promise<object[]>} las personas del sector, con sus comidas.
  */
 export async function personasPorSector(idSector, idTipoComida) {
-  const dia = hoy()
+  const dia = hoyLocal()
   const filas = []
   let pagina = 1
   let totalPaginas

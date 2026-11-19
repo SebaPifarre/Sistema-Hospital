@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from sqlalchemy import select
 from werkzeug.exceptions import BadRequest
 from src.core.database import db
+from src.core.utils.hora_local import a_hora_local
 from src.core.modelos.servicios_related.entregas import Entrega
 from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.consultas_comidas_service import ComidasService
@@ -64,7 +65,7 @@ def agregar_momento_de_entrega(comidas):
         momentos = dict(db.session.execute(select(Entrega.id, Entrega.created_at).where(Entrega.id.in_(ids))).all())
     for item, solicitud in comidas:
         momento = momentos.get(solicitud.id_entrega)
-        item["entregada_en"] = momento.isoformat() if momento else None
+        item["entregada_en"] = a_hora_local(momento).isoformat() if momento else None
     return [item for item, _ in comidas]
 
 

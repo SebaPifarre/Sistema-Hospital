@@ -6,6 +6,7 @@ from src.core.database import db
 from src.core.servicios.servicio_entregas import servicio_entregas
 from src.core.validaciones.validador_entregas import validador_entrega
 from src.core.validaciones.utils import validar_JSON
+from src.core.utils.hora_local import hoy_local
 from src.web.api.auth import requiere_permiso_api
 from flask import g
 
@@ -54,7 +55,7 @@ def get_entregas():
     
     filtros = {
         # si no se ingresa una fecha muestro el día de hoy ? muestro todas?
-        "fecha": leer_fecha("fecha") or date.today(),
+        "fecha": leer_fecha("fecha") or hoy_local(),
         "id_sector": request.args.get("id_sector", type=int),
         "tipo_comida_id": request.args.get("tipo_comida_id", type=int),
         # el Sector Comedor solo ve las propias; el Servicio de Alimentación (reportes) ve todas
@@ -93,7 +94,7 @@ def post_entrega():
     validar_JSON(datos)
     datos["usuario_que_entrega"] = usuario_actual_id()
     datos = {k: v for k, v in datos.items() if k in CAMPOS_ENTREGA}    # descarto lo que no corresponda
-    datos["fecha"] = date.today() 
+    datos["fecha"] = hoy_local() 
     validador_entrega.validar_campos(datos)
     validador_entrega.validar_responsable(datos)
     validador_entrega.validar_autorizaciones(datos)
@@ -138,7 +139,7 @@ def get_resumen():
     tipo_comida_id = request.args.get("tipo_comida_id", type=int)
     id_sector = request.args.get("id_sector", type=int)    # opcional
     if fecha is None and tipo_comida_id is None:
-        fecha = date.today()    # sin parametros: el dia en curso
+        fecha = hoy_local()    # sin parametros: el dia en curso
     resumen = servicio_entregas.obtener_resumen(fecha, tipo_comida_id, id_sector)
     return jsonify(data=resumen), 200
 

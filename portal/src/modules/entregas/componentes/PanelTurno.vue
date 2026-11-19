@@ -13,7 +13,7 @@ import IconoLinea from '@/componentes/IconoLinea.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAvisosStore } from '@/stores/avisos'
 import { comidaConCantidad } from '@/utils/comidas'
-import { horaLocal } from '@/utils/fechas'
+import { horaLocal, ZONA_HORARIA } from '@/utils/fechas'
 import { anularEntrega, listarEntregas, resumenDelDia } from '../servicio'
 import { useKioscoStore } from '../useKiosco'
 import PanelLateral from './PanelLateral.vue'
@@ -44,6 +44,7 @@ const subtitulo = computed(() =>
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
+    timeZone: ZONA_HORARIA,
   }),
 )
 

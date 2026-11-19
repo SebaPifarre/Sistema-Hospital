@@ -2,6 +2,7 @@ import math
 from flask import Blueprint, request, jsonify
 from datetime import datetime, date
 from src.core.servicios.service_configuraciones import ConfiguracionesService
+from src.core.utils.hora_local import hoy_local
 from src.core.servicios.consultas_comidas_service import ComidasService
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
@@ -163,7 +164,7 @@ def listar_sectores_pendientes():
         except ValueError:
             raise ValueError("La fecha debe tener formato AAAA-MM-DD.")
     else:
-        fecha = date.today()
+        fecha = hoy_local()
     return jsonify(servicio.pendientes_por_sector(fecha, tipo_comida)), 200
 
 
@@ -201,7 +202,7 @@ def buscar_por_dni(person_id):
     """
    fecha = request.args.get('fecha')
    if not fecha:
-        fecha = date.today()
+        fecha = hoy_local()
    else:
         if isinstance(fecha, str):
             fecha = datetime.strptime(fecha, "%Y-%m-%d").date()

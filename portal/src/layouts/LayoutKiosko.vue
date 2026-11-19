@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import { useUsuario } from '@/stores/useUsuario'
+import { horaLocal } from '@/utils/fechas'
 import logo from '@/recursos/imagenes/logo-hospital.png'
 import { useKioscoStore } from '@/modules/entregas/useKiosco'
 import { useConexion } from '@/modules/entregas/useConexion'
@@ -24,13 +25,8 @@ useConexion()
 onMounted(() => kiosco.iniciar())
 onBeforeUnmount(() => kiosco.detener())
 
-const reloj = computed(() =>
-  kiosco.ahora.toLocaleTimeString('es-AR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }),
-)
+// la hora del hospital (Buenos Aires), no la del dispositivo
+const reloj = computed(() => horaLocal(kiosco.ahora.toISOString()))
 </script>
 
 <template>
