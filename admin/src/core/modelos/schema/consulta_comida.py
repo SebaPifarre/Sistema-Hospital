@@ -15,6 +15,7 @@ class ComidaAutorizadaSchema(Schema):
     estado = fields.Str()
     ya_entregada = fields.Boolean()
     sector_id = fields.Int()
+    menu = fields.Dict()    # {"id", "nombre"} del menú autorizado
 
 # Esquemas para colecciones con paginación
 class PaginatedComidasSchema(Schema):

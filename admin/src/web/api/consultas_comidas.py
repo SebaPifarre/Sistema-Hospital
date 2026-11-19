@@ -80,6 +80,7 @@ def consultar_comidas():
             "estado": 'autorizado',
             "ya_entregada": Solicitud.id_entrega is not None,
             "sector_id": Solicitud.id_sector,
+            "menu": {"id": Solicitud.menu.id, "nombre": Solicitud.menu.name},
             "persona": {
                 "id": Personal.id,    # person_id, necesario para registrar la entrega (POST /deliveries)
                 "dni": Personal.dni,

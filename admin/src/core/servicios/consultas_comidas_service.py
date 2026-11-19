@@ -81,9 +81,11 @@ class ComidasService:
         solicitudes= db.session.scalars(select(Solicitud).join(Personal, Solicitud.id_personal == Personal.id).join(Estado, Solicitud.id_estado == Estado.id).where(Personal.id == id , Solicitud.fecha_para_retiro == fecha , Solicitud.borrado_logico == False,Personal.borrado_logico == False, func.lower(Estado.nombre) == "autorizado")).all()
         return [{
         "fecha_retiro": str(s.fecha_para_retiro),
+        "id_tipo_comida": s.id_tipo_comida,
         "tipo_comida": s.tipo_comida.tipo,  
         "menu": s.menu.name,              
         "estado": s.estado.nombre,
+        "ya_entregada": s.id_entrega is not None,
         } for s in solicitudes]
         
 
