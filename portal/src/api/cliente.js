@@ -1,15 +1,16 @@
 /**
  * Cliente HTTP único del portal: todas las llamadas a la API pasan por acá.
  *
- * La URL base sale de la variable de entorno VITE_API_URL ("/api": en desarrollo
- * la reenvía el proxy de Vite y en producción nginx). La sesión viaja en una
- * cookie HttpOnly que el navegador manda solo; JavaScript no puede leer el token,
- * solo la cookie csrf_access_token, cuyo valor se manda en el header X-CSRF-TOKEN
- * en los métodos que modifican datos.
+ * La URL base sale de la variable de entorno VITE_API_URL: en desarrollo "/api", que
+ * la reenvía el proxy de Vite; en producción la URL completa de la API, que está en
+ * otro dominio (Flask responde con CORS). La sesión viaja en una cookie HttpOnly que
+ * el navegador manda solo; JavaScript no puede leer el token. El token CSRF de la
+ * sesión lo devuelve /api/auth/me, se guarda en el store de auth y se manda en el
+ * header X-CSRF-TOKEN en los métodos que modifican datos.
  *
  * El cliente maneja todos los errores antes que las vistas: los muestra en un aviso
  * flotante (con "Reintentar" en errores de red y del servidor) y los entrega con la
- * forma { status, detalle, campo }. Ante un 401 cierra la sesión local y va al login.
+ * forma { status, detalle, campo, codigo, errores }. Ante un 401 cierra la sesión local y va al login.
  * Las vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
  *
  * La excepción es el 400 que la API informa con "campo" (el dato que no pasó la
@@ -39,29 +40,20 @@ const cliente = axios.create({
 })
 
 /**
- * Lee el valor de una cookie que no sea HttpOnly.
- *
- * @param {string} nombre - nombre de la cookie.
- * @returns {string|null} el valor decodificado, o null si la cookie no existe.
- */
-function leerCookie(nombre) {
-  const fila = document.cookie.split('; ').find((c) => c.startsWith(`${nombre}=`))
-  return fila ? decodeURIComponent(fila.split('=')[1]) : null
-}
-
-/**
  * Agrega el header X-CSRF-TOKEN a los requests que modifican datos.
  *
  * Cuando el token viaja en la cookie, la API exige en POST, PUT, PATCH y DELETE
- * el mismo valor que la cookie csrf_access_token. Un sitio externo puede hacer que
- * el navegador mande la cookie, pero no puede leerla para armar este header.
+ * el token CSRF de la sesión. Un sitio externo puede hacer que el navegador mande
+ * la cookie, pero no puede conocer este valor para armar el header. No se lee de la
+ * cookie csrf_access_token porque en producción esa cookie es del dominio de la API
+ * y desde el portal no se puede leer: se toma del store, que lo recibe de /auth/me.
  *
  * @param {import('axios').InternalAxiosRequestConfig} config - el request que está por salir.
  * @returns {import('axios').InternalAxiosRequestConfig} el mismo request, con el header si corresponde.
  */
 function agregarCsrf(config) {
   if (METODOS_CON_CSRF.includes(config.method)) {
-    const csrf = leerCookie('csrf_access_token')
+    const csrf = useAuthStore().csrfToken
     if (csrf) config.headers['X-CSRF-TOKEN'] = csrf
   }
   return config
@@ -104,14 +96,43 @@ function mensajeDeError(status, cuerpo) {
  *
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
  * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
- * @throws {{status: number, detalle: string, campo: string|null}} el error con el formato
- *   único; campo es el dato inválido que informó la API en un 400, o null.
+ * @throws {{status: number, detalle: string, campo: string|null, codigo: string|undefined,
+ *   errores: string[]|null, erroresPorPersona: {person_id: number, mensaje: string}[]|null}} el error
+ *   con el formato único; campo es el dato inválido que
+ *   informó la API en un 400, o null; codigo es el "error" de la respuesta (por ejemplo
+ *   'maintenance_mode'); errores es la lista de mensajes cuando la API informa varios
+ *   (las entregas: una línea por persona y comida), o null.
  */
 async function manejarError(error) {
   const status = error.response?.status ?? 0
-  const detalle = mensajeDeError(status, error.response?.data)
+  const codigo = error.response?.data?.error
+  const detalle = codigo === 'maintenance_mode'
+    ? (error.response?.data?.mensaje ?? 'El sistema está en mantenimiento')
+    : mensajeDeError(status, error.response?.data)
   const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
-  const errorDelPortal = { status, detalle, campo }
+  // errores: la lista de mensajes (una por persona y comida) que informan las entregas, o null
+  const errores = Array.isArray(error.response?.data?.errores) ? error.response.data.errores : null
+  // erroresPorPersona: [{ person_id, mensaje }] cuando la API sabe a qué persona corresponde cada error
+  // (las entregas), para que la pantalla lo marque en su ficha; o null
+  const erroresPorPersona = Array.isArray(error.response?.data?.errores_por_persona)
+    ? error.response.data.errores_por_persona
+    : null
+  const errorDelPortal = { status, detalle, campo, codigo, errores, erroresPorPersona }
+
+  if (status === 503 && codigo === 'maintenance_mode') {
+    // Cuando /auth/me falla dentro del guard, el guard decide la ruta de destino.
+    // Durante el login, en cambio, el interceptor debe llevar directamente a mantenimiento.
+    const consultaSesionEnGuard =
+      error.config?.url === '/auth/me' && router.currentRoute.value.name !== 'login'
+
+    if (!consultaSesionEnGuard && router.currentRoute.value.name !== 'mantenimiento') {
+      await router.replace({
+        name: 'mantenimiento',
+        query: { mensaje: detalle },
+      })
+    }
+    throw errorDelPortal
+  }
 
   if (status === 401) {
     useAuthStore().limpiar()
@@ -125,7 +146,6 @@ async function manejarError(error) {
 
   if (error.config?.sinAviso) throw errorDelPortal
   if (campo) throw errorDelPortal // lo muestra el formulario junto al campo
-
   const avisos = useAvisosStore()
   if (status === 0 || status >= 500) {
     if (await avisos.avisarConReintento(detalle)) return cliente.request(error.config)

@@ -36,6 +36,15 @@
   - [Resúmenes](#resúmenes)
   - [Configuración y usuarios API](#configuración-y-usuarios-api)
 
+- [Ampliaciones de la API (Etapa 2)](#ampliaciones-de-la-api-etapa-2)
+  - [Formato de los errores de entregas](#formato-de-los-errores-de-entregas)
+  - [Entregas: cambios](#entregas-cambios)
+  - [Entregas: endpoints nuevos](#entregas-endpoints-nuevos)
+  - [Consulta de comidas: cambios y endpoints nuevos](#consulta-de-comidas-cambios-y-endpoints-nuevos)
+  - [Sesión del Sector Comedor y estado de la API](#sesión-del-sector-comedor-y-estado-de-la-api)
+  - [Cambios en el modelo de datos y la configuración](#cambios-en-el-modelo-de-datos-y-la-configuración)
+  - [Autorización de pedidos (Etapa 2)](#autorización-de-pedidos-etapa-2)
+
 - [Instalación y ejecución](#instalación-y-ejecución)
 - [Entorno de desarrollo con Docker](#entorno-de-desarrollo-con-docker)
 
@@ -532,21 +541,21 @@ Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el
  **`GET /api/deliveries/` — Listar entregas**
  
 - **Roles:** Sector Comedor y Servicio de Alimentación, con permiso `delivery_index`.
-- **Entrada:** parámetros opcionales `fecha` (formato `AAAA-MM-DD`; por defecto, el día actual), `id_sector`, `tipo_comida_id`, `page` (número de página; por defecto `1`) y `por_pagina` (cantidad de elementos por página; por defecto `25`, máximo `100`).
-- **Salida:** `total` (cantidad de entregas que cumplen los filtros), `page` (página actual), `pages` (cantidad de páginas), `por_pagina` y `entregas`, con los datos de cada entrega, su responsable y las personas incluidas; HTTP `200`.
+- **Entrada:** parámetros opcionales `fecha` (formato `AAAA-MM-DD`; por defecto, el día actual), `id_sector`, `tipo_comida_id`, `incluir_anuladas` (`true` para incluir las entregas anuladas), `page` (número de página; por defecto `1`) y `por_pagina` (cantidad de elementos por página; por defecto `25`, máximo `50`).
+- **Salida:** `total` (cantidad de entregas que cumplen los filtros), `page` (página actual), `por_pagina` y `entregas`, con los datos de cada entrega, su responsable y las personas incluidas; HTTP `200`.
 - **Reglas de negocio:** si no se indica fecha se muestran las entregas del día; los resultados se ordenan por fecha de creación. Los valores de paginación fuera de rango se ajustan: una `page` menor a 1 se toma como 1, y `por_pagina` se limita entre 1 y 50.
 - **Errores:** `400` si la fecha tiene un formato inválido; `401`/`403` por acceso.
 **`POST /api/deliveries/` — Registrar una entrega**
  
 - **Roles:** Sector Comedor, con permiso `delivery_new`.
-- **Entrada:** JSON con `personas` (lista de IDs de personal incluidas en el retiro, sin repetidos), `id_tipo_comida`, `id_menu`, `id_responsable` (persona que retira; puede estar entre las incluidas o retirar en representación de otras) e `id_sector`.
+- **Entrada:** JSON con `personas` (lista de `person_id` de las personas incluidas en el retiro, sin repetidos), `id_tipo_comida` y `responsable` (quién retira: el `person_id` de una de las personas incluidas o, si es un tercero, su DNI, nombre y apellido). El tipo de menú **no se envía**: el servidor lo toma de la solicitud autorizada de cada persona. Ver el detalle en [Ampliaciones de la API](#ampliaciones-de-la-api-etapa-2).
 - **Salida:** mensaje de confirmación y `data` con la entrega registrada: fecha y hora, usuario del Sector Comedor que la efectuó, personas incluidas y responsable del retiro; HTTP `201`.
 - **Reglas de negocio:**
-  - Cada persona incluida debe tener una solicitud **autorizada** para el día de hoy, el tipo de comida, el menú y el sector indicados, que todavía no haya sido entregada.
-  - Una entrega tiene un único tipo de comida y menú: para entregar combinaciones distintas hay que registrar varias entregas.
+  - Cada persona incluida debe tener una solicitud **autorizada** para el día de hoy y el tipo de comida indicado, que todavía no haya sido entregada. El menú de cada persona es el de su solicitud.
+  - Una entrega tiene un único tipo de comida: para entregar comidas distintas hay que registrar varias entregas.
   - La entrega se registra en una sola operación: se guardan la entrega, las personas y la marca de entrega de cada solicitud, o no se guarda nada.
   - Las solicitudes quedan asociadas a la entrega, lo que impide retirar la misma comida dos veces.
-- **Errores:** `400` si alguna persona no tiene una solicitud autorizada para esa comida y fecha; `409` si alguna persona ya retiró esa comida; `422` si faltan campos, la lista de personas está vacía o tiene IDs repetidos, o alguna referencia (persona, responsable, tipo de comida, menú o sector) no existe; `401`/`403` por acceso.
+- **Errores:** `400` si falta el responsable en un retiro de varias personas, si su DNI no es válido, si se supera el máximo de personas por entrega o si alguna persona no tiene una solicitud autorizada para esa comida y fecha; `409` si alguna persona ya retiró esa comida; `422` si faltan campos, la lista de personas está vacía o tiene IDs repetidos, o alguna referencia (persona o tipo de comida) no existe; `401`/`403` por acceso. Cuando el error afecta a varias personas, la respuesta las lista a todas (ver [formato de los errores](#formato-de-los-errores-de-entregas)).
 **`GET /api/deliveries/<delivery_id>/` — Obtener una entrega**
  
 - **Roles:** Sector Comedor y Servicio de Alimentación, con permiso `delivery_show`.
@@ -590,6 +599,160 @@ Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el
   - **Reglas de negocio:** compara el volumen de raciones autorizadas frente a las efectivamente entregadas, calculando diferencias según el agrupamiento.
   - **Errores:** `400` por parámetros inválidos; `401/403` por permisos; `500` por fallas del servidor.
 
+
+
+## Ampliaciones de la API (Etapa 2)
+
+Cambios y endpoints nuevos que necesita la aplicación web del **Sector Comedor** (el kiosco) y que no estaban en la Etapa 1. Todos mantienen los criterios de la API: autenticación por cookie con token CSRF (`401` si falta o es inválido), permisos verificados en el propio endpoint (`403`) y errores con el código HTTP que corresponde. Las rutas son relativas a `/api`.
+
+### Formato de los errores de entregas
+
+Los errores de `/api/deliveries` (y solo los de ese blueprint) responden con el mismo formato que el resto de la API, `{ "error", "detalle" }`, más dos campos opcionales cuando el error afecta a varias personas:
+
+```json
+{
+  "error": "Conflict",
+  "detalle": "error: la persona 40111222 ya retiró su comida para Almuerzo. error: la persona 40222333 ya retiró su comida para Almuerzo.",
+  "errores": [
+    "error: la persona 40111222 ya retiró su comida para Almuerzo.",
+    "error: la persona 40222333 ya retiró su comida para Almuerzo."
+  ],
+  "errores_por_persona": [
+    { "person_id": 1, "mensaje": "error: la persona 40111222 ya retiró su comida para Almuerzo." },
+    { "person_id": 2, "mensaje": "error: la persona 40222333 ya retiró su comida para Almuerzo." }
+  ]
+}
+```
+
+- `error`: nombre del error HTTP (`Bad Request`, `Conflict`, `Unprocessable Entity`...). **Cambio:** antes `error` traía el mensaje (a veces una lista).
+- `detalle`: el mensaje, siempre como texto. Si hay varias personas, sus mensajes van unidos.
+- `errores`: la lista de mensajes, una línea por persona y comida. Solo aparece si hay más de uno.
+- `errores_por_persona`: lo mismo, con el `person_id` de la persona a la que corresponde cada mensaje, para que la pantalla lo marque en su ficha. Solo aparece en los `400` y `409` que dependen de personas concretas.
+- Los `400` y `409` listan **a todas las personas afectadas** (qué persona y qué comida), no solo a la primera.
+
+### Entregas: cambios
+
+**`POST /api/deliveries/` — Registrar una entrega** *(cambio sobre la Etapa 1)*
+
+- **Roles:** Sector Comedor, permiso `delivery_new`.
+- **Entrada:** JSON con:
+  - `personas`: lista de `person_id` de las personas que reciben la comida, sin repetidos y hasta `MAX_PERSONAS_POR_ENTREGA` (20 por defecto).
+  - `id_tipo_comida`.
+  - `responsable`: `{ "person_id": 12 }` (una de las personas incluidas) o `{ "dni": "30111999", "nombre": "Hugo", "apellido": "Godoy" }` (un tercero que no está en la entrega; el DNI son 7 u 8 dígitos y se guarda como texto para no perder ceros).
+  - **Ya no se envía el tipo de menú.** El servidor lo toma de la solicitud autorizada de cada persona. Si el cliente manda `id_menu`, `id_sector`, `id_responsable` u otro campo, se ignora. Fecha, hora y usuario los completa el servidor.
+- **Salida:** `201` con `mensaje` y `data`: `id`, `usuario_que_entrega`, `id_tipo_comida`, `responsable` (`tipo` `personal` o `tercero`, con `dni`, `nombre`, `apellido` y, si es personal, `person_id`), `personas` (cada una con `person_id`, `dni` como texto, `sector_id`, `nombre`, `apellido` y `menu` `{id, nombre}`), `fecha` (con hora, en formato ISO), `anulada` y `anulada_en`.
+- **Reglas de negocio:**
+  - El responsable es **obligatorio** si el retiro incluye más de una persona. Con una sola, esa persona es el responsable por defecto.
+  - Si el responsable es una persona, tiene que estar entre las incluidas. No se puede mandar `person_id` y datos de tercero a la vez.
+  - Cada persona debe tener una solicitud autorizada para hoy y ese tipo de comida, que todavía no se haya entregado.
+  - Si falla la validación de **una** persona, no se registra nada y se informa a todas las que fallaron.
+  - Todo se registra en una sola transacción. Cada solicitud se marca con un `UPDATE` condicional (solo si sigue sin entregar), así que dos tablets que entregan lo mismo a la vez no generan una entrega doble: la segunda recibe `409`.
+- **Errores:** `400` (falta el responsable en un retiro de varias personas, el responsable no está entre las personas incluidas, mezcla de `person_id` y datos de tercero, DNI de tercero inválido, más personas que el máximo, o alguna persona sin solicitud autorizada para esa comida: informa a todas), `409` (alguna persona ya retiró esa comida: informa a todas), `422` (faltan campos, personas que no son una lista de enteros o repetidas, o referencias que no existen), `401`/`403` por acceso.
+
+**`GET /api/deliveries/` — Listar entregas** *(cambio sobre la Etapa 1)*
+
+- **Roles:** Sector Comedor y Servicio de Alimentación, permiso `delivery_index`.
+- **Reglas de negocio:**
+  - El **Sector Comedor ve solo las entregas que registró él**; el Servicio de Alimentación (reportes) ve todas.
+  - Las entregas anuladas no se listan, salvo que se mande `incluir_anuladas=true`.
+  - Cada entrega trae `anulada` y `anulada_en`, y sus personas traen el DNI como texto y su `sector_id`.
+
+**`GET /api/deliveries/{delivery_id}/` — Obtener una entrega** *(cambio sobre la Etapa 1)*
+
+- Devuelve el mismo formato que el `POST`. Una entrega anulada sigue disponible, con `anulada: true` y las personas que tenía.
+
+### Entregas: endpoints nuevos
+
+**`POST /api/deliveries/{delivery_id}/cancel/` — Anular una entrega**
+
+- **Roles:** Sector Comedor, permiso `delivery_cancel` (nuevo).
+- **Entrada:** el ID de la entrega en la URL. Sin cuerpo.
+- **Salida:** `200` con `mensaje` y `data` con la entrega anulada (`anulada: true`, `anulada_en`).
+- **Reglas de negocio:**
+  - Sirve para corregir una entrega cargada por error, por ejemplo con un DNI equivocado. La entrega **no se borra**: queda marcada como anulada, con quién la anuló y cuándo.
+  - Las solicitudes quedan otra vez sin entregar, así que esas comidas se pueden volver a entregar y los resúmenes y reportes dejan de contarlas como entregadas. Las personas que tenía la entrega se guardan en la propia entrega para no perder la trazabilidad.
+  - Solo la puede anular **quien la registró**, **el mismo día** y **una sola vez**.
+- **Errores:** `403` si la registró otro usuario o falta el permiso, `404` si no existe, `409` si ya estaba anulada o no es de hoy, `401` por acceso.
+
+**`GET /api/deliveries/config/` — Límites para registrar entregas**
+
+- **Roles:** quien puede registrar entregas (permiso `delivery_new`).
+- **Salida:** `{ "max_personas": 20 }`, la cantidad máxima de personas por entrega (variable de entorno `MAX_PERSONAS_POR_ENTREGA`). El kiosco la usa para avisar antes de enviar; quien la hace cumplir es siempre el servidor (`400`).
+
+### Consulta de comidas: cambios y endpoints nuevos
+
+**`GET /api/authorized-meals/` y `GET /api/authorized-meals/{person_id}`** *(cambios aditivos)*
+
+- Cada comida del listado suma `persona.id` (el `person_id` que se usa para registrar la entrega), `sector_id` y `menu` (`{id, nombre}`).
+- La consulta por persona suma `id_tipo_comida` y `ya_entregada` a cada comida.
+- Siguen devolviendo **solo solicitudes autorizadas**, como pide el enunciado.
+
+**`GET /api/meal-requests/` — Solicitudes de comida en cualquier estado** *(nuevo)*
+
+- **Roles:** Sector Comedor y Servicio de Alimentación, permiso `comida_show`.
+- **Entrada:** los mismos filtros que `authorized-meals` (`fecha_desde` y `fecha_hasta`, que van juntas, `dni`, `nya`, `sector`, `tipo_comida`, `pagina`) y `estado`: `autorizado`, `confirmado`, `rechazado`, varios separados por coma (`confirmado,rechazado`) o `todos` (valor por defecto). Hay que mandar al menos un filtro.
+- **Salida:** la misma estructura paginada que `authorized-meals`. Cada comida trae su `estado` real, `ya_entregada` y `entregada_en` (el momento de la entrega, o `null` si no se entregó).
+- **Reglas de negocio:** el kiosco lo usa para distinguir una comida **rechazada** de una **pendiente de autorización** (`confirmado`) o de una que **nunca se pidió** (no aparece), en lugar de decir "no autorizada" para todo. Cada persona tiene a lo sumo una solicitud por fecha y tipo de comida.
+- **Errores:** `400` si no hay ningún filtro, si el estado no existe, si falta una de las dos fechas o tienen formato inválido, o si el tipo de comida o el sector no existen; `401`/`403` por acceso.
+
+**`GET /api/authorized-meals/sectores-pendientes` — Sectores con comidas pendientes de entrega** *(nuevo)*
+
+- **Roles:** permiso `comida_index`.
+- **Entrada:** `tipo_comida` (obligatorio) y `fecha` (`AAAA-MM-DD`; por defecto, hoy).
+- **Salida:** lista de `{ "id", "nombre", "pendientes" }`, de mayor a menor cantidad. Cuenta las solicitudes autorizadas que todavía no se entregaron.
+- **Errores:** `400` si falta `tipo_comida` o la fecha es inválida.
+
+### Sesión del Sector Comedor y estado de la API
+
+- **Duración de la sesión.** El kiosco queda con la sesión abierta durante todo un turno, sin pedir el login en cada operación. La sesión (token y cookies) de los usuarios con rol **Sector Comedor** dura **12 horas** (variable `SESION_COMEDOR_HORAS`); la de los demás roles sigue durando 1 hora. `POST /auth/login` y `POST /auth/google` informan la duración real en `expira_en` (segundos).
+- **`GET /api/health`** *(nuevo)*: público, responde `200` con `{ "estado": "ok" }`. El kiosco lo consulta cada pocos segundos para avisar si se pierde la conexión con la API. Si el sistema está en mantenimiento responde `503`, como el resto.
+
+### Cambios en el modelo de datos y la configuración
+
+- **Entrega:** el responsable puede ser personal registrado (`id_responsable`) o un tercero (`responsable_dni`, `responsable_nombre`, `responsable_apellido`), uno u otro (restricción `ck_entrega_responsable_xor`). Ya no guarda el menú ni el sector: salen de las solicitudes. Campos nuevos para la anulación: `anulada`, `anulada_en`, `usuario_que_anula` y `personas_anuladas`.
+- **Solicitud:** el índice único `uq_solicitud_personal_fecha_tipo_comida` es sobre persona, fecha y tipo de comida (sin el sector) y solo cuenta las solicitudes sin borrado lógico.
+- **Permiso nuevo:** `delivery_cancel` (Sector Comedor y Admin). Se crea solo al iniciar la aplicación.
+- **Variables de entorno nuevas:** `MAX_PERSONAS_POR_ENTREGA` (por defecto 20) y `SESION_COMEDOR_HORAS` (por defecto 12).
+- **Base de datos:** al cambiar las columnas de `Entrega` y el índice de `Solicitud`, una base ya creada hay que recrearla (`flask reset-db`): `create_all` no modifica tablas existentes.
+- **Pruebas:** la colección de Postman (75 requests, 163 comprobaciones) y el script que carga sus datos están en `admin/pruebas/entregas/`.
+
+### Autorización de pedidos (Etapa 2)
+
+**`GET /api/authorization-dates` — Fechas con pedidos (nuevo)**
+
+Definido en `admin/src/web/api/api_fechas_autorizacion.py`.
+
+- **Roles:** Servicio de Alimentación, permiso `autorizacion_index`.
+- **Entrada:** `fecha_inicio` y `fecha_fin` obligatorias, con formato `AAAA-MM-DD`; filtros opcionales `sector` (id) y `estado` (`confirmado`, `autorizado` o `rechazado`).
+- **Salida:** `data`, la lista de las fechas del rango que tienen pedidos, cada una con la cantidad de pedidos `pendientes`, `autorizados` y `rechazados`; los días sin pedidos no aparecen. HTTP `200`.
+- **Reglas de negocio:** lo usa el calendario del portal para marcar los días con datos y para saltar al día anterior o siguiente que tenga pedidos, sin traer los pedidos completos. Los conteos se calculan en el backend.
+- **Errores:** `400` si falta alguna fecha, no tiene formato `AAAA-MM-DD`, el inicio es posterior al fin, el sector no es un id válido o el estado no existe; `401`/`403` por acceso.
+
+**`GET /api/authorizations` — Listar pedidos para autorización (modificado)**
+
+- **Entrada nueva:** filtro opcional `condicion` (`regular` o `excepcion`): devuelve los pedidos con al menos una solicitud de esa condición.
+- **Salida nueva:** cada pedido incluye `ultima_modificacion` y `editable` (ver el detalle).
+- **Errores nuevos:** `400` si la condición no es `regular` ni `excepcion`.
+
+**`GET /api/authorizations/<pedido_id>` — Ver detalle para autorizar (modificado)**
+
+- **Salida nueva:** `ultima_modificacion`, la fecha y hora con zona horaria del último cambio del pedido, que se devuelve tal cual en el `PUT`; y `editable`, que es `false` si el pedido es de un día anterior, fue rechazado o tiene comidas entregadas.
+
+**`PUT /api/authorizations/<pedido_id>` — Autorizar o corregir un pedido (modificado)**
+
+- **Roles:** Servicio de Alimentación, permiso `autorizacion_update`.
+- **Entrada:** `{"ultima_modificacion": "...", "solicitudes": [{"solicitud_id": 12, "autorizada": true}, ...]}`. `ultima_modificacion` es obligatoria y tiene que ser la que devolvió el detalle.
+- **Salida:** el pedido actualizado con sus totales; HTTP `200`.
+- **Reglas de negocio:** también corrige un pedido ya autorizado, si es de la fecha actual o futura y no tiene comidas entregadas. Cada solicitud que cambia de estado queda en el historial con el usuario, la fecha y la hora. Las cantidades pedidas no se modifican.
+- **Errores:** `400` si falta `ultima_modificacion`, no trae zona horaria o las solicitudes son inválidas o están repetidas; `404` si el pedido no existe; `409` si es de un día anterior, fue rechazado, tiene entregas o cambió desde que se leyó (otro usuario lo modificó); `401`/`403` por acceso.
+
+**`POST /api/authorizations/<pedido_id>/reject` — Rechazar un pedido (modificado)**
+
+- **Roles:** Servicio de Alimentación, permiso `autorizacion_reject`.
+- **Entrada:** `{"motivo_rechazo": "..."}`, obligatorio, de hasta 500 caracteres.
+- **Salida:** el pedido rechazado; HTTP `200`.
+- **Reglas de negocio:** solo se rechazan pedidos confirmados de la fecha actual o futura; el pedido completo queda rechazado con su motivo.
+- **Errores:** `400` si falta el motivo, está vacío o supera los 500 caracteres; `404` si no existe; `409` si es de un día anterior o ya fue autorizado o rechazado.
 
 
 ## Instalación y ejecución

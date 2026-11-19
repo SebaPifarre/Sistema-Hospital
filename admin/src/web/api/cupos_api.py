@@ -37,7 +37,7 @@ def get_cupos():
     if (es_jefe_de_servicio(g.usuario)):
         criterios["sector"] = g.usuario.sector_id
     pagina, cupos, total, paginas = servicio.buscar_cupos(criterios, sentido=sentido, pagina=pagina, por_pagina=por_pagina)
-    return jsonify(data=[cupo.to_dict() for cupo in cupos], pagina=pagina, paginas=paginas, total=total), 200 
+    return jsonify(data=[cupo.to_dict() for cupo in cupos], pagina=pagina, paginas=paginas, por_pagina=por_pagina, total=total), 200 
 
 @bp.get("/<int:id_cupo>")
 @requiere_permiso_api("cupo_show")

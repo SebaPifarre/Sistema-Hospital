@@ -45,8 +45,7 @@ def init_db():
         seed_roles, 
         seed_admin, 
         seed_permisos, 
-        seed_permisos_admin, 
-        seed_estados,
+        seed_permisos_admin,
         seed_periodicidades,
         seed_tipos_solicitud,
         seed_sectores_prueba,
@@ -55,6 +54,7 @@ def init_db():
         seed_cupos_pruebas, 
         seed_usuario_servicio_alimentacion, 
         seed_usuarios_sector_comedor,
+        seed_solicitudes_y_entregas_prueba,
         seed_sector_residentes,
     )
 
@@ -65,7 +65,6 @@ def init_db():
     seed_tipos_de_comida()
     seed_roles()
 
-    seed_estados()
     seed_periodicidades()
     seed_tipos_solicitud()
 
@@ -85,3 +84,4 @@ def init_db():
     seed_cupos_pruebas()
     seed_usuario_servicio_alimentacion()
     seed_usuarios_sector_comedor()
+    seed_solicitudes_y_entregas_prueba()

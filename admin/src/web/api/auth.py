@@ -3,7 +3,7 @@ from functools import wraps
 from flask import Blueprint, request, jsonify, current_app, g
 from flask_jwt_extended import (
     JWTManager, create_access_token, verify_jwt_in_request, get_jwt_identity,
-    set_access_cookies, unset_jwt_cookies,
+    set_access_cookies, unset_jwt_cookies, get_csrf_token, get_jwt,
 )
 from flask_jwt_extended.exceptions import JWTExtendedException, NoAuthorizationError, CSRFError
 from jwt.exceptions import PyJWTError, ExpiredSignatureError
@@ -27,6 +27,12 @@ POST/PUT/PATCH/DELETE el cliente tiene que mandar su valor en el header
 ``X-CSRF-TOKEN``. Así un sitio externo, que puede hacer que el navegador mande
 la cookie pero no puede leerla, no puede hacer requests en nombre del usuario.
 
+El mismo valor viaja también en el cuerpo de las respuestas de login y de /me
+(campo ``csrf_token``). En producción el portal está en otro dominio que la API
+y JavaScript no puede leer las cookies de otro dominio: el portal lo toma de
+ahí y lo guarda en memoria. Mostrarlo en el cuerpo no lo debilita: un sitio
+externo tampoco puede leer las respuestas de la API (CORS solo permite al portal).
+
 La configuración está en config.py (variables JWT_*).
 
 Se registra dentro de api_bp para que los errores salgan como JSON:
@@ -41,13 +47,29 @@ bp = Blueprint("api_auth", __name__, url_prefix="/auth")
 jwt = JWTManager()    # se inicializa en create_app con jwt.init_app(app)
 
 
+def duracion_de_sesion(usuario):
+    """
+    Cuánto dura la sesión de un usuario.
+
+    Todos tienen JWT_ACCESS_TOKEN_EXPIRES, menos el Sector Comedor: su tablet queda con la sesión
+    abierta todo un turno, así que usa JWT_ACCESS_TOKEN_EXPIRES_COMEDOR.
+
+    Returns:
+        timedelta: La duración del token y de las cookies de la sesión.
+    """
+    if usuario.tipo_usuario.rol == "Sector Comedor":
+        return current_app.config["JWT_ACCESS_TOKEN_EXPIRES_COMEDOR"]
+    return current_app.config["JWT_ACCESS_TOKEN_EXPIRES"]
+
+
 def crear_token(usuario):
     """
     Devuelve un JWT firmado que identifica al usuario y expira solo.
     Adentro va solo el id (campo "sub"); el contenido de un JWT se puede leer,
     así que no hay que poner datos sensibles.
     """
-    return create_access_token(identity=str(usuario.id))    # la extension exige que identity sea texto
+    # la extension exige que identity sea texto
+    return create_access_token(identity=str(usuario.id), expires_delta=duracion_de_sesion(usuario))
 
 
 def usuario_del_token():
@@ -137,9 +159,10 @@ def requiere_permiso_api(*nombres_permisos):
 @requiere_token
 def info():
     """
-    Devuleve los datos del usuario autenticado en el token.
+    Devuleve los datos del usuario autenticado en el token y el token CSRF de la
+    sesión, para que el portal lo recupere al recargar la página.
     """
-    return jsonify(data=datos_usuario(g.usuario)), 200
+    return jsonify(data=datos_usuario(g.usuario), csrf_token=get_jwt().get("csrf")), 200
 
 
 def respuesta_con_sesion(usuario):
@@ -147,15 +170,15 @@ def respuesta_con_sesion(usuario):
     Arma la respuesta de un login exitoso: crea el JWT y lo pone en las cookies.
     La usan los dos logins (contraseña y Google), así responden exactamente igual.
     El token va solo en la cookie HttpOnly (más la cookie CSRF); el cuerpo trae
-    los datos del usuario y cuántos segundos dura la sesión.
+    los datos del usuario, cuántos segundos dura la sesión y el token CSRF.
     """
     token = crear_token(usuario)
     # Estó tengo que ver todavía porque varía en un caso en particular.
-    expira_en = int(current_app.config["JWT_ACCESS_TOKEN_EXPIRES"].total_seconds())
+    expira_en = int(duracion_de_sesion(usuario).total_seconds())
     respuesta = jsonify(data={
         "expira_en": expira_en,
         "usuario": datos_usuario(usuario),
-    })
+    }, csrf_token=get_csrf_token(token))
     # cookie HttpOnly con el JWT + cookie csrf_access_token. max_age: que las cookies venzan junto con
     # el token (con JWT_SESSION_COOKIE = False la extension les pone un año por defecto)
     set_access_cookies(respuesta, token, max_age=expira_en)
