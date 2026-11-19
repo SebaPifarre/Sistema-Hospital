@@ -10,6 +10,7 @@
  */
 import { computed } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
+import { horaLocal } from '@/utils/fechas'
 import { formatoDni, iniciales } from '@/utils/formatos'
 import { ESTADOS, estadoDeComida } from '../estados'
 import EtiquetaMenu from './EtiquetaMenu.vue'
@@ -25,6 +26,8 @@ const props = defineProps({
   incluida: { type: Boolean, default: true },
   /** nombre del sector de la persona, si se conoce. */
   sector: { type: String, default: null },
+  /** error de la última entrega que corresponde a esta persona (lo informa la API). */
+  error: { type: String, default: '' },
   /** deshabilita los botones (sin conexión o enviando). */
   deshabilitado: { type: Boolean, default: false },
 })
@@ -39,6 +42,8 @@ const mosaicos = computed(() =>
       ...comida,
       estado,
       info: ESTADOS[estado],
+      hora:
+        estado === 'entregada' ? horaLocal(props.persona.comidas[comida.idApi]?.entregadaEn) : '',
       enCurso,
       tocable: enCurso && estado === 'pendiente',
     }
@@ -56,7 +61,7 @@ const mensaje = computed(() => {
   if (m.estado === 'entregada') {
     return {
       tono: 'ambar',
-      texto: `Ya retiró su ${nombre} hoy. Cada comida se entrega una sola vez.`,
+      texto: `Ya retiró su ${nombre} hoy${m.hora ? ` a las ${m.hora}` : ''}. Cada comida se entrega una sola vez.`,
     }
   }
   if (m.estado === 'pendiente') return null
@@ -136,6 +141,7 @@ const mensaje = computed(() => {
           <span class="mosaico-estado">
             <IconoLinea :nombre="m.info.icono" :tamano="16" />
             {{ m.info.texto }}
+            <span v-if="m.hora" class="numeros">{{ m.hora }}</span>
           </span>
           <span v-if="m.tocable" class="casilla" aria-hidden="true">
             <IconoLinea v-if="incluida" nombre="check" :tamano="16" />
@@ -144,6 +150,10 @@ const mensaje = computed(() => {
       </li>
     </ul>
 
+    <p v-if="error" class="mensaje mensaje-rojo" role="alert">
+      <IconoLinea nombre="alerta" :tamano="18" />
+      <span><strong>No se pudo entregar:</strong> {{ error }}</span>
+    </p>
     <p v-if="mensaje" class="mensaje" :class="`mensaje-${mensaje.tono}`" role="note">
       <IconoLinea :nombre="mensaje.tono === 'rojo' ? 'alerta' : 'reloj'" :tamano="18" />
       {{ mensaje.texto }}

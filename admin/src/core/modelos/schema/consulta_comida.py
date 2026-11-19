@@ -15,6 +15,7 @@ class ComidaAutorizadaSchema(Schema):
     estado = fields.Str()
     ya_entregada = fields.Boolean()
     sector_id = fields.Int()
+    entregada_en = fields.Str(allow_none=True)    # momento de la entrega (solo GET /meal-requests)
     menu = fields.Dict()    # {"id", "nombre"} del menú autorizado
 
 # Esquemas para colecciones con paginación

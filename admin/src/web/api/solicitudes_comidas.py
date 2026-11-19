@@ -1,6 +1,9 @@
 import math
 from flask import Blueprint, request, jsonify
+from sqlalchemy import select
 from werkzeug.exceptions import BadRequest
+from src.core.database import db
+from src.core.modelos.servicios_related.entregas import Entrega
 from src.core.servicios.service_configuraciones import ConfiguracionesService
 from src.core.servicios.consultas_comidas_service import ComidasService
 from src.core.modelos.schema.consulta_comida import PaginatedComidasSchema
@@ -40,6 +43,29 @@ def leer_estados():
             f"{', '.join(ESTADOS_VALIDOS)} o todos."
         )
     return estados
+
+
+def agregar_momento_de_entrega(comidas):
+    """
+    Suma a cada comida entregada el momento en que se entregó (entregada_en).
+
+    Lo piden las entregas de una vez, con una sola consulta, para que el kiosco pueda decir
+    «ya retiró su almuerzo hoy a las 12:20». Las que no se entregaron llevan None.
+
+    Args:
+        comidas (list[tuple[dict, Solicitud]]): Cada comida ya formateada, con su solicitud.
+
+    Returns:
+        list[dict]: Las comidas, con la clave entregada_en agregada.
+    """
+    ids = {solicitud.id_entrega for _, solicitud in comidas if solicitud.id_entrega is not None}
+    momentos = {}
+    if ids:
+        momentos = dict(db.session.execute(select(Entrega.id, Entrega.created_at).where(Entrega.id.in_(ids))).all())
+    for item, solicitud in comidas:
+        momento = momentos.get(solicitud.id_entrega)
+        item["entregada_en"] = momento.isoformat() if momento else None
+    return [item for item, _ in comidas]
 
 
 @bp.get("/")
@@ -83,6 +109,8 @@ def consultar_solicitudes():
         "pagina_actual": pagina,
         "por_pagina": por_pagina,
         "total_paginas": max(math.ceil(total / por_pagina), 1),
-        "comidas": [formatear_comida(solicitud, personal) for solicitud, personal in resultados],
+        "comidas": agregar_momento_de_entrega(
+            [(formatear_comida(solicitud, personal), solicitud) for solicitud, personal in resultados]
+        ),
     }
     return jsonify(PaginatedComidasSchema().dump(salida)), 200

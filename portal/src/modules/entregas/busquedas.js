@@ -136,7 +136,8 @@ export async function personasPorSector(idSector, idTipoComida) {
  *   persona: {id: number, dni: string, nombre: string, apellido: string, sector_id: number}}>} filas -
  *   la propiedad "comidas" de la respuesta de la API.
  * @returns {Array<{id: number, dni: string, nombre: string, apellido: string, sector_id: number,
- *   comidas: Record<number, {entregada: boolean, estado: string, menu: {id: number, nombre: string}}>}>}
+ *   comidas: Record<number, {entregada: boolean, entregadaEn: string|null, estado: string,
+ *   menu: {id: number, nombre: string}}>}>}
  *   una entrada por persona; "comidas" tiene una clave por cada tipo de comida autorizada.
  */
 export function agruparPorPersona(filas) {
@@ -147,6 +148,7 @@ export function agruparPorPersona(filas) {
     }
     porPersona.get(fila.persona.id).comidas[fila.tipo_comida] = {
       entregada: fila.ya_entregada,
+      entregadaEn: fila.entregada_en ?? null,
       estado: fila.estado,
       menu: fila.menu,
     }
