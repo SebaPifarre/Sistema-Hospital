@@ -1,4 +1,5 @@
 from src.core.database import db
+from src.core.utils.busqueda_texto import contiene_sin_tildes
 from datetime import datetime
 from sqlalchemy import select, or_, func 
 from src.core.modelos.personal_hospital_related.personales import Personal
@@ -59,8 +60,8 @@ class ComidasService:
         if dni:
             query = query.where(Personal.dni == dni)
         if nya:
-            # ilike para búsqueda insensible a mayúsculas y parcial
-            query = query.where(or_(Personal.nombre.ilike(f"%{nya}%"), Personal.apellido.ilike(f"%{nya}%")))
+            # parcial e insensible a mayúsculas y a tildes
+            query = query.where(or_(contiene_sin_tildes(Personal.nombre, nya), contiene_sin_tildes(Personal.apellido, nya)))
         if sector:
             query = query.where(Solicitud.id_sector == sector)
         if tipo_comida:
