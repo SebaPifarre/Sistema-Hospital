@@ -59,19 +59,31 @@ const mensaje = computed(() => {
       texto: `Ya retiró su ${nombre} hoy. Cada comida se entrega una sola vez.`,
     }
   }
-  if (m.estado === 'sin-autorizacion') {
-    const tiene = mosaicos.value
-      .filter((x) => x.estado !== 'sin-autorizacion')
-      .map((x) => x.nombre.toLowerCase())
-    if (tiene.length === 0) {
-      return { tono: 'rojo', texto: 'No tiene ninguna comida autorizada hoy.' }
-    }
+  if (m.estado === 'pendiente') return null
+  // las otras comidas que sí tiene autorizadas, para que se vea qué le corresponde
+  const tiene = mosaicos.value
+    .filter((x) => x.estado === 'pendiente' || x.estado === 'entregada')
+    .map((x) => x.nombre.toLowerCase())
+  const resto = tiene.length ? ` Sí tiene autorizado: ${tiene.join(', ')}.` : ''
+  if (m.estado === 'no-autorizada') {
     return {
       tono: 'rojo',
-      texto: `No tiene el ${nombre} autorizado hoy. Sí tiene: ${tiene.join(', ')}.`,
+      texto: `El Servicio de Alimentación no autorizó el ${nombre} de hoy.${resto}`,
     }
   }
-  return null
+  if (m.estado === 'por-autorizar') {
+    return {
+      tono: 'ambar',
+      texto: `El ${nombre} de hoy todavía está pendiente de autorización.${resto}`,
+    }
+  }
+  const sinNada = mosaicos.value.every((x) => x.estado === 'sin-pedido')
+  return {
+    tono: 'rojo',
+    texto: sinNada
+      ? 'No tiene ninguna comida pedida para hoy.'
+      : `No hay un pedido de ${nombre} para hoy.${resto}`,
+  }
 })
 </script>
 
@@ -290,13 +302,17 @@ const mensaje = computed(() => {
   color: var(--autorizado);
 }
 
-.estado-sin-autorizacion {
+.estado-no-autorizada,
+.estado-por-autorizar,
+.estado-sin-pedido {
   color: var(--texto-tenue);
   background: var(--superficie-suave);
   border-style: dashed;
 }
 
-.estado-sin-autorizacion .mosaico-estado {
+.estado-no-autorizada .mosaico-estado,
+.estado-por-autorizar .mosaico-estado,
+.estado-sin-pedido .mosaico-estado {
   color: var(--texto-tenue);
 }
 

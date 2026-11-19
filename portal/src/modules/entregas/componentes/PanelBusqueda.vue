@@ -358,9 +358,7 @@ onBeforeUnmount(() => {
               v-if="persona.comidas[idComida]?.menu"
               :menu="persona.comidas[idComida].menu.nombre"
             />
-            <span v-if="Object.keys(persona.comidas).length === 0" class="ya"
-              >Sin comidas autorizadas hoy</span
-            >
+            <span v-if="Object.keys(persona.comidas).length === 0" class="ya">Sin pedidos hoy</span>
             <span v-if="incluidos.includes(persona.id)" class="ya">En el retiro</span>
           </button>
         </li>

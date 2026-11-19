@@ -1,476 +1,303 @@
 <script setup>
 /**
- * Pantalla del kiosco del Sector Comedor: entrega de la comida a una persona.
+ * Pantalla del kiosco del Sector Comedor: entrega de comidas.
  *
- * Flujo lineal, siempre igual: buscar por DNI con el teclado en pantalla → revisar las
- * comidas autorizadas de la persona y elegir la comida → confirmar con un resumen →
- * mensaje de entrega registrada y vuelta automática a la búsqueda.
+ * Flujo de tres pasos, siempre igual: 1 Buscar (por DNI, nombre o sector) → 2 Revisar el
+ * retiro (las fichas de las personas, la comida en curso y quién retira) → 3 Entregar
+ * (resumen para confirmar y mensaje de entrega registrada, que vuelve solo a la búsqueda).
  *
- * Los errores de la búsqueda y de la entrega se muestran en la propia pantalla (los
- * requests van con sinAviso). Ante un 400 o un 409 al entregar se vuelven a pedir las
- * comidas de la persona, porque lo que se veía ya no es cierto.
+ * El retiro puede tener varias personas, pero cada entrega es de una sola comida: la comida
+ * en curso. A cada persona se le entrega solo si esa comida está autorizada y pendiente.
+ * Si la API rechaza la entrega (400 o 409), no se registra nada: se muestran las personas
+ * afectadas y se vuelven a pedir los datos del retiro. Tras 60 s sin uso, la pantalla
+ * descarta el retiro para que la persona siguiente no vea los datos de la anterior.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import IconoLinea from '@/componentes/IconoLinea.vue'
-import { listarTiposComida } from '@/api/catalogos'
-import { COMIDAS } from '@/utils/comidas'
-import { hoy } from '@/utils/fechas'
-import { buscarComidasAutorizadas, crearEntrega } from '../servicio'
-import { agruparPorPersona, estadoDeComida } from '../estados'
-import { comidaEnCurso } from '../comidaEnCurso'
-import { DNI_MAXIMO, validarDni } from '../validaciones'
-import TecladoNumerico from '../componentes/TecladoNumerico.vue'
-import SelectorComida from '../componentes/SelectorComida.vue'
-import TarjetaPersona from '../componentes/TarjetaPersona.vue'
+import { computed, ref, watch } from 'vue'
+import { comidaConCantidad } from '@/utils/comidas'
+import { horaLocal } from '@/utils/fechas'
+import { crearEntrega } from '../servicio'
+import { personaPorDni } from '../busquedas'
+import { estadoDeComida } from '../estados'
+import { MAX_PERSONAS, validarTercero } from '../validaciones'
+import { useKioscoStore } from '../useKiosco'
+import { useInactividad } from '../useInactividad'
+import PasosKiosco from '../componentes/PasosKiosco.vue'
+import PanelBusqueda from '../componentes/PanelBusqueda.vue'
+import BandejaRetiro from '../componentes/BandejaRetiro.vue'
+import DialogoEntrega from '../componentes/DialogoEntrega.vue'
+import EntregaRegistrada from '../componentes/EntregaRegistrada.vue'
 
-const SEGUNDOS_VUELTA = 5 // tras entregar, vuelve solo a la búsqueda
+const SEGUNDOS_INACTIVIDAD = 60
 
-/** @type {import('vue').Ref<'buscar'|'revisar'|'confirmar'|'listo'>} */
-const paso = ref('buscar')
-const dni = ref('')
-const persona = ref(null)
-const buscando = ref(false)
-const enviando = ref(false)
-const mensajeBusqueda = ref('')
+const kiosco = useKioscoStore()
+
+const personas = ref([]) // personas del retiro, con sus comidas
+const excluidos = ref([]) // ids de las que el usuario sacó de esta entrega
+const eleccion = ref({ tipo: 'persona', id: null }) // quién retira
+const tercero = ref({ dni: '', nombre: '', apellido: '' })
+const erroresTercero = ref({})
 const erroresEntrega = ref([])
-const segundosRestantes = ref(SEGUNDOS_VUELTA)
-const tipos = ref([]) // tipos de comida de la API: [{ id, nombre }]
-const comidaId = ref(comidaEnCurso())
-const enCurso = ref(comidaEnCurso())
-let temporizador = null
+const confirmando = ref(false)
+const enviando = ref(false)
+const registrada = ref(null) // { resumen, personas } tras entregar
 
-/**
- * Pasa un texto a minúsculas y sin tildes, para comparar nombres.
- *
- * @param {string} texto - texto a normalizar.
- * @returns {string} el texto normalizado.
- */
-function normalizar(texto) {
-  return texto
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-}
+const comida = computed(() => kiosco.comida)
+// a quiénes se les entrega ahora: tienen la comida en curso autorizada, pendiente y no las sacaron
+const elegibles = computed(() =>
+  personas.value.filter(
+    (p) =>
+      !excluidos.value.includes(p.id) && estadoDeComida(p, comida.value?.idApi) === 'pendiente',
+  ),
+)
+const lugares = computed(() => MAX_PERSONAS - personas.value.length)
+const sinConexion = computed(() => !kiosco.enLinea)
+const bloqueadoBusqueda = computed(
+  () => sinConexion.value || confirmando.value || kiosco.turnoAbierto || registrada.value !== null,
+)
+const paso = computed(() => {
+  if (registrada.value || confirmando.value) return 3
+  return personas.value.length ? 2 : 1
+})
 
-// COMIDAS + el id que tiene cada una en la API (se relacionan por el nombre)
-const comidas = computed(() =>
-  COMIDAS.map((comida) => ({
-    ...comida,
-    idApi: tipos.value.find((t) => normalizar(t.nombre) === normalizar(comida.nombre))?.id ?? null,
-  })),
-)
-const comidaActual = computed(() => comidas.value.find((c) => c.id === comidaId.value))
-const estadoActual = computed(() =>
-  persona.value ? estadoDeComida(persona.value, comidaActual.value.idApi) : null,
-)
-const menuActual = computed(
-  () => persona.value?.comidas[comidaActual.value.idApi]?.menu?.nombre ?? null,
-)
-const puedeEntregar = computed(
-  () => estadoActual.value === 'pendiente' && comidaActual.value.idApi !== null,
-)
-const dniValido = computed(() => validarDni(dni.value) === null)
-const avisoDni = computed(() => (dni.value && !dniValido.value ? 'El DNI tiene 7 u 8 dígitos' : ''))
-
-/** Mensaje que explica por qué la comida elegida no se puede entregar. */
-const motivoNoEntrega = computed(() => {
-  if (estadoActual.value === 'entregada') {
-    return `${comidaActual.value.nombre} ya fue entregada a esta persona.`
+const nombreResponsable = computed(() => {
+  if (eleccion.value.tipo === 'tercero') {
+    return `${tercero.value.nombre} ${tercero.value.apellido}`.trim() || 'otra persona'
   }
-  if (estadoActual.value === 'no-autorizada') {
-    return `Esta persona no tiene autorizado el ${comidaActual.value.nombre.toLowerCase()} de hoy.`
-  }
-  return ''
+  const persona = elegibles.value.find((p) => p.id === eleccion.value.id)
+  return persona ? `${persona.nombre} ${persona.apellido}` : ''
+})
+
+// si quien retira deja de entrar en la entrega, se elige a la primera persona
+watch(
+  elegibles,
+  (lista) => {
+    if (eleccion.value.tipo === 'persona' && !lista.some((p) => p.id === eleccion.value.id)) {
+      eleccion.value = { tipo: 'persona', id: lista[0]?.id ?? null }
+    }
+  },
+  { immediate: true },
+)
+
+const { restante } = useInactividad({
+  segundos: SEGUNDOS_INACTIVIDAD,
+  activa: computed(() => personas.value.length > 0 && registrada.value === null && !enviando.value),
+  alVencer: vaciar,
 })
 
 /**
- * Agrega un dígito al DNI, hasta el máximo.
+ * Pone una persona en el retiro: si ya estaba, actualiza sus datos.
  *
- * @param {string} digito - dígito del teclado.
+ * @param {object} persona - persona con sus comidas.
  */
-function agregarDigito(digito) {
-  if (dni.value.length < DNI_MAXIMO) dni.value += digito
-  mensajeBusqueda.value = ''
-}
-
-function borrarDigito() {
-  dni.value = dni.value.slice(0, -1)
-  mensajeBusqueda.value = ''
-}
-
-function limpiarDni() {
-  dni.value = ''
-  mensajeBusqueda.value = ''
+function poner(persona) {
+  const posicion = personas.value.findIndex((p) => p.id === persona.id)
+  if (posicion >= 0) personas.value[posicion] = persona
+  else personas.value.push(persona)
 }
 
 /**
- * Pide las comidas autorizadas de hoy para el DNI ingresado.
+ * Suma personas que eligió el usuario. Los errores de una entrega anterior ya no valen.
  *
- * @returns {Promise<object|null>} la persona con sus comidas, o null si no tiene ninguna.
- * @throws el error de la API, con la forma { status, detalle }.
+ * @param {object[]} nuevas - personas con sus comidas.
  */
-async function consultarPersona() {
-  const hoyTexto = hoy()
-  const { comidas: filas } = await buscarComidasAutorizadas({
-    dni: dni.value,
-    fecha_desde: hoyTexto,
-    fecha_hasta: hoyTexto,
-  })
-  return agruparPorPersona(filas)[0] ?? null
+function agregar(nuevas) {
+  nuevas.forEach(poner)
+  erroresEntrega.value = []
 }
 
-async function buscar() {
-  if (!dniValido.value || buscando.value) return
-  buscando.value = true
-  mensajeBusqueda.value = ''
+function quitar(id) {
+  personas.value = personas.value.filter((p) => p.id !== id)
+  excluidos.value = excluidos.value.filter((e) => e !== id)
+}
+
+function alternar(id) {
+  excluidos.value = excluidos.value.includes(id)
+    ? excluidos.value.filter((e) => e !== id)
+    : [...excluidos.value, id]
+}
+
+/** Descarta el retiro en curso y vuelve a la búsqueda. */
+function vaciar() {
+  personas.value = []
+  excluidos.value = []
+  eleccion.value = { tipo: 'persona', id: null }
+  tercero.value = { dni: '', nombre: '', apellido: '' }
+  erroresTercero.value = {}
   erroresEntrega.value = []
-  try {
-    persona.value = await consultarPersona()
-    if (persona.value) {
-      comidaId.value = enCurso.value
-      paso.value = 'revisar'
-    } else {
-      mensajeBusqueda.value = 'No hay comidas autorizadas para ese DNI el día de hoy.'
-    }
-  } catch (error) {
-    mensajeBusqueda.value = error?.detalle ?? 'No se pudo realizar la búsqueda.'
-  } finally {
-    buscando.value = false
+  confirmando.value = false
+}
+
+function pedirConfirmacion() {
+  erroresEntrega.value = []
+  if (eleccion.value.tipo === 'tercero') {
+    erroresTercero.value = validarTercero(tercero.value)
+    if (Object.keys(erroresTercero.value).length) return
   }
+  confirmando.value = true
+}
+
+/** El responsable tal como lo espera la API: una persona del retiro o un tercero. */
+function responsableParaApi() {
+  if (eleccion.value.tipo === 'tercero') {
+    const { dni, nombre, apellido } = tercero.value
+    return { dni, nombre: nombre.trim(), apellido: apellido.trim() }
+  }
+  return { person_id: eleccion.value.id }
 }
 
 async function confirmar() {
-  if (enviando.value || !puedeEntregar.value) return
+  if (enviando.value) return
   enviando.value = true
-  erroresEntrega.value = []
+  const entregadas = [...elegibles.value]
+  const quienRetira = nombreResponsable.value
   try {
-    // una sola persona: ella es el responsable del retiro por defecto
-    await crearEntrega({ personas: [persona.value.id], id_tipo_comida: comidaActual.value.idApi })
-    paso.value = 'listo'
-    iniciarVuelta()
+    const entrega = await crearEntrega({
+      personas: entregadas.map((p) => p.id),
+      id_tipo_comida: comida.value.idApi,
+      responsable: responsableParaApi(),
+    })
+    confirmando.value = false
+    registrada.value = {
+      resumen: `${entregadas.length} ${comidaConCantidad(comida.value.nombre, entregadas.length)} a las ${horaLocal(entrega.fecha) || horaLocal(new Date().toISOString())}. Retiró ${quienRetira}.`,
+      personas: entregadas.map((p) => ({
+        id: p.id,
+        nombre: `${p.nombre} ${p.apellido}`,
+        menu: p.comidas[comida.value.idApi]?.menu?.nombre ?? '',
+      })),
+    }
   } catch (error) {
+    confirmando.value = false
     erroresEntrega.value = error?.errores ?? [error?.detalle ?? 'No se pudo registrar la entrega.']
-    paso.value = 'revisar'
-    if (error?.status === 400 || error?.status === 409) await recargarPersona()
+    if (error?.status === 400 || error?.status === 409) await refrescar()
   } finally {
     enviando.value = false
   }
 }
 
-/** Vuelve a pedir las comidas de la persona (lo que se veía ya no es cierto). */
-async function recargarPersona() {
-  try {
-    persona.value = (await consultarPersona()) ?? persona.value
-  } catch {
-    // se deja lo que había: el error de la entrega ya está en pantalla
-  }
+/** Vuelve a pedir las comidas de cada persona: lo que se veía ya no es cierto. */
+async function refrescar() {
+  await Promise.all(
+    personas.value.map(async (persona) => {
+      try {
+        const actual = await personaPorDni(persona.dni)
+        if (actual) poner(actual) // sin borrar los errores que se están mostrando
+      } catch {
+        // se deja lo que había: el error de la entrega ya está en pantalla
+      }
+    }),
+  )
 }
 
-function iniciarVuelta() {
-  segundosRestantes.value = SEGUNDOS_VUELTA
-  temporizador = setInterval(() => {
-    segundosRestantes.value -= 1
-    if (segundosRestantes.value <= 0) reiniciar()
-  }, 1000)
+function siguiente() {
+  registrada.value = null
+  vaciar()
 }
-
-/** Descarta la operación en curso y vuelve a la búsqueda. */
-function reiniciar() {
-  clearInterval(temporizador)
-  temporizador = null
-  paso.value = 'buscar'
-  dni.value = ''
-  persona.value = null
-  mensajeBusqueda.value = ''
-  erroresEntrega.value = []
-  comidaId.value = enCurso.value
-}
-
-/**
- * Permite escribir el DNI también con un teclado físico (útil en una notebook).
- *
- * @param {KeyboardEvent} evento - tecla presionada.
- */
-function teclaFisica(evento) {
-  if (paso.value !== 'buscar' || evento.ctrlKey || evento.metaKey || evento.altKey) return
-  if (/^\d$/.test(evento.key)) agregarDigito(evento.key)
-  else if (evento.key === 'Backspace') borrarDigito()
-  else if (evento.key === 'Enter') buscar()
-}
-
-onMounted(async () => {
-  window.addEventListener('keydown', teclaFisica)
-  try {
-    tipos.value = await listarTiposComida()
-  } catch {
-    // el cliente HTTP ya mostró el aviso; sin los tipos no se puede entregar
-  }
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', teclaFisica)
-  clearInterval(temporizador)
-})
 </script>
 
 <template>
-  <section class="kiosco-entrega">
-    <!-- 1. BUSCAR -->
-    <div v-if="paso === 'buscar'" class="tarjeta panel">
-      <h1 class="titulo">Ingresá el DNI</h1>
-      <label class="dni-etiqueta" for="dni-kiosco">DNI de la persona</label>
-      <!-- solo lectura y sin teclado del sistema: se escribe con el teclado en pantalla -->
-      <input
-        id="dni-kiosco"
-        class="dni-campo"
-        :value="dni"
-        readonly
-        inputmode="none"
-        autocomplete="off"
-        placeholder="Sin puntos"
-        :aria-invalid="avisoDni ? 'true' : 'false'"
-        aria-describedby="dni-mensaje"
+  <div class="vista">
+    <h1 class="visually-hidden">Entrega de comidas</h1>
+    <PasosKiosco :actual="paso" />
+
+    <div class="cuerpo">
+      <div class="izquierda">
+        <PanelBusqueda
+          :lugares="lugares"
+          :maximo="MAX_PERSONAS"
+          :incluidos="personas.map((p) => p.id)"
+          :bloqueado="bloqueadoBusqueda"
+          @agregar="agregar"
+        />
+      </div>
+
+      <BandejaRetiro
+        v-model:eleccion="eleccion"
+        v-model:tercero="tercero"
+        :personas="personas"
+        :excluidos="excluidos"
+        :elegibles="elegibles"
+        :errores="erroresEntrega"
+        :errores-tercero="erroresTercero"
+        :nombre-responsable="nombreResponsable"
+        :restante="restante"
+        :segundos="SEGUNDOS_INACTIVIDAD"
+        :deshabilitado="sinConexion || enviando"
+        @quitar="quitar"
+        @alternar="alternar"
+        @vaciar="vaciar"
+        @entregar="pedirConfirmacion"
       />
-      <p
-        id="dni-mensaje"
-        class="mensaje"
-        :class="{ 'mensaje-error': mensajeBusqueda }"
-        role="status"
-      >
-        {{ mensajeBusqueda || avisoDni }}
-      </p>
-      <TecladoNumerico
-        :buscar-deshabilitado="!dniValido"
-        :buscando="buscando"
-        @digito="agregarDigito"
-        @borrar="borrarDigito"
-        @limpiar="limpiarDni"
-        @buscar="buscar"
-      />
     </div>
 
-    <!-- 2. REVISAR las comidas de la persona y elegir la comida -->
-    <div v-else-if="paso === 'revisar'" class="columna">
-      <div v-if="erroresEntrega.length" class="alerta" role="alert">
-        <strong>No se pudo registrar la entrega</strong>
-        <ul>
-          <li v-for="(texto, i) in erroresEntrega" :key="i">{{ texto }}</li>
-        </ul>
-      </div>
+    <DialogoEntrega
+      v-if="confirmando"
+      :personas="elegibles"
+      :comida="comida"
+      :responsable="nombreResponsable"
+      :enviando="enviando"
+      @cerrar="confirmando = false"
+      @confirmar="confirmar"
+    />
 
-      <TarjetaPersona :persona="persona" :comidas="comidas" :elegida="comidaId" />
-      <SelectorComida v-model="comidaId" :comidas="comidas" :en-curso="enCurso" />
-
-      <p v-if="motivoNoEntrega" class="mensaje" role="status">{{ motivoNoEntrega }}</p>
-
-      <div class="acciones">
-        <button type="button" class="boton boton-secundario grande" @click="reiniciar">
-          Nueva búsqueda
-        </button>
-        <button
-          type="button"
-          class="boton boton-primario grande"
-          :disabled="!puedeEntregar"
-          @click="paso = 'confirmar'"
-        >
-          Entregar {{ comidaActual.nombre.toLowerCase() }}
-        </button>
-      </div>
-    </div>
-
-    <!-- 3. CONFIRMAR con el resumen -->
-    <div v-else-if="paso === 'confirmar'" class="tarjeta panel columna">
-      <h1 class="titulo">Confirmá la entrega</h1>
-      <dl class="resumen">
-        <div>
-          <dt>Persona</dt>
-          <dd>{{ persona.apellido }}, {{ persona.nombre }} · DNI {{ persona.dni }}</dd>
-        </div>
-        <div>
-          <dt>Comida</dt>
-          <dd>{{ comidaActual.nombre }}</dd>
-        </div>
-        <div>
-          <dt>Menú</dt>
-          <dd>{{ menuActual }}</dd>
-        </div>
-        <div>
-          <dt>Retira</dt>
-          <dd>La misma persona</dd>
-        </div>
-      </dl>
-      <div class="acciones">
-        <button
-          type="button"
-          class="boton boton-secundario grande"
-          :disabled="enviando"
-          @click="paso = 'revisar'"
-        >
-          Volver
-        </button>
-        <button
-          type="button"
-          class="boton boton-primario grande"
-          :disabled="enviando"
-          @click="confirmar"
-        >
-          {{ enviando ? 'Registrando…' : 'Confirmar entrega' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- 4. LISTO -->
-    <div v-else class="tarjeta panel listo" role="status">
-      <span class="listo-marca" aria-hidden="true">✓</span>
-      <h1 class="titulo">Entrega registrada</h1>
-      <p class="listo-detalle">
-        {{ comidaActual.nombre }} para {{ persona.apellido }}, {{ persona.nombre }}
-      </p>
-      <p class="mensaje">Volviendo a la búsqueda en {{ segundosRestantes }} s</p>
-      <button type="button" class="boton boton-primario grande" @click="reiniciar">
-        <IconoLinea nombre="buscar" :tamano="22" />
-        Nueva búsqueda
-      </button>
-    </div>
-  </section>
+    <EntregaRegistrada
+      v-if="registrada"
+      :resumen="registrada.resumen"
+      :personas="registrada.personas"
+      @siguiente="siguiente"
+    />
+  </div>
 </template>
 
 <style scoped>
-.kiosco-entrega {
-  max-width: 760px;
-  margin: 0 auto;
-}
-
-.panel {
-  padding: 24px;
-}
-
-.columna {
+.vista {
   display: grid;
-  gap: 16px;
-}
-
-.titulo {
-  margin: 0 0 16px;
-  font-size: 1.6rem;
-}
-
-.dni-etiqueta {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 650;
-  color: var(--texto-suave);
-}
-
-.dni-campo {
-  width: 100%;
-  min-height: 72px;
-  padding: 0 16px;
-  font: inherit;
-  font-size: 2.4rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-align: center;
-  color: var(--texto);
-  background: var(--superficie-suave);
-  border: 2px solid var(--borde);
-  border-radius: var(--radio-chico);
-}
-
-.mensaje {
-  min-height: 1.5em;
-  margin: 8px 0 12px;
-  font-size: 1.05rem;
-  color: var(--texto-suave);
-}
-
-.mensaje-error {
-  font-weight: 650;
-  color: var(--rechazado);
-}
-
-.alerta {
-  padding: 14px 18px;
-  color: var(--rechazado);
-  background: var(--rechazado-fondo);
-  border-radius: var(--radio-chico);
-}
-
-.alerta ul {
-  margin: 6px 0 0;
-  padding-left: 20px;
-}
-
-.acciones {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
+  height: 100%;
+  min-height: 0;
+  padding: 14px 24px 22px;
 }
 
-.grande {
-  min-height: 64px;
-  font-size: 1.2rem;
-}
-
-.resumen {
+.cuerpo {
   display: grid;
-  gap: 10px;
-  margin: 0;
+  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  gap: 20px;
+  min-height: 0;
 }
 
-.resumen div {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 12px;
-  align-items: baseline;
-  padding: 12px 14px;
-  background: var(--superficie-suave);
-  border-radius: var(--radio-chico);
+.izquierda {
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
 }
 
-.resumen dt {
-  font-weight: 650;
-  color: var(--texto-suave);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.resumen dd {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 700;
-}
-
-.listo {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.listo-marca {
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  font-size: 3.4rem;
-  color: var(--sobre-activo);
-  background: var(--autorizado-solido);
-  border-radius: 50%;
-}
-
-.listo-detalle {
-  margin: 0;
-  font-size: 1.4rem;
-  font-weight: 650;
-}
-
-@media (width <= 600px) {
-  .acciones {
-    grid-template-columns: 1fr;
+/* tablet vertical y pantallas chicas: una columna, el teclado arriba y el retiro abajo */
+@media (width <= 900px) and (orientation: portrait), (width <= 760px) {
+  .vista {
+    padding: 12px 16px 20px;
+    overflow-y: auto;
   }
 
-  .resumen div {
-    grid-template-columns: 1fr;
-    gap: 2px;
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+  }
+
+  .izquierda {
+    overflow: visible;
+  }
+
+  .cuerpo > :last-child {
+    min-height: 360px;
   }
 }
 </style>
