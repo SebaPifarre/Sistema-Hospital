@@ -24,6 +24,9 @@ from src.core.modelos.usuario_related.usuarios import Usuario
 from src.core.servicios.comidas_asignadas import comidas_asignadas
 from src.core.servicios.service_configuraciones import ConfiguracionesService
 
+from src.core.servicios.servicio_permisos_operacion import ServicioPermisosOperacion
+from src.core.utils.hora_local import hoy_local
+
 
 def _a_fecha(valor) -> date:
     """Normaliza a date un valor que la base devuelve como datetime (fecha_para_retiro es DateTime)."""
@@ -404,7 +407,7 @@ class ServicioPedido:
 
 
 
-    def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict) -> Pedido:
+    def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict, permiso_token: str = "") -> Pedido:
         """
             Crea un pedido de comidas para el sector indicado.
 
@@ -452,16 +455,17 @@ class ServicioPedido:
             fin = datos["fecha_fin"]
             solicitudes = datos["solicitudes"]
 
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < hoy_local():
                 raise ValueError("Fechas inválidas")
 
 
             # Valido el horario de corte.
             configuraciones = ConfiguracionesService()
 
-            if not configuraciones.en_horario_de_corte(inicio): 
-                raise ValueError("El horario de corte para la fecha solicitada ya ha vencido.")
+            # Valido que la operación se haya iniciado dentro del horario y que su autorización temporal siga vigente.
+            permiso = ServicioPermisosOperacion().validar_permiso(permiso_token, usuario_id, 'crear', fecha_inicio=inicio, fecha_fin=fin)
 
+            
             if not solicitudes:
                 raise ValueError("Se requere al menos una solicitud")
 
@@ -586,6 +590,10 @@ class ServicioPedido:
 
 
             session.flush() # Envía las operaciones pendientes a la base de datos sin confirmar definitivamente la transacción
+
+            # Esta acá pq la creación de pedidos y el consumo del permiso sea pt de la misma transacción
+            ServicioPermisosOperacion().consumir_permiso(permiso)
+
             session.commit() # Confirma los cambios.
 
             current_app.logger.info(
