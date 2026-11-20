@@ -1,6 +1,9 @@
 import { fecha, validarCampo } from '@/utils/validaciones'
 
+/** Tipos de resumen que la vista permite exportar como CSV. */
 const TIPOS_CSV = ['pedidos', 'autorizaciones', 'entregas']
+
+/** Estados aceptados por el filtro de solicitudes de los reportes. */
 const ESTADOS_SOLICITUD = ['confirmado', 'autorizado', 'rechazado']
 
 /**
