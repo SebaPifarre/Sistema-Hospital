@@ -4,11 +4,13 @@ import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import FiltrosReporte from '../componentes/FiltrosReporte.vue'
 import GraficoResumen from '../componentes/GraficoResumen.vue'
 import DistribucionMenus from '../componentes/DistribucionMenus.vue'
+import DistribucionSectores from '../componentes/DistribucionSectores.vue'
 import ExportarReporteCsv from '../componentes/ExportarReporteCsv.vue'
 import { obtenerErrorFiltrosReporte } from '../validaciones'
 import {
   descargarResumen,
   obtenerDistribucionPorMenu,
+  obtenerDistribucionPorSector,
   obtenerFiltrosDisponibles,
   obtenerReportes,
 } from '../servicio'
@@ -40,6 +42,7 @@ const filtrosAplicados = ref({ ...filtros })
 const opciones = reactive({ sectores: [], comidas: [], menus: [] })
 const resumenes = ref({ pedidos: [], autorizaciones: [], entregas: [] })
 const distribucionMenus = ref([])
+const distribucionSectores = ref([])
 const cargando = ref(true)
 const cargandoOpciones = ref(true)
 const errorCarga = ref(false)
@@ -111,6 +114,17 @@ const datosDistribucionMenus = computed(() => ({
     y: 26 + indice * 66,
     anchoBarra: (menu.total / maximoMenu.value) * 220,
     clase: claseMenu(menu.nombre),
+  })),
+}))
+const maximoSector = computed(() => Math.max(1, ...distribucionSectores.value.map((sector) => Number(sector.total ?? 0))))
+const datosDistribucionSectores = computed(() => ({
+  ancho: 440,
+  alto: Math.max(210, distribucionSectores.value.length * 66 + 32),
+  filas: distribucionSectores.value.map((sector, indice) => ({
+    ...sector,
+    total: Number(sector.total ?? 0),
+    y: 26 + indice * 66,
+    anchoBarra: (Number(sector.total ?? 0) / maximoSector.value) * 220,
   })),
 }))
 
@@ -189,6 +203,17 @@ async function cargarDistribucionMenus() {
   }
 }
 
+async function cargarDistribucionSectores() {
+  const filtrosSector = { ...parametros(filtrosAplicados.value), agrupar_por: 'sector' }
+  delete filtrosSector.tipo_comida
+  delete filtrosSector.tipo_menu
+  try {
+    distribucionSectores.value = await obtenerDistribucionPorSector(filtrosSector)
+  } catch {
+    distribucionSectores.value = []
+  }
+}
+
 async function cargarPagina() {
   cargandoOpciones.value = true
   try {
@@ -198,7 +223,7 @@ async function cargarPagina() {
   } finally {
     cargandoOpciones.value = false
   }
-  await Promise.all([cargarResumenes(), cargarDistribucionMenus()])
+  await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores()])
 }
 
 function validarFiltros(estado, { csv = false } = {}) {
@@ -215,7 +240,7 @@ function validarFiltros(estado, { csv = false } = {}) {
 async function aplicarFiltros() {
   if (!validarFiltros(filtros)) return
   Object.assign(filtrosAplicados.value, filtros)
-  await Promise.all([cargarResumenes(), cargarDistribucionMenus()])
+  await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores()])
 }
 
 async function exportarCsv() {
@@ -284,6 +309,7 @@ onMounted(cargarPagina)
   <section class="panel-graficos" aria-label="Gráficos del reporte">
     <GraficoResumen :filas-grafico="filasGrafico" :datos-grafico="datosGrafico" :filtros="filtrosAplicados" :agrupaciones="AGRUPACIONES" :cantidad-grupos="cantidadGrupos" :cargando="cargando" :error-carga="errorCarga" :nombre-agrupacion="nombreAgrupacion" @reintentar="cargarPagina" />
     <DistribucionMenus :cargando="cargando" :distribucion-menus="distribucionMenus" :datos-distribucion-menus="datosDistribucionMenus" />
+    <DistribucionSectores :cargando="cargando" :distribucion-sectores="distribucionSectores" :datos-distribucion-sectores="datosDistribucionSectores" />
   </section>
   <ExportarReporteCsv v-model:tipo-csv="tipoCsv" :descargando="descargando" @exportar="exportarCsv" />
   </div>

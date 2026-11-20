@@ -31,6 +31,10 @@ export async function obtenerDistribucionPorMenu(menus, filtros) {
   )
 }
 
+export async function obtenerDistribucionPorSector(filtros) {
+  return obtenerResumen('pedidos', filtros)
+}
+
 export async function descargarResumen(tipo, filtros) {
   const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
     params: { ...filtros, formato: 'csv' },
