@@ -1,12 +1,32 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
+import GraficoCanvas from './GraficoCanvas.vue'
+import { colorSerie, opcionesLinea } from '../graficos'
 
-defineProps({
+const props = defineProps({
   cargando: { type: Boolean, default: false },
   datos: { type: Object, required: true },
 })
 const vistaTabla = ref(false)
+const revisionTema = ref(0)
+const etiquetas = computed(() => props.datos.etiquetas.map((etiqueta) => etiqueta.texto))
+const datosChart = computed(() => ({
+  datasets: props.datos.series.map((serie, indice) => ({
+    label: serie.nombre,
+    data: serie.valores.map((punto, indicePeriodo) => ({
+      x: serie.valores.length === 1 ? 0.5 : indicePeriodo,
+      y: punto.valor,
+    })),
+    borderColor: colorSerie(indice),
+    backgroundColor: colorSerie(indice),
+    borderWidth: 2,
+    pointRadius: etiquetas.value.length > 180 ? 0 : 2.5,
+    pointHoverRadius: 5,
+    tension: 0.18,
+  })),
+}))
+const opcionesChart = computed(() => opcionesLinea(etiquetas.value, revisionTema.value, { mostrarLeyenda: false }))
 </script>
 
 <template>
@@ -41,26 +61,49 @@ const vistaTabla = ref(false)
       </table>
     </div>
     <div v-else class="grafico-svg-contenedor">
-      <svg class="grafico-svg" :viewBox="`0 0 ${datos.ancho} ${datos.alto}`" role="img" aria-label="Evolución de la cantidad de comidas en el período seleccionado">
-        <g v-for="(guia, indice) in datos.guias" :key="indice">
-          <line :x1="datos.izquierda" :x2="datos.ancho - 18" :y1="guia.y" :y2="guia.y" class="linea-guia" />
-          <text :x="datos.izquierda - 10" :y="guia.y + 4" class="texto-eje" text-anchor="end">{{ guia.valor }}</text>
-        </g>
-        <line :x1="datos.izquierda" :x2="datos.ancho - 18" :y1="datos.alto - 42" :y2="datos.alto - 42" class="linea-eje" />
-        <g v-for="(etiqueta, indice) in datos.etiquetas" :key="indice">
-          <text v-if="etiqueta.mostrar" :x="etiqueta.x" :y="datos.alto - 14" class="texto-eje etiqueta-eje" text-anchor="middle">{{ etiqueta.texto }}</text>
-        </g>
-        <g v-for="serie in datos.series" :key="serie.id">
-          <polyline :points="serie.puntos" class="linea-serie" :style="{ stroke: serie.color }" pathLength="1" />
-          <circle v-for="punto in serie.valores" :key="`${serie.id}-${punto.agrupacion}`" :cx="punto.x" :cy="punto.y" r="4.5" class="punto-serie" :style="{ fill: serie.color }">
-            <title>{{ serie.nombre }} · {{ punto.agrupacion }}: {{ punto.valor }} comidas</title>
-          </circle>
-        </g>
-      </svg>
+      <GraficoCanvas
+        tipo="line"
+        :datos="datosChart"
+        :opciones="opcionesChart"
+        :altura="340"
+        etiqueta="Evolución de la cantidad de comidas en el período seleccionado"
+        @tema-cambio="revisionTema++"
+      />
       <div class="leyenda-grafico" aria-label="Grupos de la evolución">
-        <span v-for="serie in datos.series" :key="serie.id" class="leyenda-item"><i :style="{ backgroundColor: serie.color }"></i> {{ serie.nombre }}</span>
+        <span v-for="(serie, indice) in datos.series" :key="serie.id" class="leyenda-item"><i :style="{ backgroundColor: colorSerie(indice) }"></i> {{ serie.nombre }}</span>
       </div>
     </div>
     <footer class="pie-grafico">Totales agrupados según los filtros aplicados.</footer>
   </article>
 </template>
+
+<style scoped>
+.grafico-svg-contenedor {
+  min-width: 0;
+}
+
+.leyenda-grafico {
+  display: flex;
+  max-height: 100px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 8px 0 10px;
+  overflow-y: auto;
+}
+
+.leyenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--texto-suave);
+  font-size: .76rem;
+}
+
+.leyenda-item i {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 3px;
+}
+</style>

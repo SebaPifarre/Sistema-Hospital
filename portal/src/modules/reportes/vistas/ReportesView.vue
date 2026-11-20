@@ -149,90 +149,34 @@ const datosEvolucionPeriodo = computed(() => {
   const grupos = !temporal
     ? [...new Set(filas.map((fila) => fila.agrupacion))].sort((a, b) => a.localeCompare(b, 'es'))
     : ['Total filtrado']
-  const ancho = 960
-  const alto = 340
-  const izquierda = 48
-  const arriba = 18
-  const areaAncho = ancho - izquierda - 18
-  const areaAlto = alto - arriba - 52
   const totalPorGrupoPeriodo = new Map(filas.map((fila) => [`${fila.periodo}|${fila.agrupacion}`, Number(fila.total ?? 0)]))
-  const maximo = Math.max(1, ...filas.map((fila) => Number(fila.total ?? 0)))
-  const x = (indice) => izquierda + (periodos.length <= 1 ? areaAncho / 2 : (indice / (periodos.length - 1)) * areaAncho)
-  const y = (valor) => arriba + areaAlto - (valor / maximo) * areaAlto
-  const colores = ['#2878b5', '#db8b24', '#3b9465', '#b45266', '#7454a3', '#31959a', '#bd5a24', '#61783a']
   return {
-    ancho, alto, izquierda, areaAlto,
-    guias: Array.from({ length: 5 }, (_, indice) => ({
-      y: arriba + (areaAlto * indice) / 4,
-      valor: Math.round((maximo * (4 - indice)) / 4).toLocaleString('es-AR'),
-    })),
-    etiquetas: periodos.map((periodo, indice) => ({
-      x: x(indice),
-      texto: formatearPeriodo(periodo, agrupacionTemporal),
-      mostrar: periodos.length <= 7 || indice === periodos.length - 1 || indice % Math.ceil(periodos.length / 6) === 0,
-    })),
-    series: grupos.map((grupo, indice) => {
-      const valores = periodos.map((periodo) => ({
-        x: x(periodos.indexOf(periodo)),
-        y: y(totalPorGrupoPeriodo.get(`${periodo}|${grupo}`) ?? 0),
-        valor: totalPorGrupoPeriodo.get(`${periodo}|${grupo}`) ?? 0,
-        agrupacion: periodo,
-      }))
-      return {
+    etiquetas: periodos.map((periodo) => ({ texto: formatearPeriodo(periodo, agrupacionTemporal) })),
+    series: grupos.map((grupo) => ({
         id: grupo,
         nombre: grupo,
-        color: colores[indice % colores.length],
-        puntos: valores.map((punto) => `${punto.x},${punto.y}`).join(' '),
-        valores,
-      }
-    }),
+        valores: periodos.map((periodo) => ({
+          valor: totalPorGrupoPeriodo.get(`${periodo}|${grupo}`) ?? 0,
+          agrupacion: periodo,
+        })),
+      })),
   }
 })
 
 const datosGrafico = computed(() => {
-  const ancho = 760
-  const alto = 280
-  const izquierda = 48
-  const derecha = 18
-  const arriba = 18
-  const abajo = 42
-  const areaAncho = ancho - izquierda - derecha
-  const areaAlto = alto - arriba - abajo
-  const maximo = Math.max(1, ...filasGrafico.value.flatMap((fila) => [fila.pedidas, fila.autorizadas, fila.entregadas]))
-  const x = (indice) => izquierda + (filasGrafico.value.length <= 1 ? areaAncho / 2 : (indice / (filasGrafico.value.length - 1)) * areaAncho)
-  const y = (valor) => arriba + areaAlto - (valor / maximo) * areaAlto
-  const series = [
+  const definiciones = [
     { id: 'pedidas', nombre: 'Pedidas', campo: 'pedidas', clase: 'serie-pedidas' },
     { id: 'autorizadas', nombre: 'Autorizadas', campo: 'autorizadas', clase: 'serie-autorizadas' },
     { id: 'entregadas', nombre: 'Entregadas', campo: 'entregadas', clase: 'serie-entregadas' },
-  ].map((serie) => ({
-    ...serie,
-    puntos: filasGrafico.value.map((fila, indice) => `${x(indice)},${y(fila[serie.campo])}`).join(' '),
-    valores: filasGrafico.value.map((fila, indice) => ({
-      x: x(indice),
-      y: y(fila[serie.campo]),
-      valor: fila[serie.campo],
-      agrupacion: nombreAgrupacion(fila.agrupacion),
-    })),
-  }))
-
+  ]
   return {
-    ancho,
-    alto,
-    izquierda,
-    arriba,
-    areaAncho,
-    areaAlto,
-    maximo,
-    series,
-    guias: Array.from({ length: 5 }, (_, indice) => {
-      const valor = (maximo * (4 - indice)) / 4
-      return { y: arriba + (areaAlto * indice) / 4, valor: Math.round(valor).toLocaleString('es-AR') }
-    }),
-    etiquetas: filasGrafico.value.map((fila, indice) => ({
-      x: x(indice),
-      texto: nombreAgrupacion(fila.agrupacion),
-      mostrar: filasGrafico.value.length <= 7 || indice === filasGrafico.value.length - 1 || indice % Math.ceil(filasGrafico.value.length / 6) === 0,
+    etiquetas: filasGrafico.value.map((fila) => ({ texto: nombreAgrupacion(fila.agrupacion) })),
+    series: definiciones.map((serie) => ({
+      ...serie,
+      valores: filasGrafico.value.map((fila) => ({
+        valor: fila[serie.campo],
+        agrupacion: nombreAgrupacion(fila.agrupacion),
+      })),
     })),
   }
 })
@@ -277,8 +221,6 @@ async function cargarDistribucionMenus() {
 
 async function cargarDistribucionSectores() {
   const filtrosSector = { ...parametros(filtrosAplicados.value), agrupar_por: 'sector' }
-  delete filtrosSector.tipo_comida
-  delete filtrosSector.tipo_menu
   try {
     distribucionSectores.value = await obtenerDistribucionPorSector(filtrosSector)
   } catch {

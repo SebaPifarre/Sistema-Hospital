@@ -1,13 +1,32 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
+import GraficoCanvas from './GraficoCanvas.vue'
+import { colorTema, opcionesBarras } from '../graficos'
 
-defineProps({
+const props = defineProps({
   cargando: { type: Boolean, default: false },
   distribucionSectores: { type: Array, required: true },
   datosDistribucionSectores: { type: Object, required: true },
 })
 const vistaTabla = ref(false)
+const revisionTema = ref(0)
+const etiquetas = computed(() => props.distribucionSectores.map((sector) => sector.agrupacion))
+const datosGrafico = computed(() => {
+  void revisionTema.value
+  return {
+    labels: etiquetas.value,
+    datasets: [{
+    label: 'Comidas',
+    data: props.datosDistribucionSectores.filas.map((sector) => sector.total),
+    backgroundColor: colorTema('--datos', '#16789e'),
+    borderRadius: 6,
+    barThickness: 12,
+    }],
+  }
+})
+const opcionesGrafico = computed(() => opcionesBarras(etiquetas.value, revisionTema.value))
+const alturaGrafico = computed(() => Math.max(220, props.distribucionSectores.length * 48 + 36))
 </script>
 
 <template>
@@ -36,17 +55,23 @@ const vistaTabla = ref(false)
         </tr></tbody>
       </table>
     </div>
-    <div v-else class="grafico-menu-contenedor">
-      <svg class="grafico-menu-svg" :viewBox="`0 0 ${datosDistribucionSectores.ancho} ${datosDistribucionSectores.alto}`" role="img" aria-label="Distribución de comidas por sector">
-        <g v-for="sector in datosDistribucionSectores.filas" :key="sector.agrupacion">
-          <text x="8" :y="sector.y + 8" class="texto-menu-svg">{{ sector.agrupacion }}</text>
-          <rect x="140" :y="sector.y + 18" width="220" height="11" rx="5.5" class="pista-menu-svg" />
-          <rect x="140" :y="sector.y + 18" :width="sector.anchoBarra" height="11" rx="5.5" class="barra-menu-svg menu-general" />
-          <text x="374" :y="sector.y + 8" class="valor-menu-svg numeros" text-anchor="end">{{ sector.total.toLocaleString('es-AR') }}</text>
-          <title>{{ sector.agrupacion }}: {{ sector.total }} comidas</title>
-        </g>
-      </svg>
+    <div v-else class="grafico-menu-contenedor grafico-barras-desplazable">
+      <GraficoCanvas
+        tipo="bar"
+        :datos="datosGrafico"
+        :opciones="opcionesGrafico"
+        :altura="alturaGrafico"
+        etiqueta="Distribución de comidas por sector"
+        @tema-cambio="revisionTema++"
+      />
     </div>
     <footer class="pie-grafico">Total de comidas agrupadas por sector y período seleccionado.</footer>
   </article>
 </template>
+
+<style scoped>
+.grafico-barras-desplazable {
+  max-height: 480px;
+  overflow-y: auto;
+}
+</style>
