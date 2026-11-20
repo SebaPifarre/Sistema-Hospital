@@ -491,7 +491,7 @@ onUnmounted(() => {
 
           <button
             type="submit"
-            class="boton boton-confirmar"
+            class="boton boton-primario"
             :disabled="
               creandoPedido ||
               !formularioValido ||
@@ -522,7 +522,8 @@ onUnmounted(() => {
 
   padding: 20px;
 
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--tinta) 52%, transparent);
+  backdrop-filter: blur(4px);
 }
 
 .modal-pedido {
@@ -531,7 +532,9 @@ onUnmounted(() => {
   overflow-y: auto;
 
   padding: 28px;
-  border-radius: 14px;
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
 }
 
 .encabezado-modal {
@@ -556,7 +559,7 @@ onUnmounted(() => {
 .boton-cerrar {
   border: none;
   background: transparent;
-  color: inherit;
+  color: var(--texto);
 
   cursor: pointer;
   font-size: 1.2rem;
@@ -595,10 +598,10 @@ onUnmounted(() => {
   padding: 10px 12px;
 
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: var(--radio-chico);
 
-  background: var(--fondo, white);
-  color: inherit;
+  background: var(--superficie);
+  color: var(--texto);
 }
 
 .fila-fechas {
@@ -619,7 +622,7 @@ onUnmounted(() => {
   padding: 18px;
 
   border: 1px solid var(--borde);
-  border-radius: 10px;
+  border-radius: var(--radio-chico);
 }
 
 .contenedor-selector h4 {
@@ -636,23 +639,8 @@ onUnmounted(() => {
   gap: 12px;
 }
 
-.boton-confirmar {
-  background: rgb(3, 201, 169);
-  color: white;
-  border: none;
-}
-
-.boton-confirmar:hover:not(:disabled) {
-  background: rgb(27, 163, 156);
-}
-
-.boton-confirmar:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .aviso-error {
-  color: #d9534f;
+  color: var(--rechazado);
   font-size: 0.9rem;
 }
 
@@ -668,11 +656,11 @@ onUnmounted(() => {
 .error-creacion {
   padding: 12px 16px;
 
-  border: 1px solid #ef9a9a;
-  border-radius: 8px;
+  border: 1px solid var(--rechazado);
+  border-radius: var(--radio-chico);
 
-  background: #fff0f0;
-  color: #a52a2a;
+  background: var(--rechazado-fondo);
+  color: var(--rechazado);
 
   font-size: 0.9rem;
   line-height: 1.5;
