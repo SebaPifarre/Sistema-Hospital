@@ -12,7 +12,7 @@
  * afectadas y se vuelven a pedir los datos del retiro. Tras 60 s sin uso, la pantalla
  * descarta el retiro para que la persona siguiente no vea los datos de la anterior.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { comidaConCantidad } from '@/utils/comidas'
 import { horaLocal } from '@/utils/fechas'
 import { crearEntrega } from '../servicio'
@@ -105,6 +105,8 @@ function agregar(nuevas) {
   nuevas.forEach(poner)
   erroresEntrega.value = []
   erroresPersona.value = {}
+  // en tablet vertical el retiro queda debajo del teclado: se lo lleva a la vista
+  nextTick(() => document.querySelector('.bandeja')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }))
 }
 
 function quitar(id) {
@@ -293,16 +295,20 @@ function siguiente() {
 /* tablet vertical y pantallas chicas: una columna, el teclado arriba y el retiro abajo */
 @media (width <= 900px) and (orientation: portrait), (width <= 760px) {
   .vista {
+    grid-template-rows: auto auto; /* la pantalla se desplaza: cada parte mide lo que necesita */
+    align-content: start;
     padding: 12px 16px 20px;
     overflow-y: auto;
   }
 
   .cuerpo {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
     min-height: auto;
   }
 
   .izquierda {
+    min-height: auto; /* sin esto, el teclado se achica y el retiro se le sube encima */
     overflow: visible;
   }
 
