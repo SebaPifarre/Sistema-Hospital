@@ -51,6 +51,7 @@ const {
     periodicidad: [
       requerido('Seleccioná una periodicidad.'),
 
+      /** Valida que la periodicidad sea diaria, semanal o mensual. */
       valor =>
         ['diaria', 'semanal', 'mensual'].includes(valor)
           ? null
@@ -71,6 +72,7 @@ const {
   },
   {
     reglasGenerales: [
+      /** Exige al menos una comida asignada a alguna persona. */
       () =>
         cantidadComidas.value === 0
           ? 'Seleccioná al menos una comida para alguna persona.'
@@ -97,6 +99,7 @@ const {
 
 
 const mostrarDetalle = ref(false)
+/** Cuenta las personas seleccionadas para cada tipo de comida en la vista previa. */
 const comidasDelDetalle = computed(() => {
   const conteo = {
     desayuno: 0,
@@ -116,6 +119,12 @@ const comidasDelDetalle = computed(() => {
   return conteo
 })
 
+/**
+ * Formatea una fecha para mostrarla en el resumen del pedido.
+ *
+ * @param {string} fecha Fecha en formato YYYY-MM-DD.
+ * @returns {string} Fecha en formato DD/MM/YYYY o una cadena vacía si falta.
+ */
 function mostrarFecha(fecha) {
   if (!fecha) return ''
 
@@ -139,6 +148,7 @@ const mostrarCalendario = ref(false)
 const fechasExcluidas = ref([])
 
 
+/** Enumera en UTC los días entre el inicio y el fin del período, ambos inclusive. */
 const fechasDelPeriodo = computed(() => {
   if (!fechaInicio.value || !fechaFin.value) return []
 
@@ -159,6 +169,11 @@ const fechasDelPeriodo = computed(() => {
 })
 
 
+/**
+ * Excluye un día del pedido o lo vuelve a incluir si ya estaba excluido.
+ *
+ * @param {string} fecha Día del período en formato YYYY-MM-DD.
+ */
 function alternarFecha(fecha) {
   if (fechasExcluidas.value.includes(fecha)) {
     fechasExcluidas.value = fechasExcluidas.value.filter(
@@ -170,6 +185,7 @@ function alternarFecha(fecha) {
 }
 
 
+/** Devuelve los días del período que siguen incluidos en el pedido. */
 const fechasIncluidas = computed(() =>
   fechasDelPeriodo.value.filter(
     fecha => !fechasExcluidas.value.includes(fecha)
@@ -177,6 +193,7 @@ const fechasIncluidas = computed(() =>
 )
 
 
+/** Arma los meses del calendario con semanas que comienzan el lunes y marca los días del período. */
 const mesesCalendario = computed(() => {
   const meses = {}
 
@@ -226,6 +243,7 @@ const mesesCalendario = computed(() => {
   return Object.values(meses)
 })
 
+/** Limpia las exclusiones y pliega el calendario cuando cambian el rango o la periodicidad. */
 watch([fechaInicio, fechaFin, periodicidad], () => {
   fechasExcluidas.value = []
   mostrarCalendario.value = false
@@ -337,6 +355,7 @@ const fechaMinima = computed(() => {
     hourCycle: 'h23'
   }).formatToParts(apertura)
 
+  /** Extrae el valor de una parte de la fecha u hora de apertura formateada. */
   const valor = (tipo) =>
     partes.find((parte) => parte.type === tipo)?.value
 
@@ -633,6 +652,7 @@ async function confirmarPedido() {
     }
 
   try {
+    /** Envía los datos validados con el permiso temporal para crear o modificar el pedido. */
     const enviado = await enviar(async () => {
 
       const payload = construirPayload()
@@ -663,6 +683,7 @@ async function confirmarPedido() {
 }
 
 
+/** Valida el permiso, las fechas incluidas y el formulario antes de abrir la vista previa. */
 async function revisarPedido() {
   if (
     creandoPedido.value ||
@@ -681,16 +702,19 @@ async function revisarPedido() {
   }
 
   // Validamos el formulario sin enviar una petición a Flask.
+  /** Abre la vista previa si el formulario supera la validación. */
   await enviar(async () => {
     mostrarDetalle.value = true
   })
 }
 
 
+/** Cierra la vista previa y vuelve al formulario con la selección actual. */
 function cancelarDetalle() {
   mostrarDetalle.value = false
 }
 
+/** Cierra la vista previa y confirma el pedido si no hay un envío en curso. */
 async function aceptarDetalle() {
   if (creandoPedido.value) return
 
@@ -727,6 +751,7 @@ watch(vencido, (yaVencio) => {
   }
 })
 
+/** Precarga el pedido a editar, consulta cupos y menús y registra el evento de teclado. */
 onMounted(() => {
  // Lo q pasa acá es que addEventListener registra una función que se va a ejecutar cdo ocurra un evento.
  // Ese evento es 'keydown' -> el user presiona una tecla.
@@ -738,6 +763,7 @@ onMounted(() => {
   window.addEventListener('keydown', manejarTecla) 
 })
 
+/** Retira el evento de teclado al desmontar el formulario. */
 onUnmounted(() => {
   window.removeEventListener('keydown', manejarTecla)
 })

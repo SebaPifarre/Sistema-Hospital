@@ -227,10 +227,12 @@ watch(busqueda, () => {
   }, 400)
 })
 
+/** Inicializa los catálogos y la búsqueda de residentes al montar el selector. */
 onMounted(() => {
   inicializar()
 })
 
+/** Cancela el temporizador e invalida las búsquedas pendientes al desmontar el selector. */
 onUnmounted(() => {
   componenteDesmontado = true
 

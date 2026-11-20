@@ -28,6 +28,7 @@ const pedidoRevisado = computed(() => {
   return estado === 'autorizado' || estado === 'rechazado'
 })
 
+/** Agrupa las cantidades por tipo de comida y suma los totales pedidos y autorizados. */
 const cantidadesPorComida = computed(() => {
   return COMIDAS.map(comida => {
     const items = resumenCantidades.value.filter(
@@ -72,6 +73,7 @@ function formatearFecha(fecha) {
   })
 }
 
+/** Emite el evento de cierre del modal de detalle. */
 function cerrarModal() {
   emit('cerrar')
 }

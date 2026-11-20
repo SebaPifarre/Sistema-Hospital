@@ -47,29 +47,34 @@ const eliminando = ref(false)
 // Reloj para controlar el período de gracia de eliminación.
 const relojEliminar = ref(Date.now())
 
+/** Devuelve la fecha de corte del permiso de eliminación en milisegundos, o null si no hay permiso. */
 const corteEliminar = computed(() =>
   permisoEliminar.value
     ? new Date(permisoEliminar.value.fecha_corte).getTime()
     : null
 )
 
+/** Devuelve el vencimiento del permiso de eliminación en milisegundos, o null si no hay permiso. */
 const venceEliminar = computed(() =>
   permisoEliminar.value
     ? new Date(permisoEliminar.value.fecha_vencimiento).getTime()
     : null
 )
 
+/** Indica si pasó la fecha de corte y el permiso de eliminación sigue dentro del período de gracia. */
 const graciaEliminar = computed(() =>
   corteEliminar.value != null &&
   relojEliminar.value > corteEliminar.value &&
   relojEliminar.value <= venceEliminar.value
 )
 
+/** Indica si el reloj ya pasó el vencimiento del permiso de eliminación. */
 const vencioEliminar = computed(() =>
   venceEliminar.value != null &&
   relojEliminar.value > venceEliminar.value
 )
 
+/** Formatea el tiempo restante del período de gracia en MM:SS. */
 const restanteEliminar = computed(() => {
   if (!graciaEliminar.value) return ''
 
@@ -131,12 +136,18 @@ async function cargarPedidos(pagina = 1) {
 }
 
 
+/**
+ * Guarda los filtros elegidos y vuelve a consultar desde la primera página.
+ *
+ * @param {Object} filtros Criterios seleccionados por el usuario.
+ */
 function aplicarFiltros(filtros) {
   filtrosActivos.value = { ...filtros } // Recibe el objeto que envía FiltrosPedidos.vue mediante el emit.
 
   cargarPedidos(1)
 }
 
+/** Borra los filtros activos y vuelve a consultar la primera página. */
 function limpiarFiltros() {
   filtrosActivos.value = {}
 
@@ -176,6 +187,12 @@ function formatearFecha(fecha) {
 }
 
 
+/**
+ * Normaliza el estado del pedido, usando su identificador cuando falta el nombre.
+ *
+ * @param {Object} pedido Pedido cuyo estado se quiere mostrar.
+ * @returns {string} Nombre del estado en minúsculas o desconocido.
+ */
 function obtenerEstado(pedido) {
   if (pedido.estado) {
     return pedido.estado.toLowerCase()
@@ -265,6 +282,7 @@ async function abrirEliminarPedido(pedido) {
 
     relojEliminar.value = Date.now()
 
+    /** Actualiza el reloj que controla la vigencia del permiso de eliminación. */
     temporizadorEliminar = window.setInterval(() => {
       relojEliminar.value = Date.now()
     }, 1000)
@@ -338,6 +356,12 @@ async function confirmarEliminarPedido() {
   }
 }
 
+/**
+ * Consulta el pedido y muestra su detalle cuando finaliza la carga.
+ *
+ * @param {number|string} pedidoId ID del pedido que se quiere consultar.
+ * @returns {Promise<void>} Promesa que se resuelve cuando termina la consulta.
+ */
 async function verDetallePedido(pedidoId) {
   if (cargandoDetalle.value) return
 
@@ -395,6 +419,7 @@ watch(vencioEliminar, (yaVencio) => {
   }
 })
 
+/** Registra la cancelación del permiso de eliminación al abandonar o recargar la página. */
 onMounted(() => {
   window.addEventListener(
     'pagehide',
@@ -402,6 +427,7 @@ onMounted(() => {
   )
 })
 
+/** Retira el evento de salida, detiene el reloj y solicita cancelar el permiso de eliminación pendiente. */
 onUnmounted(() => {
   window.removeEventListener(
     'pagehide',

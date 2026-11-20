@@ -5,6 +5,7 @@ import { computed } from 'vue'
 const props = defineProps({
   comidas: {
     type: Array,
+    /** Crea una selección vacía por instancia cuando no se reciben comidas. */
     default: () => [],
   },
 })

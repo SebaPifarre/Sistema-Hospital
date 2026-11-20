@@ -77,6 +77,7 @@ const errorEliminacion = ref('')
 
 
 
+/** Indexa los nombres de menú por ID numérico para consultar el menú de cada persona. */
 const menusPorId = computed(() =>
   new Map(menus.value.map((menu) => [Number(menu.id), menu.nombre])),
 )
@@ -150,6 +151,12 @@ async function verPersona(personaId) {
   }
 }
 
+/**
+ * Consulta los datos de la persona y precarga el formulario de edición.
+ *
+ * @param {number|string} personaId ID de la persona que se quiere editar.
+ * @returns {Promise<void>} Promesa que se resuelve cuando termina la carga.
+ */
 async function iniciarEdicion(personaId) {
   personaEditando.value = null
   cargarEdicion({}) // Resetea valores y errores antes de abrir otra edición.
@@ -171,10 +178,12 @@ async function iniciarEdicion(personaId) {
   }
 }
 
+/** Valida y guarda la edición. Si se confirma, cierra el modal y recarga el listado con la búsqueda actual. */
 async function guardarEdicion() {
   if (!personaEditando.value || guardandoEdicion.value) return
 
   try {
+    /** Normaliza los datos validados y conserva el tipo de personal y el sector originales al guardar. */
     const enviado = await enviarEdicion(async (valores) => {
       const datos = {
         nombre: valores.nombre.trim(),
@@ -205,6 +214,7 @@ async function guardarEdicion() {
   }
 }
 
+/** Cierra la edición, limpia el formulario y restablece su estado de carga. */
 function cerrarEdicion() {
   personaEditando.value = null
   cargarEdicion({})
@@ -212,6 +222,7 @@ function cerrarEdicion() {
 }
 
 
+/** Carga el catálogo de tipos de personal y registra un error local si falla la consulta. */
 async function cargarTiposPersonal() {
   try {
     tiposPersonal.value = await obtenerTiposDePersonal()
@@ -238,6 +249,7 @@ async function guardarCreacion() {
   if (guardandoCreacion.value) return
 
   try {
+    /** Envía los datos validados con el ID del tipo Personal Fijo. */
     const enviado = await enviarCreacion(async (valores) => {
       const tipoFijo = tiposPersonal.value.find(
         (tipo) => tipo.nombre.toLowerCase() === 'personal fijo',
