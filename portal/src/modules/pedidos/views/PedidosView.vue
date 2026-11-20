@@ -188,7 +188,7 @@ async function pedidoCreado() {
 
       <button
         type="button"
-        class="boton boton-generar"
+        class="boton boton-primario"
         @click="abrirGenerarPedido"
       >
         + Generar pedido
@@ -271,34 +271,31 @@ async function pedidoCreado() {
 
             <thead>
               <tr>
-                <th>Pedido</th>
+                <th>ID</th>
+                <th>Fecha de inicio</th>
+                <th>Fecha de fin</th>
                 <th>Estado</th>
                 <th>Acciones</th>
+
               </tr>
             </thead>
 
             <tbody>
-              <tr
-                v-for="pedido in pedidos"
-                :key="pedido.id"
-              >
+              <tr v-for="pedido in pedidos" :key="pedido.id">
+                <td>{{ pedido.id }}</td>
 
-                <!-- PEDIDO -->
-                <td class="celda-pedido">
-                  Pedido {{ formatearFecha(pedido.fecha_inicio) }}
-                </td>
-
-                <!-- ESTADO -->
                 <td>
-                  <span
-                    class="estado-pedido"
-                    :class="obtenerEstado(pedido)"
-                  >
-                    {{ obtenerEstado(pedido) }}
-                  </span>
+                  {{ formatearFecha(pedido.fecha_inicio) }}
                 </td>
 
-                <!-- ACCIONES -->
+                <td>
+                  {{ formatearFecha(pedido.fecha_fin) }}
+                </td>
+
+                <td>
+                  {{ pedido.estado ?? '—' }}
+                </td>
+
                 <td>
                   <button
                     type="button"
@@ -309,13 +306,16 @@ async function pedidoCreado() {
                     Ver detalle
                   </button>
                 </td>
-
               </tr>
             </tbody>
 
           </table>
-        </div>
 
+          <p v-if="errorDetalle" class="aviso aviso-error">
+            {{ errorDetalle }}
+          </p>
+
+        </div>
 
         <!-- Paginación -->
         <div class="paginacion">
@@ -367,6 +367,7 @@ async function pedidoCreado() {
 .pantalla-pedidos {
   width: min(100%, 1050px);
   margin: 0 auto;
+  color: var(--texto);
 }
 
 .acciones-principales {
@@ -374,16 +375,6 @@ async function pedidoCreado() {
   flex-wrap: wrap;
   gap: 12px;
   margin: 24px 0;
-}
-
-.boton-generar {
-  background-color: rgba(3, 201, 169);
-  color: white;
-  border: none;
-}
-
-.boton-generar:hover {
-  background-color: rgba(27, 163, 156);
 }
 
 .seccion-pedidos {
@@ -426,7 +417,14 @@ async function pedidoCreado() {
 
 .tabla-pedidos th {
   font-weight: 650;
+  background: var(--superficie-suave);
+  color: var(--texto);
 }
+
+.tabla-pedidos td { color: var(--texto); }
+.tabla-pedidos tbody tr:hover { background: var(--superficie-suave); }
+.paginacion { color: var(--texto-suave); }
+
 
 .paginacion {
   display: flex;
@@ -435,71 +433,6 @@ async function pedidoCreado() {
   gap: 16px;
   margin-top: 24px;
 }
-
-
-.tabla-pedidos {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.tabla-pedidos th,
-.tabla-pedidos td {
-  padding: 16px;
-  text-align: left;
-  vertical-align: middle;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.tabla-pedidos tbody tr:hover {
-  background-color: #f8fafc;
-}
-
-.tabla-pedidos th:last-child,
-.tabla-pedidos td:last-child {
-  text-align: right;
-}
-
-/* Nombre y fecha del pedido */
-.celda-pedido {
-  font-weight: 600;
-  color: #0d2a47;
-}
-
-/* Estilo general de las etiquetas de estado */
-.estado-pedido {
-  display: inline-block;
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
-/* Confirmado: azul */
-.estado-pedido.confirmado {
-  background-color: #dbeafe;
-  color: #1d4ed8;
-}
-
-/* Autorizado: verde */
-.estado-pedido.autorizado {
-  background-color: #dcfce7;
-  color: #15803d;
-}
-
-/* Rechazado: rojo */
-.estado-pedido.rechazado {
-  background-color: #fee2e2;
-  color: #b91c1c;
-}
-
-/* Estado desconocido */
-.estado-pedido.desconocido {
-  background-color: #f3f4f6;
-  color: #6b7280;
-}
-
-
 
 @media (max-width: 600px) {
   .encabezado-listado {
