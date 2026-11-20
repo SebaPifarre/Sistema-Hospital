@@ -11,13 +11,18 @@ import FiltrosPedidos from '../components/FiltrosPedidos.vue'
 import DetallePedidoModal from '../components/DetallePedidoModal.vue'
 import { obtenerPedidoPorId } from '../services/pedidoService'
 
+import { useAvisosStore } from '@/stores/avisos'
+
+const avisos = useAvisosStore()
+
 
 const filtrosActivos = ref({})
 
 const pedidoDetalle = ref(null)
 const cargandoDetalle = ref(false)
-const errorDetalle = ref('')
 
+
+const falloCargaPedidos = ref(false)
 
 const mostrarModalPedido = ref(false) // rep los filtros que el user ya aplicó.
 
@@ -41,21 +46,22 @@ const totalPaginas = ref(1)
  */
 async function cargarPedidos(pagina = 1) {
   cargandoPedidos.value = true
-  error.value = ''
+  falloCargaPedidos.value = false
 
   try {
-    const respuesta = await obtenerPedidos(pagina, filtrosActivos.value)
+    const respuesta = await obtenerPedidos(
+      pagina,
+      filtrosActivos.value
+    )
 
     pedidos.value = respuesta.pedidos ?? []
-
     paginaActual.value = respuesta.current_page ?? pagina
-    totalPaginas.value = respuesta.pages ?? 1
+    totalPaginas.value = respuesta.pages ?? 0
 
   } catch (err) {
-    error.value =
-      err?.detalle ??
-      err?.message ??
-      'No se pudieron cargar los pedidos.'
+    // El cliente HTTP ya mostró el error.
+    // No mostramos otro aviso desde esta vista.
+    falloCargaPedidos.value = true
 
   } finally {
     cargandoPedidos.value = false
@@ -135,15 +141,18 @@ function abrirGenerarPedido() {
 
 
 async function verDetallePedido(pedidoId) {
+  if (cargandoDetalle.value) return
+
   cargandoDetalle.value = true
-  errorDetalle.value = ''
   pedidoDetalle.value = null
 
   try {
     pedidoDetalle.value = await obtenerPedidoPorId(pedidoId)
-  } catch (error) {
-    errorDetalle.value =
-      error.detalle || 'No se pudo cargar el detalle del pedido.'
+
+  } catch (err) {
+    // cliente.js ya muestra el error correspondiente.
+    // No abrimos el modal si la consulta falla.
+
   } finally {
     cargandoDetalle.value = false
   }
@@ -156,13 +165,11 @@ async function verDetallePedido(pedidoId) {
  * Se ejecuta cuando Flask confirma la creación del pedido.
  */
 async function pedidoCreado() {
-  // Cerramos el modal.
   mostrarModalPedido.value = false
-
-  // Mostramos el listado de pedidos.
   mostrarPedidos.value = true
 
-  // Volvemos a la primera página y actualizamos.
+  avisos.avisar('Pedido creado correctamente.', 'exito')
+
   await cargarPedidos(1)
 }
 
@@ -236,10 +243,13 @@ async function pedidoCreado() {
         <p>Cargando pedidos...</p>
       </div>
 
-      <!-- Error -->
-      <div v-else-if="error" class="estado-listado">
-        <p class="aviso aviso-error">
-          {{ error }}
+      <!-- La consulta falló -->
+      <div
+        v-else-if="falloCargaPedidos"
+        class="estado-listado"
+      >
+        <p class="texto-suave">
+          No se pudo actualizar el listado de pedidos.
         </p>
 
         <button
@@ -247,7 +257,7 @@ async function pedidoCreado() {
           class="boton boton-secundario"
           @click="cargarPedidos(paginaActual)"
         >
-          Reintentar
+          Volver a consultar
         </button>
       </div>
 
@@ -312,9 +322,6 @@ async function pedidoCreado() {
           </table>
 
 
-          <p v-if="errorDetalle" class="aviso aviso-error">
-            {{ errorDetalle }}
-          </p>
 
         </div>
 

@@ -38,9 +38,6 @@ export async function obtenerPedidoPorId(pedidoId) {
  * evitamos que el interceptor muestre un aviso duplicado.
  */
 export async function crearPedido(datos) {
-  const { data } = await cliente.post('/requests', datos, {
-    sinAviso: true,
-  })
-
+  const { data } = await cliente.post('/requests', datos)
   return data
 }
