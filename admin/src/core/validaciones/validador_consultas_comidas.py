@@ -3,16 +3,17 @@ from src.core.servicios.resumen_service import ResumenService
 resumen_service = ResumenService()
 def es_fecha_valida(fecha_str):
     """
-    Valida que una cadena de texto represente una fecha con el formato correcto ('YYYY-MM-DD').
-
-    Verifica que la cadena no sea nula o vacía e intenta realizar el parseo 
-    mediante el formato de fecha esperado.
+    Comprueba que el texto represente una fecha válida con formato `AAAA-MM-DD`.
 
     Args:
-        fecha_str (str): Cadena de texto que contiene la fecha a validar.
+        fecha_str (str): Fecha que se validará.
+
+    Returns:
+        None: No devuelve valor si la fecha es válida.
 
     Raises:
-        ValueError: Si la cadena está vacía, es nula o no cumple con el formato 'YYYY-MM-DD'.
+        ValueError: Si el valor está vacío o no representa una fecha válida con
+            el formato esperado.
     """
     
     if not fecha_str:
@@ -25,6 +26,25 @@ def es_fecha_valida(fecha_str):
 
 
 def validar_parametros(fecha_desde, fecha_hasta,sector, tipo_comida):
+    """Valida el rango de fechas y los filtros opcionales de consulta.
+
+    Si se proporciona una de las fechas, ambas son obligatorias. Las fechas deben
+    tener formato `AAAA-MM-DD` y la fecha inicial no puede ser posterior a la final.
+    Los valores no vacíos de comida y sector se verifican que existan.
+
+    Args:
+        fecha_desde (str | None): Inicio del rango de fechas.
+        fecha_hasta (str | None): Fin del rango de fechas.
+        sector (int | None): ID o nombre del sector, si se filtra.
+        tipo_comida (int | None): ID o nombre del tipo de comida, si se filtra.
+
+    Returns:
+        None: No devuelve valor si todos los parámetros son válidos.
+
+    Raises:
+        ValueError: Si el formato o el orden de fechas es inválido, falta un
+            extremo del rango, el tipo de comida no existe o el sector no es válido.
+    """
     
     if fecha_desde:
             es_fecha_valida(fecha_desde)
