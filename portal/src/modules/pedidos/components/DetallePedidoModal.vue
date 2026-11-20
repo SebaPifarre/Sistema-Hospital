@@ -11,7 +11,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['cerrar'])
+const emit = defineEmits(['cerrar', 'modificar', 'eliminar'])
 
 // Solicitudes del pedido.
 const solicitudes = computed(() => props.pedido.solicitudes ?? [])
@@ -311,6 +311,25 @@ function cerrarModal() {
 
       <!-- PIE DEL MODAL -->
       <footer class="pie-modal">
+        <button
+          v-if="pedido.estado?.toLowerCase() === 'confirmado'"
+          type="button"
+          class="boton boton-secundario"
+          @click="emit('modificar', pedido)"
+        >
+          Modificar
+        </button>
+
+        <button
+          v-if="pedido.estado?.toLowerCase() === 'confirmado'"
+          type="button"
+          class="boton boton-secundario"
+          @click="emit('eliminar', pedido)"
+        >
+          Eliminar
+        </button>
+
+
         <button
           type="button"
           class="boton-volver"
