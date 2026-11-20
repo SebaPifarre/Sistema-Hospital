@@ -4,6 +4,7 @@ import { useUsuario } from '@/stores/useUsuario'
 import SelectorPersonal from './SelectorPersonal.vue'
 import SelectorResidentes from './SelectorResidentes.vue'
 import { crearPedidoConPermiso, modificarPedido} from '../services/pedidoService'
+import { obtenerCuposDelSector } from '@/modules/cupos/servicio'
 
 import { usePermisoPedido } from '../usePermisoPedido'
 import { toRefs } from 'vue'
@@ -102,6 +103,31 @@ const { sectorId } = useUsuario()
 const seccionActiva = ref(null)
 
 const personasSeleccionadas = ref({})
+
+
+// Cupos asignados al sector del Jefe de Servicio.
+const cupos = ref([])
+
+// Indica si estamos consultando los cupos.
+const cargandoCupos = ref(false)
+
+/**
+ * Obtiene los cupos del sector desde el backend.
+ */
+async function cargarCupos() {
+  cargandoCupos.value = true
+
+  try {
+    cupos.value = await obtenerCuposDelSector()
+  } catch (error) {
+    // El cliente HTTP ya maneja los mensajes de error.
+  } finally {
+    cargandoCupos.value = false
+  }
+}
+
+
+
 
 /**
  * Precarga las fechas, periodicidad y solicitudes de un pedido
@@ -430,6 +456,7 @@ onMounted(() => {
  // Ese evento es 'keydown' -> el user presiona una tecla.
  // Y esa función es manejarTecla
   precargarPedido()
+  cargarCupos()
   window.addEventListener('keydown', manejarTecla) 
 })
 
@@ -656,6 +683,34 @@ onUnmounted(() => {
             </p>
           </div>
 
+          <!-- Cupos del sector -->
+          <div class="cupos-sector">
+
+            <h4>Cupos asignados al sector</h4>
+
+            <p v-if="cargandoCupos" class="texto-suave">
+              Cargando cupos...
+            </p>
+
+            <p v-else-if="cupos.length === 0" class="texto-suave">
+              No hay cupos disponibles para mostrar.
+            </p>
+
+            <div v-else class="lista-cupos">
+
+              <div
+                v-for="cupo in cupos"
+                :key="cupo.id"
+                class="cupo-item"
+              >
+                <span>{{ cupo.comida }}</span>
+                <strong>{{ cupo.cantidad }}</strong>
+              </div>
+
+            </div>
+
+          </div>
+
           <!-- Personas incluidas en el pedido -->
           <div
             v-if="pedidoEditar && cantidadPersonas > 0"
@@ -880,6 +935,35 @@ onUnmounted(() => {
   gap: 8px;
 }
 
+
+.cupos-sector {
+  margin-top: 16px;
+}
+
+.lista-cupos {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.cupo-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  padding: 12px;
+
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+}
+
+@media (max-width: 600px) {
+  .lista-cupos {
+    grid-template-columns: 1fr;
+  }
+}
 
 .personas-incluidas {
   margin-top: 20px;
