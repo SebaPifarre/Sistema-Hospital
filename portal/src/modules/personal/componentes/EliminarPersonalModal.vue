@@ -57,7 +57,7 @@ const emit = defineEmits(['cerrar', 'confirmar'])
 
           <button
             type="button"
-            class="boton boton-eliminar"
+            class="boton boton-peligro"
             :disabled="eliminandoPersona"
             @click="emit('confirmar')"
           >
@@ -69,45 +69,50 @@ const emit = defineEmits(['cerrar', 'confirmar'])
 </template>
 
 <style scoped>
+
 .fondo-modal {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
   place-items: center;
+  overflow-y: auto;
   padding: 20px;
-  background: rgba(13, 42, 71, 0.55);
+  background: color-mix(in srgb, var(--tinta) 55%, transparent);
 }
-
 .modal-personal {
   width: min(100%, 480px);
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 26px;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borde);
 }
+.modal-personal h2 { margin-bottom: 20px; color: var(--texto); }
+.formulario-personal { display: flex; flex-direction: column; gap: 16px; }
+.campo-formulario { display: flex; flex-direction: column; gap: 6px; }
+.campo-formulario label { font-weight: 650; color: var(--texto); }
+.campo-formulario input,
+.campo-formulario select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  color: var(--texto);
+  background: var(--superficie);
+  font: inherit;
+}
+.campo-formulario input:focus-visible,
+.campo-formulario select:focus-visible {
+  outline: none;
+  border-color: var(--datos);
+  box-shadow: var(--foco);
+}
+.acciones-formulario { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+@media (max-width: 500px) { .modal-personal { padding: 18px; } }
 
-.modal-personal h2 {
-  margin-bottom: 20px;
-}
-
-.acciones-formulario {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.boton-eliminar {
-  background-color: #dc3545;
-  color: white;
-  border: none;
-  transition: background-color 0.2s ease;
-}
-
-.boton-eliminar:hover:not(:disabled) {
-  background-color: #b02a37;
-}
-
-.boton-eliminar:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.modal-personal > p { color: var(--texto-suave); }
+.modal-personal > p strong { color: var(--texto); }
 </style>
