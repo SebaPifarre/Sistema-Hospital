@@ -6,6 +6,7 @@
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
+import { useAvisosStore } from '@/stores/avisos'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import BuscarPersonal from '../componentes/BuscarPersonal.vue'
 import ListarPersonal from '../componentes/ListarPersonal.vue'
@@ -18,12 +19,14 @@ import { obtenerPersonalActivoDelSector, obtenerTiposDeMenu, obtenerPersonaPorId
 
 
 const { sectorId, sector } = useUsuario()
+const avisos = useAvisosStore()
 
 // Vars reactivas.
 const personal = ref([])
 const menus = ref([])
 const cargando = ref(false)
-const error = ref('')
+const error = ref('') // Solo errores locales (por ejemplo, falta de sector)
+const falloCargaPersonal = ref(false)
 const busqueda = ref('')
 
 const personaSeleccionada = ref(null) // Datos de la persona que queremos ver.
@@ -77,8 +80,8 @@ let numeroSolicitud = 0
 /** Consulta el personal según el término ingresado. */
 async function cargarPersonal(termino = '') {
   const solicitud = ++numeroSolicitud
-
   cargando.value = true
+  falloCargaPersonal.value = false
   error.value = ''
 
   try {
@@ -86,18 +89,21 @@ async function cargarPersonal(termino = '') {
       throw new Error('No se pudo obtener el sector del Jefe de Servicio autenticado.')
     }
 
-    const personas = await obtenerPersonalActivoDelSector(
-      sectorId.value,
-      termino,
-    )
+    const personas = await obtenerPersonalActivoDelSector(sectorId.value, termino)
 
-    // Solo actualizamos los resultados si esta sigue siendo la última petición.
+    // Ignoramos las respuestas de búsquedas anteriores.
     if (solicitud === numeroSolicitud) {
       personal.value = personas
     }
   } catch (err) {
     if (solicitud === numeroSolicitud) {
-      error.value = err?.detalle ?? err?.message ?? 'No se pudo cargar el personal del sector.'
+      if (typeof err?.status === 'number') {
+        // El interceptor HTTP ya avisó al usuario.
+        falloCargaPersonal.value = true
+      } else {
+        // Error local: no pasó por el interceptor.
+        error.value = err?.message ?? 'No se pudo cargar el personal del sector.'
+      }
     }
   } finally {
     if (solicitud === numeroSolicitud) {
@@ -108,29 +114,26 @@ async function cargarPersonal(termino = '') {
 
 /**
  * Obtiene y muestra los datos de una persona seleccionada.
- * Mientras consulta los datos, limpia la selección y el error anterior y activa
- * el indicador de carga. Si la consulta falla, guarda un mensaje de error.
+ * Mientras consulta los datos, limpia la selección y activa el indicador
+ * de carga. Si falla, el interceptor HTTP muestra el aviso global.
  *
  * @param {number|string} personaId ID de la persona que se quiere consultar.
  * @returns {Promise<void>} Promesa que se resuelve cuando finaliza la consulta.
  */
 async function verPersona(personaId) {
-    personaSeleccionada.value = null
-    errorDetalle.value = ''
-    cargandoDetalle.value = true
+  personaSeleccionada.value = null
+  errorDetalle.value = ''
+  cargandoDetalle.value = true
 
-    try {
-        personaSeleccionada.value = await obtenerPersonaPorId(personaId)
-    } catch (err) {
-        errorDetalle.value =
-            err?.response?.data?.detalle ??
-            err?.message ??
-            'No se pudieron obtener los datos de la persona.'
-    } finally {
-        cargandoDetalle.value = false
-    }
+  try {
+    personaSeleccionada.value = await obtenerPersonaPorId(personaId)
+  } catch (err) {
+    // cliente.js ya muestra los errores HTTP.
+    // No abrimos el detalle si la consulta falló.
+  } finally {
+    cargandoDetalle.value = false
+  }
 }
-
 
 async function iniciarEdicion(personaId) {
   personaEditando.value = null
@@ -139,10 +142,8 @@ async function iniciarEdicion(personaId) {
 
   try {
     const persona = await obtenerPersonaPorId(personaId)
-
     personaEditando.value = persona
 
-    // Guardamos los datos en formularioEdicion
     formularioEdicion.value = {
       nombre: persona.nombre ?? '',
       apellido: persona.apellido ?? '',
@@ -150,19 +151,15 @@ async function iniciarEdicion(personaId) {
       menu_id: persona.menu_id ?? ''
     }
   } catch (err) {
-    errorEdicion.value =
-      err?.response?.data?.detalle ??
-      err?.response?.data?.message ??
-      err?.message ??
-      'No se pudieron cargar los datos de la persona.'
+    // cliente.js ya muestra los errores HTTP.
+    // No abrimos la edición si la consulta falló.
   } finally {
     cargandoEdicion.value = false
   }
 }
 
-
 async function guardarEdicion() {
-  if (!personaEditando.value) return
+  if (!personaEditando.value || guardandoEdicion.value) return
 
   guardandoEdicion.value = true
   errorEdicion.value = ''
@@ -176,24 +173,24 @@ async function guardarEdicion() {
       // El tipo de personal y el sector se conservan.
       id_tipo_personal: personaEditando.value.tipo.id,
       sector_id: personaEditando.value.sector.id,
-
       menu_id: Number(formularioEdicion.value.menu_id)
     }
 
     await editarPersona(personaEditando.value.id, datos)
 
-    // Cerramos el formulario.
+    // Primero confirmamos la operación, luego actualizamos la vista.
     personaEditando.value = null
-
-    // Actualizamos el listado conservando la búsqueda.
+    avisos.avisar('Persona actualizada correctamente.', 'exito')
     await cargarPersonal(busqueda.value.trim())
 
   } catch (err) {
-    errorEdicion.value =
-      err?.response?.data?.detalle ??
-      err?.response?.data?.message ??
-      err?.message ??
-      'No se pudieron guardar los cambios.'
+    // Los errores HTTP generales ya se muestran mediante cliente.js.
+    // Un 400 asociado a un campo NO genera aviso global: lo mostramos acá.
+    if (err?.status === 400 && err?.campo) {
+      errorEdicion.value = err.detalle
+    } else if (typeof err?.status !== 'number') {
+      errorEdicion.value = err?.message ?? 'No se pudieron guardar los cambios.'
+    }
   } finally {
     guardandoEdicion.value = false
   }
@@ -248,20 +245,20 @@ function iniciarCreacion() {
  * el formulario para permitir su corrección.
  */
 async function guardarCreacion() {
+  if (guardandoCreacion.value) return
+
   guardandoCreacion.value = true
   errorCreacion.value = ''
 
   try {
-    // Identifico el tipo de Personal Fijo.
     const tipoFijo = tiposPersonal.value.find(
       tipo => tipo.nombre.toLowerCase() === 'personal fijo'
     )
 
-    if (!tipoFijo) { // Pq el find() me puede devolver un undefined.
+    if (!tipoFijo) {
       throw new Error('No se encontró el tipo de Personal Fijo.')
     }
 
-    // Armo el objeto que espera el backend.
     const datos = {
       nombre: formularioCreacion.value.nombre.trim(),
       apellido: formularioCreacion.value.apellido.trim(),
@@ -270,18 +267,18 @@ async function guardarCreacion() {
       menu_id: Number(formularioCreacion.value.menu_id)
     }
 
-    // Creo la persona en el backend.
     await crearPersona(datos)
 
-    // Cierro el modal.
     personaNueva.value = false
-
-    // Actualizo el listado de personal -> para q se pueda ver al toque la personita nueva que agreamos.
+    avisos.avisar('Persona creada correctamente.', 'exito')
     await cargarPersonal(busqueda.value.trim())
 
   } catch (err) {
-    errorCreacion.value =
-      err?.detalle ?? err?.message ?? 'No se pudo crear la persona.'
+    if (err?.status === 400 && err?.campo) {
+      errorCreacion.value = err.detalle
+    } else if (typeof err?.status !== 'number') {
+      errorCreacion.value = err?.message ?? 'No se pudo crear la persona.'
+    }
   } finally {
     guardandoCreacion.value = false
   }
@@ -329,23 +326,21 @@ async function confirmarEliminacion() {
   errorEliminacion.value = ''
 
   try {
-    // Solicito la eliminación al backend.
     await eliminarPersona(personaEliminando.value.id)
 
-    // Ya eliminé
     personaEliminando.value = null
+    avisos.avisar('Persona eliminada correctamente.', 'exito')
+    await cargarPersonal(busqueda.value.trim())
 
   } catch (err) {
-    errorEliminacion.value =
-      err?.detalle ?? err?.message ?? 'No se pudo eliminar la persona.'
-
-    return
+    // Los errores HTTP ya aparecen en AvisosFlotantes.
+    // Reservamos este mensaje para errores propios del componente.
+    if (typeof err?.status !== 'number') {
+      errorEliminacion.value = err?.message ?? 'No se pudo eliminar la persona.'
+    }
   } finally {
     eliminandoPersona.value = false
   }
-
-  // Actualizo el listado.
-  await cargarPersonal(busqueda.value.trim())
 }
 
 /**
@@ -363,9 +358,10 @@ function cerrarEliminacion() {
 
 
 
-/** Consulta el personal y el catálogo de menús al entrar a la pantalla. */
+/** Consulta el personal y los catálogos al entrar a la pantalla. */
 async function cargarDatos() {
   cargando.value = true
+  falloCargaPersonal.value = false
   error.value = ''
 
   try {
@@ -375,11 +371,15 @@ async function cargarDatos() {
 
     menus.value = await obtenerTiposDeMenu()
     tiposPersonal.value = await obtenerTiposDePersonal()
-
-    await cargarPersonal()
-
+    await cargarPersonal(busqueda.value.trim())
   } catch (err) {
-    error.value = err?.detalle ?? err?.message ?? 'No se pudo cargar el personal del sector.'
+    cargando.value = false
+    if (typeof err?.status === 'number') {
+      // El cliente HTTP ya informó el fallo del catálogo.
+      falloCargaPersonal.value = true
+    } else {
+      error.value = err?.message ?? 'No se pudieron cargar los datos iniciales.'
+    }
   }
 }
 
@@ -436,11 +436,12 @@ onMounted(cargarDatos)
       <p>Cargando personal del sector…</p>
     </div>
 
-    <!-- ERROR -->
-    <div v-else-if="error" class="tarjeta estado-listado" role="alert">
-      <p class="aviso aviso-error">{{ error }}</p>
+    <!-- Consulta fallida: el interceptor ya mostró el error HTTP. -->
+    <div v-else-if="error || falloCargaPersonal" class="tarjeta estado-listado">
+      <p v-if="error" class="aviso aviso-error" role="alert">{{ error }}</p>
+      <p v-else class="texto-suave">No se pudo actualizar el listado de personal.</p>
       <button class="boton boton-secundario" type="button" @click="cargarDatos">
-        Reintentar
+        Volver a consultar
       </button>
     </div>
 
@@ -471,7 +472,7 @@ onMounted(cargarDatos)
     />
 
     <VerPersonalModal
-      v-if="cargandoDetalle || errorDetalle || personaSeleccionada"
+      v-if="cargandoDetalle || personaSeleccionada"
       :persona-seleccionada="personaSeleccionada"
       :cargando-detalle="cargandoDetalle"
       :error-detalle="errorDetalle"
@@ -480,7 +481,7 @@ onMounted(cargarDatos)
     />
 
     <EditarPersonalModal
-      v-if="cargandoEdicion || personaEditando || errorEdicion"
+      v-if="cargandoEdicion || personaEditando"
       :persona-editando="personaEditando"
       :cargando-edicion="cargandoEdicion"
       :guardando-edicion="guardandoEdicion"

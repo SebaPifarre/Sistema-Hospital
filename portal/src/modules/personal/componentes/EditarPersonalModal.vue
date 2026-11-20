@@ -28,20 +28,6 @@ const emit = defineEmits(['guardar', 'cerrar', 'cancelar', 'cerrar-fondo'])
           Cargando información...
         </p>
 
-        <div v-else-if="errorEdicion" class="estado-error-modal">
-          <p class="aviso aviso-error" role="alert">
-            {{ errorEdicion }}
-          </p>
-
-          <button
-            type="button"
-            class="boton boton-secundario"
-            @click="emit('cerrar')"
-          >
-            Cerrar
-          </button>
-        </div>
-
         <form
           v-else-if="personaEditando"
           class="formulario-personal"
@@ -103,6 +89,11 @@ const emit = defineEmits(['guardar', 'cerrar', 'cancelar', 'cerrar-fondo'])
               </option>
             </select>
           </div>
+
+          <!-- Errores locales o de un campo informados por la API. -->
+          <p v-if="errorEdicion" class="aviso aviso-error" role="alert">
+            {{ errorEdicion }}
+          </p>
 
           <div class="acciones-formulario">
             <button

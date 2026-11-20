@@ -5,19 +5,76 @@ import SelectorPersonal from './SelectorPersonal.vue'
 import SelectorResidentes from './SelectorResidentes.vue'
 import { crearPedido } from '../services/pedidoService'
 
+import { toRefs } from 'vue'
+import { useFormulario } from '@/composables/useFormulario'
+import CampoFormulario from '@/componentes/CampoFormulario.vue'
+
+import {
+  requerido,
+  fecha,
+  noPasada,
+  noAnteriorA
+} from '@/utils/validaciones'
+
+
 // Comunicación con PedidosView.vue
 const emit = defineEmits(['cerrar', 'creado'])
 
+const {
+  valores,
+  errores,
+  enviando,
+  enviar
+} = useFormulario(
+  {
+    periodicidad: 'diaria',
+    fecha_inicio: '',
+    fecha_fin: ''
+  },
+  {
+    periodicidad: [
+      requerido('Seleccioná una periodicidad.'),
 
-const creandoPedido = ref(false)
-const errorCreacion = ref('')
+      valor =>
+        ['diaria', 'semanal', 'mensual'].includes(valor)
+          ? null
+          : 'La periodicidad no es válida.'
+    ],
+
+    fecha_inicio: [
+      requerido('Seleccioná la fecha de inicio.'),
+      fecha(),
+      noPasada()
+    ],
+
+    fecha_fin: [
+      requerido('Seleccioná la fecha de fin.'),
+      fecha(),
+      noAnteriorA('fecha_inicio')
+    ]
+  },
+  {
+    reglasGenerales: [
+      () =>
+        cantidadComidas.value === 0
+          ? 'Seleccioná al menos una comida para alguna persona.'
+          : null
+    ]
+  }
+)
+
+const {
+  periodicidad,
+  fecha_inicio: fechaInicio,
+  fecha_fin: fechaFin
+} = toRefs(valores)
+
+const creandoPedido = enviando
+
+
 
 const { sectorId } = useUsuario()
 
-// Datos del formulario.
-const periodicidad = ref('diaria')
-const fechaInicio = ref('')
-const fechaFin = ref('')
 
 // Sección que se está mostrando.
 const seccionActiva = ref(null)
@@ -200,49 +257,25 @@ const cantidadComidas = computed(
  * Valida el formulario y envía el pedido al backend.
  */
 async function confirmarPedido() {
-
-  // Evitamos envíos duplicados.
   if (creandoPedido.value) return
 
-  errorCreacion.value = ''
-
-  // Validaciones básicas del formulario.
-  if (!formularioValido.value) {
-    errorCreacion.value = 'Verificá las fechas y la periodicidad.'
-    return
-  }
-
-  if (fechaInicio.value < fechaMinima.value) {
-    errorCreacion.value = 'La fecha de inicio no puede ser anterior a hoy.'
-    return
-  }
-
-  if (cantidadComidas.value === 0) {
-    errorCreacion.value = 'Seleccioná al menos una comida para alguna persona.'
-    return
-  }
-
-  creandoPedido.value = true
-
   try {
-    // Construimos el JSON que espera Flask.
-    const payload = construirPayload()
+    const enviado = await enviar(async () => {
 
-    // Enviamos el pedido.
-    const respuesta = await crearPedido(payload)
+      // Construimos el JSON que espera Flask.
+      const payload = construirPayload()
 
-    // Avisamos a PedidosView que la creación fue exitosa.
-    emit('creado', respuesta)
+      // Enviamos el pedido.
+      await crearPedido(payload)
+    })
+
+    if (enviado) {
+      emit('creado')
+    }
 
   } catch (err) {
-    // Mostramos el mensaje devuelto por nuestro cliente HTTP.
-    errorCreacion.value =
-      err?.detalle ??
-      err?.message ??
-      'No se pudo crear el pedido.'
-
-  } finally {
-    creandoPedido.value = false
+    // El interceptor HTTP ya mostró el error general.
+    // No cerramos el modal si el pedido no se creó.
   }
 }
 
@@ -271,7 +304,6 @@ onUnmounted(() => {
 })
 
 </script>
-
 
 <template>
   <!-- Fondo oscuro del modal -->
@@ -314,75 +346,71 @@ onUnmounted(() => {
       </header>
 
       <!-- Formulario -->
-      <form class="formulario-pedido" @submit.prevent="confirmarPedido"> <!-- Cdo el user presione el botón de tipo submit, Vue ejecutará nuestra fn sin recargar la página.-->
+      <form
+        class="formulario-pedido"
+        @submit.prevent="confirmarPedido"
+        novalidate
+      >
 
         <!-- Datos generales -->
         <section class="seccion-formulario">
 
           <h3>Datos del pedido</h3>
 
-          <div class="campo-formulario">
-
-            <label for="periodicidad">
-              Periodicidad
-            </label>
-
+          <!-- Periodicidad -->
+          <CampoFormulario
+            id="periodicidad"
+            etiqueta="Periodicidad"
+            :error="errores.periodicidad"
+            v-slot="{ aria }"
+          >
             <select
               id="periodicidad"
               v-model="periodicidad"
-              required
+              v-bind="aria"
             >
               <option value="diaria">Diaria</option>
               <option value="semanal">Semanal</option>
               <option value="mensual">Mensual</option>
             </select>
-
-          </div>
+          </CampoFormulario>
 
           <!-- Fechas -->
           <div class="fila-fechas">
 
-            <div class="campo-formulario">
-
-              <label for="fecha-inicio">
-                Fecha de inicio
-              </label>
-
+            <!-- Fecha de inicio -->
+            <CampoFormulario
+              id="fecha_inicio"
+              etiqueta="Fecha de inicio"
+              :error="errores.fecha_inicio"
+              v-slot="{ aria }"
+            >
               <input
-                id="fecha-inicio"
+                id="fecha_inicio"
                 v-model="fechaInicio"
+                v-bind="aria"
                 type="date"
                 :min="fechaMinima"
-                required
               />
+            </CampoFormulario>
 
-            </div>
-
-            <div class="campo-formulario">
-
-              <label for="fecha-fin">
-                Fecha de fin
-              </label>
-
+            <!-- Fecha de fin -->
+            <CampoFormulario
+              id="fecha_fin"
+              etiqueta="Fecha de fin"
+              :error="errores.fecha_fin"
+              v-slot="{ aria }"
+            >
               <input
-                id="fecha-fin"
+                id="fecha_fin"
                 v-model="fechaFin"
+                v-bind="aria"
                 type="date"
                 :min="fechaInicio || fechaMinima"
-                required
               />
-
-            </div>
+            </CampoFormulario>
 
           </div>
-
-          <p
-            v-if="fechaInicio && fechaFin && fechaFin < fechaInicio"
-            class="aviso-error"
-          >
-            La fecha de fin no puede ser anterior
-            a la fecha de inicio.
-          </p>
 
         </section>
 
@@ -425,7 +453,7 @@ onUnmounted(() => {
             <SelectorPersonal
               v-if="sectorId != null"
               :sector-id="sectorId"
-              :personas-seleccionadas="personasSeleccionadas" 
+              :personas-seleccionadas="personasSeleccionadas"
               @actualizar-persona="actualizarPersona"
               @asignar-comida-todos="asignarComidaTodos"
             />
@@ -464,23 +492,22 @@ onUnmounted(() => {
               <strong>{{ cantidadComidas }}</strong>
             </p>
           </div>
+
         </section>
 
-
-
+        <!-- Errores generales de validación -->
         <div
-          v-if="errorCreacion"
+          v-if="errores.general"
           class="error-creacion"
           role="alert"
         >
-          {{ errorCreacion }}
+          {{ errores.general }}
         </div>
-
 
         <!-- Acciones -->
         <footer class="acciones-modal">
 
-         <button
+          <button
             type="button"
             class="boton boton-secundario"
             :disabled="creandoPedido"
@@ -492,11 +519,7 @@ onUnmounted(() => {
           <button
             type="submit"
             class="boton boton-primario"
-            :disabled="
-              creandoPedido ||
-              !formularioValido ||
-              cantidadComidas === 0
-            "
+            :disabled="creandoPedido"
           >
             {{ creandoPedido ? 'Creando pedido...' : 'Confirmar pedido' }}
           </button>
