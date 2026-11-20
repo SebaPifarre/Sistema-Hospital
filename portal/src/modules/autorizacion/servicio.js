@@ -141,9 +141,10 @@ export function exportarPersonasAutorizadas(filtros) {
 }
 
 export function exportarTotalesPorSector(filtros) {
+    const condicion = { regular: 'regulares', excepcion: 'excepciones' }[filtros.condicion]
     return descargarCsv(
         '/summaries/authorizations',
-        { ...filtros, agrupar_por: 'sector' },
+        { ...filtros, condicion, agrupar_por: 'sector' },
         `totales-por-sector_${filtros.fecha_desde}_${filtros.fecha_hasta}.csv`,
     )
 }

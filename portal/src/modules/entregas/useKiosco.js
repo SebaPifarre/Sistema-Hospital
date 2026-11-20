@@ -10,7 +10,8 @@ import { defineStore } from 'pinia'
 import { listarSectores, listarTiposComida } from '@/api/catalogos'
 import { obtenerConfiguracionEntregas } from './servicio'
 import { MAX_PERSONAS } from './validaciones'
-import { COMIDAS } from '@/utils/comidas'
+import { obtenerComidas } from '@/utils/comidas'
+import { useConfiguracionStore } from '@/stores/configuracion'
 import { normalizarTexto } from '@/utils/formatos'
 import { comidaEnCurso } from './comidaEnCurso'
 
@@ -26,15 +27,20 @@ export const useKioscoStore = defineStore('kiosco', () => {
   const maxPersonas = ref(MAX_PERSONAS) // tope de personas por entrega; se actualiza con el del servidor
   let reloj = null
 
-  const enCurso = computed(() => comidaEnCurso(ahora.value))
+  const configuracion = useConfiguracionStore()
+
+  // las cuatro comidas con los horarios que configuró el Servicio de Alimentación (GET /configuracion/);
+  // si todavía no llegaron, los de utils/comidas
+  const horarios = computed(() => obtenerComidas(configuracion))
+  const enCurso = computed(() => comidaEnCurso(ahora.value, horarios.value))
   const comidaId = computed(() => comidaManual.value ?? enCurso.value)
   const esManual = computed(
     () => comidaManual.value !== null && comidaManual.value !== enCurso.value,
   )
 
-  // COMIDAS + el id que tiene cada una en la API (se relacionan por el nombre)
+  // las comidas + el id que tiene cada una en la API (se relacionan por el nombre)
   const comidas = computed(() =>
-    COMIDAS.map((comida) => ({
+    horarios.value.map((comida) => ({
       ...comida,
       idApi:
         tipos.value.find((t) => normalizarTexto(t.nombre) === normalizarTexto(comida.nombre))?.id ??
@@ -73,6 +79,9 @@ export const useKioscoStore = defineStore('kiosco', () => {
 
   async function cargarCatalogos() {
     cargarConfiguracion()
+    configuracion.cargar().catch(() => {
+      // se usan los horarios por defecto; el aviso de mantenimiento lo maneja el cliente HTTP
+    })
     try {
       const [tiposApi, sectoresApi] = await Promise.all([listarTiposComida(), listarSectores()])
       tipos.value = tiposApi

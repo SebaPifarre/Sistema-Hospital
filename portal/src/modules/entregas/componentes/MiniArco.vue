@@ -5,12 +5,15 @@
  * nombre de la comida está escrito al lado.
  */
 import { computed } from 'vue'
-import { COMIDAS, aMinutos } from '@/utils/comidas'
+import { aMinutos } from '@/utils/comidas'
+import { useKioscoStore } from '../useKiosco'
 
 const props = defineProps({
   /** id de la comida resaltada. */
   activa: { type: String, required: true },
 })
+
+const kiosco = useKioscoStore()
 
 const CENTRO_X = 42
 const CENTRO_Y = 34
@@ -19,7 +22,7 @@ const INICIO = 6 * 60 // el arco va de las 6 a las 23 h
 const FIN = 23 * 60
 
 const paradas = computed(() =>
-  COMIDAS.map((comida) => {
+  kiosco.comidas.map((comida) => {
     const medio = (aMinutos(comida.desde) + aMinutos(comida.hasta)) / 2
     const avance = Math.min(1, Math.max(0, (medio - INICIO) / (FIN - INICIO)))
     const angulo = Math.PI * (1 - avance)

@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from sqlalchemy import func, select, distinct
 from src.core.database import db
+from src.core.utils.hora_local import hoy_local
 from src.core.validaciones.validador_autorizacion_pedidos import motivo_bloqueo, validar_pedido_modificable
 from src.core.modelos.servicios_related.historial_autorizaciones import HistorialAutorizacion
 from werkzeug.exceptions import NotFound, Conflict, Forbidden
@@ -548,7 +549,7 @@ class ServicioAutorizacion:
             if isinstance(fecha_pedido, datetime):
                 fecha_pedido = fecha_pedido.date()
             
-            if fecha_pedido < date.today():
+            if fecha_pedido < hoy_local():
                 raise Conflict(
                     "No se pueden rechazar pedidos de días anteriores."
                 )

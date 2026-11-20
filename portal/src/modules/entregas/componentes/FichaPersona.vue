@@ -268,10 +268,16 @@ const mensaje = computed(() => {
 
 .mosaico-nombre {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 0 6px;
   align-items: center;
   font-size: 13.5px;
   font-weight: 680;
+}
+
+/* en los mosaicos que se pueden tocar, el nombre deja lugar a la casilla de arriba a la derecha */
+.tocable .mosaico-nombre {
+  padding-right: 22px;
 }
 
 .comida-desayuno :deep(svg) {
@@ -349,11 +355,11 @@ const mensaje = computed(() => {
 
 .casilla {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 6px;
+  right: 6px;
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   color: var(--sobre-activo);
   background: var(--superficie);
   border: 1.8px solid var(--borde-fuerte);

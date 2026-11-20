@@ -78,6 +78,19 @@ hr {
     color: #6c757d;
 }
 
+/* Nombres de las comidas en el formulario de configuración. */
+.card.body .mb-3 > h6 {
+    font-size: 1.25rem;
+}
+
+/* Títulos principales y etiquetas de sección del formulario */
+.card.body .paginacion > .form-label,
+.card.body form > h5,
+.card.body label[for="mantenimiento_activo"],
+.card.body label[for="horario_corte_pedido"] {
+    font-size: 1.25rem;
+}
+
 .form-check-input:checked {
     background-color: #dc3545 !important;
     border-color: #dc3545 !important;
