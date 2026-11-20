@@ -11,25 +11,32 @@ export function usePermisoPedido(permiso, fechaInicio = null) {
   const instante = ref(Date.now())
   let intervalo
 
-  const corte = computed(() => {
-    if (!permiso?.fecha_corte) return null
+  /**
+ * Obtiene el horario de corte correspondiente a la operación.
+ *
+ * Para modificar y eliminar, Flask ya devuelve el corte correcto.
+ * Para crear, lo calculamos según la fecha seleccionada.
+ */
+const corte = computed(() => {
+  if (!permiso?.fecha_corte) return null
 
-    if (!fechaInicio?.value) {
-      return permiso.operacion === 'crear'
-        ? null
-        : new Date(permiso.fecha_corte).getTime()
-    }
+  // El pedido ya existe: utilizamos el corte calculado por Flask.
+  if (permiso.operacion !== 'crear') {
+    return new Date(permiso.fecha_corte).getTime()
+  }
 
-    // Hora de corte argentina; fecha seleccionada se interpreta como fecha civil.
-    const dia = new Date(`${fechaInicio.value}T12:00:00Z`)
+  // Para crear necesitamos conocer la fecha seleccionada.
+  if (!fechaInicio?.value) return null
 
-    dia.setUTCDate(dia.getUTCDate() - 1)
+  const dia = new Date(`${fechaInicio.value}T12:00:00Z`)
 
-    const diaAnterior = dia.toISOString().slice(0, 10)
-    const hora = permiso.fecha_corte.slice(11, 19)
+  dia.setUTCDate(dia.getUTCDate() - 1)
 
-    return new Date(`${diaAnterior}T${hora}-03:00`).getTime()
-  })
+  const diaAnterior = dia.toISOString().slice(0, 10)
+  const hora = permiso.fecha_corte.slice(11, 19)
+
+  return new Date(`${diaAnterior}T${hora}-03:00`).getTime()
+})
 
   const vencimiento = computed(() =>
     corte.value == null ? null : corte.value + 10 * 60_000

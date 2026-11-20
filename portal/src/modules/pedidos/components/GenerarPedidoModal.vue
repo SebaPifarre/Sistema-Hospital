@@ -1999,14 +1999,23 @@ onUnmounted(() => {
 
 /* Advertencias relacionadas con el horario de corte. */
 .aviso-corte {
-  padding: 12px;
+  padding: 12px 16px;
   margin: 12px 0;
 
-  border: 1px solid var(--borde);
+  border: 1px solid #dc2626;
+  border-left: 4px solid #dc2626;
   border-radius: 8px;
 
-  color: var(--texto);
-  background: var(--superficie-suave);
+  color: #991b1b;
+  background-color: #fee2e2;
+
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.aviso-corte strong {
+  color: #b91c1c;
+  font-weight: 700;
 }
 
 

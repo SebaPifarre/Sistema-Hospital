@@ -363,7 +363,7 @@ async function verDetallePedido(pedidoId) {
  */
 function cancelarEliminacionAlSalir() {
   if (eliminando.value || !permisoEliminar.value?.token) return
-  
+
   const csrf = useAuthStore().csrfToken
 
   const base = (
@@ -664,6 +664,7 @@ async function pedidoCreado() {
         <!-- Aviso durante el período de gracia -->
         <p
           v-if="graciaEliminar"
+          class="aviso-corte"
           role="alert"
         >
           El corte ya pasó. Tenés {{ restanteEliminar }}
@@ -877,6 +878,26 @@ async function pedidoCreado() {
   color: var(--texto);
 }
 
+
+.aviso-corte {
+  padding: 12px 16px;
+  margin: 12px 0;
+
+  border: 1px solid #dc2626;
+  border-left: 4px solid #dc2626;
+  border-radius: 8px;
+
+  color: #991b1b;
+  background-color: #fee2e2;
+
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.aviso-corte strong {
+  color: #b91c1c;
+  font-weight: 700;
+}
 
 
 @media (max-width: 600px) {
