@@ -83,7 +83,7 @@ hr {
     font-size: 1.25rem;
 }
 
-/* Títulos principales y etiquetas de sección del formulario. */
+/* Títulos principales y etiquetas de sección del formulario */
 .card.body .paginacion > .form-label,
 .card.body form > h5,
 .card.body label[for="mantenimiento_activo"],
