@@ -41,7 +41,7 @@ def create_app(env='development', static_folder="../../static"):
         app,
         resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
         supports_credentials=True,
-        allow_headers=["Content-Type", "X-CSRF-TOKEN"],
+        allow_headers=["Content-Type", "X-CSRF-TOKEN", "X-Pedido-Permiso"],
     )
 
     with app.app_context():   # Esto es para probar el deploy
