@@ -1,6 +1,6 @@
 #from src.core.servicios.servicio_sectores import ServicioSector as servicio
 from datetime import date, datetime
-
+from src.core.utils.hora_local import hoy_local
 
 '''Validar:
     - si están todos los datos  // -> estructura y tipos de datos para la creación de un pedido
@@ -43,7 +43,7 @@ def _validar_fechas(payload: dict, errores: list[str]) -> tuple[date | None, dat
         )
 
     if inicio is not None:
-        if inicio < date.today():
+        if inicio < hoy_local():
             errores.append(
                 "La fecha de inicio no puede ser anterior a la fecha actual."
             )
