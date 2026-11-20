@@ -5,7 +5,7 @@ import FiltrosReporte from '../componentes/FiltrosReporte.vue'
 import GraficoResumen from '../componentes/GraficoResumen.vue'
 import DistribucionMenus from '../componentes/DistribucionMenus.vue'
 import ExportarReporteCsv from '../componentes/ExportarReporteCsv.vue'
-import { fecha, validarCampo } from '@/utils/validaciones'
+import { obtenerErrorFiltrosReporte } from '../validaciones'
 import {
   descargarResumen,
   obtenerDistribucionPorMenu,
@@ -27,8 +27,6 @@ const CONDICIONES = [
   { id: 'excepciones', nombre: 'Excepciones' },
   { id: 'residentes', nombre: 'Residentes' },
 ]
-const TIPOS_CSV = ['pedidos', 'autorizaciones', 'entregas']
-
 const filtros = reactive({
   fecha_desde: '',
   fecha_hasta: '',
@@ -203,59 +201,15 @@ async function cargarPagina() {
   await Promise.all([cargarResumenes(), cargarDistribucionMenus()])
 }
 
-function opcionDisponible(valor, lista) {
-  return lista.some((opcion) => String(opcion.id) === String(valor))
-}
-
 function validarFiltros(estado, { csv = false } = {}) {
-  if (csv && !TIPOS_CSV.includes(tipoCsv.value)) {
-    errorFechas.value = 'Elegí un tipo de reporte válido para exportar.'
-    return false
-  }
-
-  if (estado.fecha_desde && validarCampo(estado.fecha_desde, [fecha()])) {
-    errorFechas.value = 'La fecha desde no es válida.'
-    return false
-  }
-  if (estado.fecha_hasta && validarCampo(estado.fecha_hasta, [fecha()])) {
-    errorFechas.value = 'La fecha hasta no es válida.'
-    return false
-  }
-  if (Boolean(estado.fecha_desde) !== Boolean(estado.fecha_hasta)) {
-    errorFechas.value = 'Completá las dos fechas para filtrar por período.'
-    return false
-  }
-  if (csv && (!estado.fecha_desde || !estado.fecha_hasta)) {
-    errorFechas.value = 'Para descargar el CSV, indicá una fecha desde y una fecha hasta.'
-    return false
-  }
-  if (estado.fecha_desde && estado.fecha_desde > estado.fecha_hasta) {
-    errorFechas.value = 'La fecha desde no puede ser posterior a la fecha hasta.'
-    return false
-  }
-
-  const filtrosCatalogo = [
-    ['sector', opciones.sectores, 'El sector seleccionado ya no está disponible.'],
-    ['tipo_comida', opciones.comidas, 'El tipo de comida seleccionado ya no está disponible.'],
-    ['tipo_menu', opciones.menus, 'El menú seleccionado ya no está disponible.'],
-  ]
-  for (const [campo, lista, mensaje] of filtrosCatalogo) {
-    if (estado[campo] && (!lista.length || !opcionDisponible(estado[campo], lista))) {
-      errorFechas.value = mensaje
-      return false
-    }
-  }
-  if (!AGRUPACIONES.some((opcion) => opcion.id === estado.agrupar_por)) {
-    errorFechas.value = 'Elegí una agrupación válida.'
-    return false
-  }
-  if (!CONDICIONES.some((opcion) => opcion.id === estado.condicion)) {
-    errorFechas.value = 'Elegí una condición válida.'
-    return false
-  }
-
-  errorFechas.value = ''
-  return true
+  errorFechas.value = obtenerErrorFiltrosReporte(estado, {
+    csv,
+    tipoCsv: tipoCsv.value,
+    opciones,
+    agrupaciones: AGRUPACIONES,
+    condiciones: CONDICIONES,
+  })
+  return !errorFechas.value
 }
 
 async function aplicarFiltros() {
