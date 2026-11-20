@@ -420,7 +420,7 @@ onMounted(cargarDatos)
 
       <button
         type="button"
-        class="boton boton-agregar"
+        class="boton boton-primario boton-agregar"
         @click="iniciarCreacion"
       >
         Agregar personal fijo
@@ -555,27 +555,7 @@ onMounted(cargarDatos)
 }
 
 
-/* Botón para agregar personal fijo */
-.boton-agregar {
-  background-color: rgba(3, 201, 169);
-  color: white;
-  border: none;
-  transition: background-color 0.2s ease;
-  padding: 6px 10px;
-  margin: 16px;
-  margin-bottom: 25px;
-  margin-left: 0;
-
-}
-
-.boton-agregar:hover {
-  background-color: rgba(27, 163, 156);
-}
-
-.boton-agregar:active {
-  background-color: rgba(27, 163, 156);
-}
-
+.boton-agregar { margin: 16px 0 25px; }
 
 @keyframes girar {
   to {
