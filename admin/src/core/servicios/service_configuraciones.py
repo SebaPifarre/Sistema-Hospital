@@ -3,7 +3,7 @@ from src.core.modelos.configuracion.mantenimiento import Mantenimiento
 from src.core.modelos.configuracion.horarios_comidas import HorariosComidas
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 from sqlalchemy import select, update, Time
-from datetime import time, datetime, timedelta
+from datetime import date, time, datetime, timedelta
 from zoneinfo import ZoneInfo
 from src.core.database import db
 import logging
@@ -168,15 +168,17 @@ class ConfiguracionesService:
           except Exception as e:
                raise Exception(f"Error interno en la base de datos: {str(e)}")
 
-     def en_horario_de_corte(self, fecha_pedido: datetime):
+     def en_horario_de_corte(self, fecha_pedido: date):
          config = db.session.get(Mantenimiento, 1)
          if (not config):
               raise ValueError("No se encontro ninguna configuracion en el sistema")
          ahora = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires"))
          mañana = (ahora + timedelta(days=1)).date()
-         if (fecha_pedido.date() == mañana):
-              return ahora.time() <= config.horario_corte_pedido
-         return True;
+
+         momento_corte = datetime.combine(mañana, config.horario_corte_pedido, ahora)
+
+         return ahora <= momento_corte
+         
         
 
 
