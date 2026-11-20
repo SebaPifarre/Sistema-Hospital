@@ -1,9 +1,11 @@
 <script setup>
+import CampoFormulario from '@/componentes/CampoFormulario.vue'
+
 defineProps({
   personaEditando: { type: Object, default: null },
   cargandoEdicion: { type: Boolean, required: true },
   guardandoEdicion: { type: Boolean, required: true },
-  errorEdicion: { type: String, required: true },
+  errores: { type: Object, required: true },
   formulario: { type: Object, required: true },
   menus: { type: Array, required: true }
 })
@@ -32,49 +34,64 @@ const emit = defineEmits(['guardar', 'cerrar', 'cancelar', 'cerrar-fondo'])
           v-else-if="personaEditando"
           class="formulario-personal"
           @submit.prevent="emit('guardar')"
+          novalidate
         >
-          <div class="campo-formulario">
-            <label for="nombre">Nombre</label>
+          <CampoFormulario
+            id="nombre"
+            etiqueta="Nombre"
+            :error="errores.nombre"
+            v-slot="{ aria }"
+          >
             <input
               id="nombre"
+              v-bind="aria"
               v-model="formulario.nombre"
               type="text"
               maxlength="100"
-              required
             />
-          </div>
+          </CampoFormulario>
 
-          <div class="campo-formulario">
-            <label for="apellido">Apellido</label>
+          <CampoFormulario
+            id="apellido"
+            etiqueta="Apellido"
+            :error="errores.apellido"
+            v-slot="{ aria }"
+          >
             <input
               id="apellido"
+              v-bind="aria"
               v-model="formulario.apellido"
               type="text"
               maxlength="100"
-              required
             />
-          </div>
+          </CampoFormulario>
 
-          <div class="campo-formulario">
-            <label for="dni">DNI</label>
+          <CampoFormulario
+            id="dni"
+            etiqueta="DNI"
+            :error="errores.dni"
+            v-slot="{ aria }"
+          >
             <input
               id="dni"
+              v-bind="aria"
               v-model="formulario.dni"
               type="text"
               inputmode="numeric"
-              pattern="[0-9]{7,8}"
               maxlength="8"
-              minlength="7"
-              required
             />
-          </div>
+          </CampoFormulario>
 
-          <div class="campo-formulario">
-            <label for="menu">Tipo de menú</label>
+          <CampoFormulario
+            id="menu_id"
+            etiqueta="Tipo de menú"
+            :error="errores.menu_id"
+            v-slot="{ aria }"
+          >
             <select
-              id="menu"
+              id="menu_id"
+              v-bind="aria"
               v-model="formulario.menu_id"
-              required
             >
               <option value="" disabled>
                 Seleccioná un menú
@@ -88,11 +105,11 @@ const emit = defineEmits(['guardar', 'cerrar', 'cancelar', 'cerrar-fondo'])
                 {{ menu.nombre }}
               </option>
             </select>
-          </div>
+          </CampoFormulario>
 
           <!-- Errores locales o de un campo informados por la API. -->
-          <p v-if="errorEdicion" class="aviso aviso-error" role="alert">
-            {{ errorEdicion }}
+          <p v-if="errores.general" class="aviso aviso-error" role="alert">
+            {{ errores.general }}
           </p>
 
           <div class="acciones-formulario">
@@ -162,4 +179,46 @@ const emit = defineEmits(['guardar', 'cerrar', 'cancelar', 'cerrar-fondo'])
 }
 .acciones-formulario { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 @media (max-width: 500px) { .modal-personal { padding: 18px; } }
+
+/* CampoFormulario es un componente hijo: usamos :deep para conservar el diseño. */
+.formulario-personal :deep(.campo) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.formulario-personal :deep(.campo label) {
+  font-weight: 650;
+  color: var(--texto);
+}
+/*
+.formulario-personal :deep(.control input),
+.formulario-personal :deep(.control select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  color: var(--texto);
+  background: var(--superficie);
+  font: inherit;
+}*/
+
+.formulario-personal :deep(.control.invalido input),
+.formulario-personal :deep(.control.invalido select) {
+  border-color: var(--rechazado);
+}
+
+/*
+.formulario-personal :deep(.control input:focus-visible),
+.formulario-personal :deep(.control select:focus-visible) {
+  outline: none;
+  border-color: var(--datos);
+  box-shadow: var(--foco);
+}*/
+
+.formulario-personal :deep(.error-campo) {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--rechazado);
+}
 </style>

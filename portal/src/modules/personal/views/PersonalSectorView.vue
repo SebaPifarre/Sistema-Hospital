@@ -7,6 +7,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import { useAvisosStore } from '@/stores/avisos'
+import { useFormulario } from '@/composables/useFormulario'
+import { requerido, dni, nombre, longitud } from '@/utils/validaciones'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import BuscarPersonal from '../componentes/BuscarPersonal.vue'
 import ListarPersonal from '../componentes/ListarPersonal.vue'
@@ -35,26 +37,39 @@ const errorDetalle = ref('')
 
 const personaEditando = ref(null)
 const cargandoEdicion = ref(false)
-const guardandoEdicion = ref(false)
-const errorEdicion = ref('')
-const formularioEdicion = ref({
-  nombre: '',
-  apellido: '',
-  dni: '',
-  menu_id: ''
-})
+const {
+  valores: formularioEdicion,
+  errores: erroresEdicion,
+  enviando: guardandoEdicion,
+  enviar: enviarEdicion,
+  cargar: cargarEdicion,
+} = useFormulario(
+  { nombre: '', apellido: '', dni: '', menu_id: '' },
+  {
+    nombre: [requerido('Ingresá el nombre.'), nombre(), longitud(1, 100)],
+    apellido: [requerido('Ingresá el apellido.'), nombre(), longitud(1, 100)],
+    dni: [requerido('Ingresá el DNI.'), dni()],
+    menu_id: [requerido('Seleccioná un menú.')],
+  },
+)
 
 const tiposPersonal = ref([])
 const personaNueva = ref(false)
-const cargandoCreacion = ref(false)
-const guardandoCreacion = ref(false)
-const errorCreacion = ref('')
-const formularioCreacion = ref({
-  nombre: '',
-  apellido: '',
-  dni: '',
-  menu_id: ''
-})
+const {
+  valores: formularioCreacion,
+  errores: erroresCreacion,
+  enviando: guardandoCreacion,
+  enviar: enviarCreacion,
+  cargar: cargarCreacion,
+} = useFormulario(
+  { nombre: '', apellido: '', dni: '', menu_id: '' },
+  {
+    nombre: [requerido('Ingresá el nombre.'), nombre(), longitud(1, 100)],
+    apellido: [requerido('Ingresá el apellido.'), nombre(), longitud(1, 100)],
+    dni: [requerido('Ingresá el DNI.'), dni()],
+    menu_id: [requerido('Seleccioná un menú.')],
+  },
+)
 
 const personaEliminando = ref(null)
 const eliminandoPersona = ref(false)
@@ -137,22 +152,20 @@ async function verPersona(personaId) {
 
 async function iniciarEdicion(personaId) {
   personaEditando.value = null
-  errorEdicion.value = ''
+  cargarEdicion({}) // Resetea valores y errores antes de abrir otra edición.
   cargandoEdicion.value = true
 
   try {
     const persona = await obtenerPersonaPorId(personaId)
     personaEditando.value = persona
-
-    formularioEdicion.value = {
+    cargarEdicion({
       nombre: persona.nombre ?? '',
       apellido: persona.apellido ?? '',
       dni: String(persona.dni ?? ''),
-      menu_id: persona.menu_id ?? ''
-    }
+      menu_id: persona.menu_id ?? '',
+    })
   } catch (err) {
-    // cliente.js ya muestra los errores HTTP.
-    // No abrimos la edición si la consulta falló.
+    // Los errores HTTP ya se presentan mediante cliente.js.
   } finally {
     cargandoEdicion.value = false
   }
@@ -161,44 +174,40 @@ async function iniciarEdicion(personaId) {
 async function guardarEdicion() {
   if (!personaEditando.value || guardandoEdicion.value) return
 
-  guardandoEdicion.value = true
-  errorEdicion.value = ''
-
   try {
-    const datos = {
-      nombre: formularioEdicion.value.nombre.trim(),
-      apellido: formularioEdicion.value.apellido.trim(),
-      dni: formularioEdicion.value.dni.trim(),
+    const enviado = await enviarEdicion(async (valores) => {
+      const datos = {
+        nombre: valores.nombre.trim(),
+        apellido: valores.apellido.trim(),
+        dni: valores.dni.trim(),
+        // No se permite cambiar el sector ni el tipo de personal.
+        id_tipo_personal: personaEditando.value.tipo.id,
+        sector_id: personaEditando.value.sector.id,
+        menu_id: Number(valores.menu_id),
+      }
+      await editarPersona(personaEditando.value.id, datos)
+    })
 
-      // El tipo de personal y el sector se conservan.
-      id_tipo_personal: personaEditando.value.tipo.id,
-      sector_id: personaEditando.value.sector.id,
-      menu_id: Number(formularioEdicion.value.menu_id)
-    }
+    if (!enviado) return // Error de validación: modal permanece abierto.
 
-    await editarPersona(personaEditando.value.id, datos)
-
-    // Primero confirmamos la operación, luego actualizamos la vista.
     personaEditando.value = null
     avisos.avisar('Persona actualizada correctamente.', 'exito')
     await cargarPersonal(busqueda.value.trim())
-
   } catch (err) {
-    // Los errores HTTP generales ya se muestran mediante cliente.js.
-    // Un 400 asociado a un campo NO genera aviso global: lo mostramos acá.
-    if (err?.status === 400 && err?.campo) {
-      errorEdicion.value = err.detalle
-    } else if (typeof err?.status !== 'number') {
-      errorEdicion.value = err?.message ?? 'No se pudieron guardar los cambios.'
+    // Errores HTTP generales: cliente.js ya avisó; errores 400 por campo:
+    // enviarEdicion los colocó en erroresEdicion.
+    if (typeof err?.status !== 'number') {
+      erroresEdicion.value = {
+        ...erroresEdicion.value,
+        general: err?.message ?? 'No se pudieron guardar los cambios.',
+      }
     }
-  } finally {
-    guardandoEdicion.value = false
   }
 }
 
 function cerrarEdicion() {
   personaEditando.value = null
-  errorEdicion.value = ''
+  cargarEdicion({})
   cargandoEdicion.value = false
 }
 
@@ -221,66 +230,42 @@ async function cargarTiposPersonal() {
  */
 function iniciarCreacion() {
   personaNueva.value = true
-  errorCreacion.value = ''
-
-  formularioCreacion.value = {
-    nombre: '',
-    apellido: '',
-    dni: '',
-    menu_id: ''
-  }
+  cargarCreacion({})
 }
 
-
-/**
- * Registra una nueva persona de tipo Personal Fijo.
- *
- * Obtiene los datos ingresados en el formulario, identifica el tipo
- * de personal correspondiente y envía la información al backend.
- *
- * Si la operación es exitosa, cierra el modal y actualiza
- * el listado de personal del sector.
- *
- * Si ocurre un error, muestra un mensaje y mantiene abierto
- * el formulario para permitir su corrección.
- */
+/** Registra una persona fija usando validación por campo y envío protegido. */
 async function guardarCreacion() {
   if (guardandoCreacion.value) return
 
-  guardandoCreacion.value = true
-  errorCreacion.value = ''
-
   try {
-    const tipoFijo = tiposPersonal.value.find(
-      tipo => tipo.nombre.toLowerCase() === 'personal fijo'
-    )
+    const enviado = await enviarCreacion(async (valores) => {
+      const tipoFijo = tiposPersonal.value.find(
+        (tipo) => tipo.nombre.toLowerCase() === 'personal fijo',
+      )
+      if (!tipoFijo) throw new Error('No se encontró el tipo de Personal Fijo.')
 
-    if (!tipoFijo) {
-      throw new Error('No se encontró el tipo de Personal Fijo.')
-    }
+      const datos = {
+        nombre: valores.nombre.trim(),
+        apellido: valores.apellido.trim(),
+        dni: valores.dni.trim(),
+        id_tipo_personal: tipoFijo.id,
+        menu_id: Number(valores.menu_id),
+      }
+      await crearPersona(datos)
+    })
 
-    const datos = {
-      nombre: formularioCreacion.value.nombre.trim(),
-      apellido: formularioCreacion.value.apellido.trim(),
-      dni: formularioCreacion.value.dni.trim(),
-      id_tipo_personal: tipoFijo.id,
-      menu_id: Number(formularioCreacion.value.menu_id)
-    }
-
-    await crearPersona(datos)
+    if (!enviado) return
 
     personaNueva.value = false
     avisos.avisar('Persona creada correctamente.', 'exito')
     await cargarPersonal(busqueda.value.trim())
-
   } catch (err) {
-    if (err?.status === 400 && err?.campo) {
-      errorCreacion.value = err.detalle
-    } else if (typeof err?.status !== 'number') {
-      errorCreacion.value = err?.message ?? 'No se pudo crear la persona.'
+    if (typeof err?.status !== 'number') {
+      erroresCreacion.value = {
+        ...erroresCreacion.value,
+        general: err?.message ?? 'No se pudo crear la persona.',
+      }
     }
-  } finally {
-    guardandoCreacion.value = false
   }
 }
 
@@ -292,7 +277,7 @@ async function guardarCreacion() {
  */
 function cerrarCreacion() {
   personaNueva.value = false
-  errorCreacion.value = ''
+  cargarCreacion({})
 }
 
 
@@ -485,7 +470,7 @@ onMounted(cargarDatos)
       :persona-editando="personaEditando"
       :cargando-edicion="cargandoEdicion"
       :guardando-edicion="guardandoEdicion"
-      :error-edicion="errorEdicion"
+      :errores="erroresEdicion"
       :formulario="formularioEdicion"
       :menus="menus"
       @guardar="guardarEdicion"
@@ -499,7 +484,7 @@ onMounted(cargarDatos)
       :formulario="formularioCreacion"
       :menus="menus"
       :guardando-creacion="guardandoCreacion"
-      :error-creacion="errorCreacion"
+      :errores="erroresCreacion"
       @guardar="guardarCreacion"
       @cerrar="cerrarCreacion"
     />
