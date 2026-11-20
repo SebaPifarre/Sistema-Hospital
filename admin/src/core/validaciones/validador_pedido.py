@@ -57,6 +57,45 @@ def _validar_fechas(payload: dict, errores: list[str]) -> tuple[date | None, dat
     return inicio, fin # Para normalizar, no imp cómo me lleguen los datos, yo retorno siempre el mismo formato.
 
 
+def _validar_fechas_excluidas(payload: dict, inicio: date | None,
+                             fin: date | None, errores: list[str]) -> set[date]:
+
+    fechas = payload.get("fechas_excluidas", [])
+
+    if not isinstance(fechas, list):
+        errores.append("Las fechas excluidas deben ser una lista.")
+        return set()
+
+    fechas_ok = set()
+
+    for valor in fechas:
+
+        fecha = _parsear_fecha(valor, "Fecha excluida", errores)
+
+        if fecha is None:
+            continue
+
+        if inicio is not None and fin is not None:
+            if not inicio <= fecha <= fin:
+                errores.append(
+                    f"La fecha excluida {valor} está fuera del período seleccionado."
+                )
+                continue
+
+        if fecha in fechas_ok:
+            errores.append(f"La fecha {valor} está excluida más de una vez.")
+            continue
+
+        fechas_ok.add(fecha)
+
+    if inicio is not None and fin is not None and inicio <= fin:
+        cantidad_dias = (fin - inicio).days + 1
+
+        if len(fechas_ok) == cantidad_dias:
+            errores.append("No se pueden excluir todos los días del período.")
+
+    return fechas_ok
+
 def _validad_periodicidad(payload: dict, errores: list[str]) -> str | None:
     periodicidad = payload.get("periodicidad")
     if periodicidad not in PERIOCIDADES_VALIDAS: # esto cubre tanto el caso en el que falta o el valor es incorrecto, pues .get() devuelve None si la clave no existe.
@@ -126,6 +165,13 @@ def validar_datos_pedido(payload: dict):
     errores = []
     periodicidad = _validad_periodicidad(payload, errores)
     inicio, fin = _validar_fechas(payload, errores)
+
+    fechas_excluidas = _validar_fechas_excluidas(
+        payload, inicio, fin, errores
+    )
+
+
+
     solicitudes = _validar_solicitudes(payload, errores)
 
     if errores:
@@ -136,6 +182,8 @@ def validar_datos_pedido(payload: dict):
         "fecha_inicio": inicio,          
         "fecha_fin": fin,                # date (igual a inicio si no vino)
         "solicitudes": solicitudes,      # [{"id_personal": 12, "tipo_comida": "almuerzo"}, ...]
+        "fechas_excluidas": fechas_excluidas,  
+
     }
 
     
