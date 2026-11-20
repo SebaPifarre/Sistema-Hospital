@@ -84,7 +84,7 @@ class ResumenService:
 
         Args:
             agrupar_por (str): `semana`, `mes`, `sector`, `tipo_comida`,
-                `tipo_solicitud` o `dia`. Los valores no reconocidos
+                `tipo_menu`, `tipo_solicitud` o `dia`. Los valores no reconocidos
                 usan la fecha de retiro (`dia`).
 
         Returns:
@@ -103,6 +103,9 @@ class ResumenService:
         elif agrupar_por == 'tipo_comida':
             columna = TipoDeComida.tipo.label('agrupador')
             criterio = TipoDeComida.tipo
+        elif agrupar_por == 'tipo_menu':
+            criterio = func.coalesce(Menu.name, 'Sin menú')
+            columna = criterio.label('agrupador')
         elif agrupar_por == 'tipo_solicitud':
             columna = case(
                 (
@@ -240,6 +243,8 @@ class ResumenService:
             .where(Solicitud.borrado_logico.is_(False))
         )
         query = self._joins_resumen(query)
+        if agrupar_por == 'tipo_menu':
+            query = query.outerjoin(Menu, Solicitud.id_menu == Menu.id)
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(criterio_group).order_by(columna_conteo.desc())
@@ -257,7 +262,7 @@ class ResumenService:
             sector_id: Sector seleccionado; para jefes se fuerza su sector asignado.
             tipo_comida, tipo_menu: Filtros opcionales de catálogo.
             periodo_por: Período temporal: `dia`, `semana` o `mes`.
-            agrupar_por: Dimensión de las series: `sector`, `tipo_comida` o `tipo_solicitud`.
+            agrupar_por: Dimensión de las series: `sector`, `tipo_comida`, `tipo_menu` o `tipo_solicitud`.
             usuario_id: Usuario que solicita el resumen.
             condicion: Categoría de solicitud seleccionada.
 
@@ -266,7 +271,7 @@ class ResumenService:
         """
         if periodo_por not in ('dia', 'semana', 'mes'):
             raise ValueError("La evolución debe agruparse por dia, semana o mes.")
-        if agrupar_por not in ('sector', 'tipo_comida', 'tipo_solicitud'):
+        if agrupar_por not in ('sector', 'tipo_comida', 'tipo_menu', 'tipo_solicitud'):
             raise ValueError("La agrupación de la evolución no es válida.")
 
         sector_id = self._verificar_sector_jefe(usuario_id, sector_id)
@@ -290,6 +295,8 @@ class ResumenService:
             .where(Solicitud.borrado_logico.is_(False))
         )
         query = self._joins_resumen(query)
+        if agrupar_por == 'tipo_menu':
+            query = query.join(Menu, Solicitud.id_menu == Menu.id)
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(expresion_periodo, criterio_agrupacion).order_by(expresion_periodo, criterio_agrupacion)
@@ -360,6 +367,8 @@ class ResumenService:
             .where(Solicitud.borrado_logico.is_(False))
         )
         query = self._joins_resumen(query)
+        if agrupar_por == 'tipo_menu':
+            query = query.join(Menu, Solicitud.id_menu == Menu.id)
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(criterio_group).order_by(criterio_group)
@@ -415,6 +424,8 @@ class ResumenService:
             .where(Solicitud.borrado_logico.is_(False), func.lower(Estado.nombre) == 'autorizado')
         )
         query = self._joins_resumen(query)
+        if agrupar_por == 'tipo_menu':
+            query = query.join(Menu, Solicitud.id_menu == Menu.id)
         query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(criterio_group).order_by(criterio_group)

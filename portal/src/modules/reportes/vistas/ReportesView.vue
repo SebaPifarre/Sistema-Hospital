@@ -23,7 +23,7 @@ const AGRUPACIONES = [
   { id: 'mes', nombre: 'Mes' },
   { id: 'sector', nombre: 'Sector' },
   { id: 'tipo_comida', nombre: 'Tipo de comida' },
-  { id: 'tipo_solicitud', nombre: 'Tipo de solicitud' },
+  { id: 'tipo_menu', nombre: 'Tipo de menú' },
 ]
 const CONDICIONES = [
   { id: 'todas', nombre: 'Todas' },

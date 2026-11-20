@@ -37,7 +37,7 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         fecha_hasta (str | None): Fin del rango de retiro.
         tipo_comida (int | str | None): ID o nombre del tipo de comida.
         agrupar_por (str): Criterio: `dia`, `semana`, `mes`, `sector`,
-            `tipo_comida` o `tipo_solicitud`.
+            `tipo_comida`, `tipo_menu` o `tipo_solicitud`.
         tipo_menu (int | str | None): ID o nombre del menú.
         condicion (str | None): Condición recibida por la función.
         sector (int | str | None): ID o nombre del sector.
@@ -63,7 +63,7 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
     if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
             raise ValueError("El rango de fecha ingresado es incoherente.")
     
-    opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida', 'tipo_solicitud']
+    opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida', 'tipo_menu', 'tipo_solicitud']
     opciones_condicion_validas = ['regulares', 'excepciones','residentes' ,'todas']
     if agrupar_por not in opciones_agrupacion_validas:
         raise ValueError(f"Parámetro para agrupar invalido, Opciones permitidas: {opciones_agrupacion_validas}")
