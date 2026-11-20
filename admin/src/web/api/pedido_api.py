@@ -41,7 +41,7 @@ def listar_tipos_comida_pedidos():
         for tipo in tipos
     ]), 200
 
-    
+
 
 def _leer_fecha(param):
     """
@@ -254,7 +254,7 @@ def obtener_pedido(pedido_id):
 
     try:
         pedido = g.pedido
-        return jsonify(pedido.to_dict()), 200
+        return jsonify(pedido.to_dict_detalle()), 200
    
     except Exception as e:
         current_app.logger.exception(
