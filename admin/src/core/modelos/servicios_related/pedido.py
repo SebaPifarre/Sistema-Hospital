@@ -85,3 +85,104 @@ class Pedido(BaseModel):
                 if not solicitud.borrado_logico
             ]
         }
+
+
+
+    def to_dict_detalle(self):
+    """
+    Serializa un pedido con sus solicitudes nominadas y
+    las cantidades pedidas y autorizadas.
+
+    Returns:
+        dict: Información completa del pedido para consulta.
+    """
+
+    solicitudes_activas = [
+        solicitud
+        for solicitud in self.solicitudes
+        if not solicitud.borrado_logico
+    ]
+
+    solicitudes_activas.sort(
+        key=lambda s: (
+            s.fecha_para_retiro,
+            s.id_tipo_comida,
+            s.orden
+        )
+    )
+
+    # Cantidades agrupadas por tipo de comida y menú.
+    cantidades = {}
+
+    for solicitud in solicitudes_activas:
+        comida = solicitud.tipo_comida.tipo
+        menu = solicitud.menu.name
+
+        clave = (comida, menu)
+
+        if clave not in cantidades:
+            cantidades[clave] = {
+                "tipo_comida": comida,
+                "tipo_menu": menu,
+                "cantidad_pedida": 0,
+                "cantidad_autorizada": 0
+            }
+
+        cantidades[clave]["cantidad_pedida"] += 1
+
+        if solicitud.estado.nombre.casefold() == "autorizado":
+            cantidades[clave]["cantidad_autorizada"] += 1
+
+    # Mientras esté confirmado, todavía no hay cantidades autorizadas para mostrar.
+    revisado = self.estado.nombre.casefold() != "confirmado"
+
+    resumen = list(cantidades.values())
+
+    if not revisado:
+        for item in resumen:
+            item["cantidad_autorizada"] = None
+
+    return {
+        "id": self.id,
+        "id_sector": self.id_sector,
+        "sector": self.sector.nombre,
+        "id_estado": self.id_estado,
+        "estado": self.estado.nombre,
+        "id_periodicidad": self.id_periodicidad,
+
+        "fecha_inicio": self.fecha_inicio.isoformat(),
+        "fecha_fin": (
+            self.fecha_fin.isoformat()
+            if self.fecha_fin is not None
+            else None
+        ),
+
+        "motivo_rechazo": self.motivo_rechazo,
+
+        "solicitudes": [
+            {
+                "id": solicitud.id,
+                "id_personal": solicitud.id_personal,
+                "nombre": solicitud.personal.nombre,
+                "apellido": solicitud.personal.apellido,
+                "dni": solicitud.personal.dni,
+
+                "id_tipo_comida": solicitud.id_tipo_comida,
+                "tipo_comida": solicitud.tipo_comida.tipo,
+
+                "id_menu": solicitud.id_menu,
+                "tipo_menu": solicitud.menu.name,
+
+                "id_tipo_solicitud": solicitud.id_tipo_solicitud,
+                "tipo_solicitud": solicitud.tipo_solicitud.nombre,
+
+                "id_estado": solicitud.id_estado,
+                "estado": solicitud.estado.nombre,
+
+                "orden": solicitud.orden
+            }
+            for solicitud in solicitudes_activas
+        ],
+
+        "resumen_cantidades": resumen
+    }
