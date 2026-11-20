@@ -1,3 +1,7 @@
+<!--
+  Vista principal de reportes. Coordina filtros, consultas agrupadas, indicadores,
+  distribuciones, evolución temporal y exportación de los resúmenes a CSV.
+-->
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
@@ -17,6 +21,7 @@ import {
   obtenerReportes,
 } from '../servicio'
 
+/** Criterios permitidos para agrupar las filas y las series del reporte. */
 const AGRUPACIONES = [
   { id: 'dia', nombre: 'Día' },
   { id: 'semana', nombre: 'Semana' },
@@ -25,12 +30,14 @@ const AGRUPACIONES = [
   { id: 'tipo_comida', nombre: 'Tipo de comida' },
   { id: 'tipo_menu', nombre: 'Tipo de menú' },
 ]
+/** Categorías de solicitudes disponibles como filtro del reporte. */
 const CONDICIONES = [
   { id: 'todas', nombre: 'Todas' },
   { id: 'regulares', nombre: 'Regulares' },
   { id: 'excepciones', nombre: 'Excepciones' },
   { id: 'residentes', nombre: 'Residentes' },
 ]
+/** Valores editables del formulario; se copian a `filtrosAplicados` al consultar. */
 const filtros = reactive({
   fecha_desde: '',
   fecha_hasta: '',
@@ -41,6 +48,7 @@ const filtros = reactive({
   agrupar_por: 'dia',
   condicion: 'todas',
 })
+/** Filtros de la última consulta, compartidos por resúmenes, gráficos y CSV. */
 const filtrosAplicados = ref({ ...filtros })
 const opciones = reactive({ sectores: [], comidas: [], menus: [] })
 const resumenes = ref({ pedidos: [], autorizaciones: [], entregas: [] })
@@ -55,6 +63,7 @@ const tipoCsv = ref('pedidos')
 const vistaTabla = ref(false)
 const errorFechas = ref('')
 
+/** Une por agrupación los resúmenes de pedidos, autorizaciones y entregas. */
 const filasGrafico = computed(() => {
   const grupos = new Map()
   const asegurarGrupo = (agrupacion) => {
@@ -104,6 +113,7 @@ const filasGrafico = computed(() => {
   )
 })
 
+/** Suma una métrica de las filas agrupadas recibidas para los indicadores de cabecera. */
 const sumarCampo = (filas, campo) => filas.reduce((total, fila) => total + Number(fila[campo] ?? 0), 0)
 const totalPedidas = computed(() => sumarCampo(resumenes.value.pedidos, 'total'))
 const totalAutorizadas = computed(() => sumarCampo(resumenes.value.autorizaciones, 'total_autorizadas'))
@@ -112,28 +122,22 @@ const totalPendientes = computed(() => Math.max(0, sumarCampo(resumenes.value.au
 const totalExcepciones = computed(() => sumarCampo(resumenes.value.pedidos, 'excepciones'))
 const totalRegulares = computed(() => sumarCampo(resumenes.value.pedidos, 'regulares'))
 const cantidadGrupos = computed(() => filasGrafico.value.length)
-const maximoMenu = computed(() => Math.max(1, ...distribucionMenus.value.map((menu) => menu.total)))
+/** Prepara las filas de menú y asigna su clase de color para el gráfico. */
 const datosDistribucionMenus = computed(() => ({
-  ancho: 440,
-  alto: Math.max(210, distribucionMenus.value.length * 66 + 32),
-  filas: distribucionMenus.value.map((menu, indice) => ({
+  filas: distribucionMenus.value.map((menu) => ({
     ...menu,
-    y: 26 + indice * 66,
-    anchoBarra: (menu.total / maximoMenu.value) * 220,
     clase: claseMenu(menu.nombre),
   })),
 }))
-const maximoSector = computed(() => Math.max(1, ...distribucionSectores.value.map((sector) => Number(sector.total ?? 0))))
+
+/** Normaliza las cantidades por sector antes de pasarlas al componente gráfico. */
 const datosDistribucionSectores = computed(() => ({
-  ancho: 440,
-  alto: Math.max(210, distribucionSectores.value.length * 66 + 32),
-  filas: distribucionSectores.value.map((sector, indice) => ({
+  filas: distribucionSectores.value.map((sector) => ({
     ...sector,
     total: Number(sector.total ?? 0),
-    y: 26 + indice * 66,
-    anchoBarra: (Number(sector.total ?? 0) / maximoSector.value) * 220,
   })),
 }))
+/** Adapta la respuesta de evolución a etiquetas temporales y series para la vista. */
 const datosEvolucionPeriodo = computed(() => {
   const agrupacionSeleccionada = filtrosAplicados.value.agrupar_por
   const temporal = ['dia', 'semana', 'mes'].includes(agrupacionSeleccionada)
@@ -163,6 +167,7 @@ const datosEvolucionPeriodo = computed(() => {
   }
 })
 
+/** Prepara las series de pedidos, autorizaciones y entregas para el gráfico principal. */
 const datosGrafico = computed(() => {
   const definiciones = [
     { id: 'pedidas', nombre: 'Pedidas', campo: 'pedidas', clase: 'serie-pedidas' },
@@ -181,10 +186,18 @@ const datosGrafico = computed(() => {
   }
 })
 
+/** Quita filtros vacíos antes de enviarlos como parámetros de consulta. */
 function parametros(estado) {
   return Object.fromEntries(Object.entries(estado).filter(([, valor]) => valor !== ''))
 }
 
+/**
+ * Da formato breve a las etiquetas temporales del gráfico de evolución.
+ *
+ * @param {string} periodo Período recibido desde el resumen del backend.
+ * @param {string} agrupacion Unidad temporal usada para agrupar los datos.
+ * @returns {string} Fecha o período listo para mostrarse en la interfaz.
+ */
 function formatearPeriodo(periodo, agrupacion) {
   const fecha = String(periodo).slice(0, 10)
   if (agrupacion === 'dia' && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
@@ -196,6 +209,7 @@ function formatearPeriodo(periodo, agrupacion) {
   return periodo
 }
 
+/** Carga en paralelo pedidos, autorizaciones y entregas con los filtros aplicados. */
 async function cargarResumenes() {
   cargando.value = true
   errorCarga.value = false
@@ -208,6 +222,7 @@ async function cargarResumenes() {
   }
 }
 
+/** Obtiene los totales de pedidos por cada menú visible en el filtro actual. */
 async function cargarDistribucionMenus() {
   const menus = opciones.menus.filter(
     (menu) => !filtrosAplicados.value.tipo_menu || Number(menu.id) === Number(filtrosAplicados.value.tipo_menu),
@@ -219,6 +234,7 @@ async function cargarDistribucionMenus() {
   }
 }
 
+/** Consulta las comidas agrupadas por sector y conserva los demás filtros seleccionados. */
 async function cargarDistribucionSectores() {
   const filtrosSector = { ...parametros(filtrosAplicados.value), agrupar_por: 'sector' }
   try {
@@ -228,6 +244,7 @@ async function cargarDistribucionSectores() {
   }
 }
 
+/** Solicita la evolución por período y, si aplica, por la dimensión elegida. */
 async function cargarEvolucionPeriodo() {
   const filtrosEvolucion = parametros(filtrosAplicados.value)
   const agrupacion = ['dia', 'semana', 'mes'].includes(filtrosAplicados.value.agrupar_por)
@@ -244,6 +261,7 @@ async function cargarEvolucionPeriodo() {
   }
 }
 
+/** Carga catálogos y luego todas las series iniciales de la vista. */
 async function cargarPagina() {
   cargandoOpciones.value = true
   try {
@@ -256,6 +274,7 @@ async function cargarPagina() {
   await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores(), cargarEvolucionPeriodo()])
 }
 
+/** Valida los filtros contra fechas, catálogos, agrupaciones y restricciones CSV. */
 function validarFiltros(estado, { csv = false } = {}) {
   errorFechas.value = obtenerErrorFiltrosReporte(estado, {
     csv,
@@ -267,12 +286,14 @@ function validarFiltros(estado, { csv = false } = {}) {
   return !errorFechas.value
 }
 
+/** Guarda los filtros válidos y actualiza todos los resúmenes y gráficos. */
 async function aplicarFiltros() {
   if (!validarFiltros(filtros)) return
   Object.assign(filtrosAplicados.value, filtros)
   await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores(), cargarEvolucionPeriodo()])
 }
 
+/** Valida el rango y descarga el CSV del resumen seleccionado. */
 async function exportarCsv() {
   if (!validarFiltros(filtrosAplicados.value, { csv: true })) return
   descargando.value = true
@@ -285,6 +306,7 @@ async function exportarCsv() {
   }
 }
 
+/** Clasifica el nombre de menú para asignar el color usado en la distribución. */
 function claseMenu(nombre) {
   const normalizado = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   if (normalizado.includes('vegetar')) return 'vegetariano'
@@ -292,6 +314,7 @@ function claseMenu(nombre) {
   return 'general'
 }
 
+/** Formatea las agrupaciones diarias para mostrarlas sin hora en tablas y gráficos. */
 function nombreAgrupacion(valor) {
   if (filtrosAplicados.value.agrupar_por === 'dia' && /^\d{4}-\d{2}-\d{2}/.test(valor)) {
     const [anio, mes, dia] = valor.slice(0, 10).split('-')

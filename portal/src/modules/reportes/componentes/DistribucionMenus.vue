@@ -1,9 +1,14 @@
+<!--
+  Muestra las solicitudes distribuidas por menú. Permite alternar entre barras
+  horizontales y una tabla, y conserva los estados de carga y sin resultados.
+-->
 <script setup>
 import { computed, ref } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import GraficoCanvas from './GraficoCanvas.vue'
 import { colorTema, opcionesBarras } from '../graficos'
 
+/** Menús, totales calculados por la vista y estado de carga de la consulta. */
 const props = defineProps({
   cargando: { type: Boolean, default: false },
   distribucionMenus: { type: Array, required: true },
@@ -12,6 +17,8 @@ const props = defineProps({
 const vistaTabla = ref(false)
 const revisionTema = ref(0)
 const etiquetas = computed(() => props.distribucionMenus.map((menu) => menu.nombre))
+
+/** Adapta cada total de menú al formato de datos de Chart.js y asigna el color del tipo de menú. */
 const datosGrafico = computed(() => {
   void revisionTema.value
   return {
@@ -29,7 +36,11 @@ const datosGrafico = computed(() => {
     }],
   }
 })
+
+/** Configura el eje horizontal, los tooltips y los colores del tema activo. */
 const opcionesGrafico = computed(() => opcionesBarras(etiquetas.value, revisionTema.value, 'solicitudes'))
+
+/** Da espacio a cada barra y limita la altura visible para mantener desplazable la lista. */
 const alturaGrafico = computed(() => Math.max(220, props.distribucionMenus.length * 48 + 36))
 </script>
 

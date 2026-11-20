@@ -1,9 +1,14 @@
+<!--
+  Muestra las comidas agrupadas por sector. Ofrece una vista de barras y otra
+  tabular para consultar los mismos resultados.
+-->
 <script setup>
 import { computed, ref } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import GraficoCanvas from './GraficoCanvas.vue'
 import { colorTema, opcionesBarras } from '../graficos'
 
+/** Filas agrupadas por sector y estado de carga de la consulta. */
 const props = defineProps({
   cargando: { type: Boolean, default: false },
   distribucionSectores: { type: Array, required: true },
@@ -12,6 +17,8 @@ const props = defineProps({
 const vistaTabla = ref(false)
 const revisionTema = ref(0)
 const etiquetas = computed(() => props.distribucionSectores.map((sector) => sector.agrupacion))
+
+/** Convierte las filas del resumen en etiquetas y valores para las barras de Chart.js. */
 const datosGrafico = computed(() => {
   void revisionTema.value
   return {
@@ -25,7 +32,11 @@ const datosGrafico = computed(() => {
     }],
   }
 })
+
+/** Mantiene los ejes, tooltips y colores legibles con el tema seleccionado. */
 const opcionesGrafico = computed(() => opcionesBarras(etiquetas.value, revisionTema.value))
+
+/** Ajusta la altura al número de sectores dentro de un área con desplazamiento. */
 const alturaGrafico = computed(() => Math.max(220, props.distribucionSectores.length * 48 + 36))
 </script>
 

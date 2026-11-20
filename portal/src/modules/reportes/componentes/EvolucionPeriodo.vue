@@ -1,9 +1,14 @@
+<!--
+  Presenta la evolución de comidas según el período seleccionado y las series
+  agrupadas. Se puede alternar entre gráfico de líneas y tabla de valores.
+-->
 <script setup>
 import { computed, ref } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import GraficoCanvas from './GraficoCanvas.vue'
 import { colorSerie, opcionesLinea } from '../graficos'
 
+/** Series, etiquetas temporales y estado de carga preparados por la vista. */
 const props = defineProps({
   cargando: { type: Boolean, default: false },
   datos: { type: Object, required: true },
@@ -11,6 +16,8 @@ const props = defineProps({
 const vistaTabla = ref(false)
 const revisionTema = ref(0)
 const etiquetas = computed(() => props.datos.etiquetas.map((etiqueta) => etiqueta.texto))
+
+/** Adapta cada agrupación a una serie de puntos para el gráfico de líneas. */
 const datosChart = computed(() => ({
   datasets: props.datos.series.map((serie, indice) => ({
     label: serie.nombre,
@@ -26,6 +33,8 @@ const datosChart = computed(() => ({
     tension: 0.18,
   })),
 }))
+
+/** Configura los ejes y la decimación; la leyenda se muestra debajo del canvas. */
 const opcionesChart = computed(() => opcionesLinea(etiquetas.value, revisionTema.value, { mostrarLeyenda: false }))
 </script>
 

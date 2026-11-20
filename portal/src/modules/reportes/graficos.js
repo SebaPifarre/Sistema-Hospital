@@ -1,16 +1,35 @@
-/** Lee un token de color del tema activo, con un valor alternativo para el primer render. */
+/** Utilidades compartidas para construir opciones, colores y etiquetas de Chart.js en reportes. */
+
+/**
+ * Lee un token de color del tema activo, con un valor alternativo para el primer render.
+ *
+ * @param {string} token Nombre CSS del color, por ejemplo `--texto-suave`.
+ * @param {string} alternativo Color usado si el documento o el token no están disponibles.
+ * @returns {string} Color CSS resuelto.
+ */
 export function colorTema(token, alternativo) {
   if (typeof document === 'undefined') return alternativo
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || alternativo
 }
 
-/** Devuelve colores distinguibles también cuando hay más series que colores institucionales. */
+/**
+ * Devuelve colores distinguibles también cuando hay más series que colores institucionales.
+ *
+ * @param {number} indice Posición de la serie en el conjunto de datos.
+ * @returns {string} Color CSS asignado a la serie.
+ */
 export function colorSerie(indice) {
   const paleta = ['#2878b5', '#db8b24', '#3b9465', '#b45266', '#7454a3', '#31959a', '#bd5a24', '#61783a']
   return indice < paleta.length ? paleta[indice] : `hsl(${(indice * 137.508) % 360} 62% 44%)`
 }
 
-/** Convierte etiquetas largas en líneas para mantener legible el eje de categorías. */
+/**
+ * Convierte etiquetas largas en líneas para mantener legible el eje de categorías.
+ *
+ * @param {string} etiqueta Texto que se va a distribuir en líneas.
+ * @param {number} [maximoCaracteres=22] Longitud aproximada máxima de cada línea.
+ * @returns {string[]} Líneas de texto para el callback de ticks de Chart.js.
+ */
 export function envolverEtiqueta(etiqueta, maximoCaracteres = 22) {
   const palabras = String(etiqueta).split(/\s+/)
   const lineas = []
@@ -30,7 +49,14 @@ export function envolverEtiqueta(etiqueta, maximoCaracteres = 22) {
   return lineas
 }
 
-/** Opciones comunes de escalas, tooltips y presentación para gráficos de barras. */
+/**
+ * Crea las opciones de escalas, tooltips y presentación para gráficos de barras horizontales.
+ *
+ * @param {string[]} etiquetas Categorías que aparecen en el eje vertical.
+ * @param {number} revisionTema Contador reactivo que fuerza la lectura de colores del tema.
+ * @param {string} [unidad='comidas'] Unidad mostrada en el tooltip.
+ * @returns {object} Opciones compatibles con Chart.js.
+ */
 export function opcionesBarras(etiquetas, revisionTema, unidad = 'comidas') {
   void revisionTema
   const texto = colorTema('--texto-suave', '#4f6578')
@@ -75,7 +101,14 @@ export function opcionesBarras(etiquetas, revisionTema, unidad = 'comidas') {
   }
 }
 
-/** Opciones de líneas con eje numérico para habilitar decimación de series extensas. */
+/**
+ * Crea opciones para líneas con eje numérico y decimación de series extensas.
+ *
+ * @param {string[]} etiquetas Etiquetas temporales o de agrupación en el eje horizontal.
+ * @param {number} revisionTema Contador reactivo que fuerza la lectura de colores del tema.
+ * @param {{mostrarLeyenda?: boolean}} [configuracion] Permite ocultar la leyenda interna si se dibuja una propia.
+ * @returns {object} Opciones compatibles con Chart.js.
+ */
 export function opcionesLinea(etiquetas, revisionTema, { mostrarLeyenda = true } = {}) {
   void revisionTema
   const texto = colorTema('--texto-suave', '#4f6578')

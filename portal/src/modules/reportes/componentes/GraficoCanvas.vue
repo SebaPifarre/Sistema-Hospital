@@ -1,8 +1,13 @@
+<!--
+  Adaptador reutilizable para gráficos Chart.js. Recibe configuración lista,
+  actualiza la instancia cuando cambian los datos y la destruye al desmontarse.
+-->
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Chart from 'chart.js/auto'
 import { colorTema } from '../graficos'
 
+/** Tipo, datos, opciones y atributos accesibles del gráfico que se va a dibujar. */
 const props = defineProps({
   tipo: { type: String, required: true },
   datos: { type: Object, required: true },
@@ -10,12 +15,14 @@ const props = defineProps({
   altura: { type: Number, default: 320 },
   etiqueta: { type: String, required: true },
 })
+/** Avisa al componente padre cuando cambia el atributo de tema del documento. */
 const emit = defineEmits(['tema-cambio'])
 
 const canvas = ref(null)
 let grafico = null
 let observadorTema = null
 
+/** Dibuja los valores al final de cada barra para que sean visibles sin abrir el tooltip. */
 const pluginEtiquetasBarras = {
   id: 'etiquetasBarrasReporte',
   afterDatasetsDraw(chart) {
@@ -41,6 +48,12 @@ const pluginEtiquetasBarras = {
   },
 }
 
+/**
+ * Clona objetos, arreglos y callbacks sin compartir objetos mutables con Chart.js.
+ *
+ * @param {*} valor Parte de la configuración recibida por propiedades.
+ * @returns {*} Copia independiente del valor, manteniendo funciones y primitivos.
+ */
 function clonarConfiguracion(valor) {
   if (Array.isArray(valor)) return valor.map(clonarConfiguracion)
   if (valor && typeof valor === 'object') {
@@ -51,6 +64,7 @@ function clonarConfiguracion(valor) {
   return valor
 }
 
+/** Crea el gráfico en el canvas o actualiza su tipo, datos y opciones existentes. */
 function actualizarGrafico() {
   if (!canvas.value) return
 
@@ -73,14 +87,17 @@ function actualizarGrafico() {
   grafico.update('none')
 }
 
+/** Sincroniza la instancia de Chart.js con las propiedades reactivas del componente. */
 watch(() => [props.tipo, props.datos, props.opciones], actualizarGrafico, { deep: true })
 
+/** Crea el gráfico y observa cambios de tema para que el padre regenere sus colores. */
 onMounted(() => {
   actualizarGrafico()
   observadorTema = new MutationObserver(() => emit('tema-cambio'))
   observadorTema.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] })
 })
 
+/** Libera el observer y el canvas asociado a Chart.js antes de desmontar. */
 onBeforeUnmount(() => {
   observadorTema?.disconnect()
   grafico?.destroy()

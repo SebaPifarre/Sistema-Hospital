@@ -1,6 +1,11 @@
+<!--
+  Panel para editar los filtros del reporte. Actualiza el objeto compartido
+  `filtros` y emite eventos para aplicar los valores o limpiar el error visible.
+-->
 <script setup>
 import IconoLinea from '@/componentes/IconoLinea.vue'
 
+/** Filtros editables, catálogos y estado de validación/carga recibidos desde la vista. */
 defineProps({
   filtros: { type: Object, required: true },
   opciones: { type: Object, required: true },
@@ -10,6 +15,7 @@ defineProps({
   cargando: { type: Boolean, default: false },
   error: { type: String, default: '' },
 })
+/** `aplicar` envía el formulario; `limpiar-error` solicita ocultar el error al corregir fechas. */
 defineEmits(['aplicar', 'limpiar-error'])
 </script>
 <template>  <section class="tarjeta panel-filtros" aria-label="Filtros del reporte">

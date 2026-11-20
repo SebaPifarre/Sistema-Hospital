@@ -1,9 +1,14 @@
+<!--
+  Compara solicitudes pedidas, autorizadas y entregadas por agrupación.
+  Incluye tabla alternativa, estados de carga/error y acción de reintento.
+-->
 <script setup>
 import { computed, ref } from 'vue'
 import IconoLinea from '@/componentes/IconoLinea.vue'
 import GraficoCanvas from './GraficoCanvas.vue'
 import { colorTema, opcionesLinea } from '../graficos'
 
+/** Filas y etiquetas del resumen, filtros activos y acciones de estado de la vista. */
 const props = defineProps({
   filasGrafico: { type: Array, required: true },
   datosGrafico: { type: Object, required: true },
@@ -19,6 +24,8 @@ defineEmits(['reintentar'])
 const vistaTabla = ref(false)
 const revisionTema = ref(0)
 const etiquetas = computed(() => props.datosGrafico.etiquetas.map((etiqueta) => etiqueta.texto))
+
+/** Prepara las tres series de cantidades en el formato lineal de Chart.js. */
 const datosChart = computed(() => {
   void revisionTema.value
   return {
@@ -44,6 +51,8 @@ const datosChart = computed(() => {
     }),
   }
 })
+
+/** Aplica escala, tooltip, leyenda y decimación para períodos con muchos puntos. */
 const opcionesChart = computed(() => opcionesLinea(etiquetas.value, revisionTema.value))
 </script>
 
