@@ -96,7 +96,32 @@ const {
 } = usePermisoPedido(props.permiso, fechaInicio)
 
 
+const mostrarDetalle = ref(false)
+const comidasDelDetalle = computed(() => {
+  const conteo = {
+    desayuno: 0,
+    almuerzo: 0,
+    merienda: 0,
+    cena: 0,
+  }
 
+  for (const persona of Object.values(personasSeleccionadas.value)) {
+    for (const comida of persona.comidas) {
+      if (comida in conteo) {
+        conteo[comida]++
+      }
+    }
+  }
+
+  return conteo
+})
+
+function mostrarFecha(fecha) {
+  if (!fecha) return ''
+
+  const [anio, mes, dia] = fecha.split('-')
+  return `${dia}/${mes}/${anio}`
+}
 
 const { sectorId } = useUsuario()
 
@@ -638,6 +663,42 @@ async function confirmarPedido() {
 }
 
 
+async function revisarPedido() {
+  if (
+    creandoPedido.value ||
+    vencido.value ||
+    fechaNoHabilitada.value
+  ) {
+    return
+  }
+
+  if (!props.pedidoEditar && fechasIncluidas.value.length === 0) {
+    errores.value = {
+      ...errores.value,
+      general: 'Tenés que incluir al menos un día en el pedido.',
+    }
+    return
+  }
+
+  // Validamos el formulario sin enviar una petición a Flask.
+  await enviar(async () => {
+    mostrarDetalle.value = true
+  })
+}
+
+
+function cancelarDetalle() {
+  mostrarDetalle.value = false
+}
+
+async function aceptarDetalle() {
+  if (creandoPedido.value) return
+
+  mostrarDetalle.value = false
+
+  // Reutilizamos exactamente la lógica de guardado existente.
+  await confirmarPedido()
+}
 
 
 
@@ -645,9 +706,14 @@ async function confirmarPedido() {
  * Permite cerrar el modal utilizando Escape.
  */
 function manejarTecla(evento) {
-  if (evento.key === 'Escape') {
-    cerrar()
+  if (evento.key !== 'Escape') return
+
+  if (mostrarDetalle.value) {
+    cancelarDetalle()
+    return
   }
+
+  cerrar()
 }
 
 
@@ -748,7 +814,7 @@ onUnmounted(() => {
       <!-- Formulario -->
       <form
         class="formulario-pedido"
-        @submit.prevent="confirmarPedido"
+        @submit.prevent="revisarPedido"
         novalidate
       >
 
@@ -1209,6 +1275,160 @@ onUnmounted(() => {
 
     </section>
 
+    <!-- Confirmación previa del pedido -->
+    <div
+      v-if="mostrarDetalle"
+      class="fondo-detalle"
+      @click.self="cancelarDetalle"
+    >
+      <section
+        class="modal-detalle tarjeta"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-detalle"
+      >
+
+        <header class="encabezado-detalle">
+          <div>
+            <h3 id="titulo-detalle">
+              {{ pedidoEditar ? 'Revisar modificación' : 'Revisar pedido' }}
+            </h3>
+
+            <p class="texto-suave">
+              {{
+                pedidoEditar
+                  ? 'Se guardarán los siguientes cambios.'
+                  : 'Se crearán pedidos con los siguientes datos.'
+              }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="boton-cerrar"
+            aria-label="Cerrar detalle"
+            @click="cancelarDetalle"
+          >
+            &times;
+          </button>
+        </header>
+
+        <!-- Información general -->
+        <div class="datos-detalle">
+
+          <div>
+            <span>Periodicidad</span>
+            <strong class="texto-capitalizado">
+              {{ periodicidad }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Período</span>
+            <strong>
+              {{ mostrarFecha(fechaInicio) }}
+              -
+              {{ mostrarFecha(fechaFin) }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Personas</span>
+            <strong>{{ cantidadPersonas }}</strong>
+          </div>
+
+          <div>
+            <span>Comidas por día</span>
+            <strong>{{ cantidadComidas }}</strong>
+          </div>
+
+        </div>
+
+        <!-- Desglose por comida -->
+        <h4>Distribución diaria</h4>
+
+        <div class="tabla-detalle">
+          <div
+            v-for="(cantidad, comida) in comidasDelDetalle"
+            :key="comida"
+            class="fila-detalle"
+          >
+            <span class="texto-capitalizado">{{ comida }}</span>
+            <strong>{{ cantidad }}</strong>
+          </div>
+        </div>
+
+        <!-- Fechas que se crearán -->
+        <template v-if="!pedidoEditar">
+
+          <h4>
+            Fechas incluidas
+            <span class="cantidad-fechas">
+              ({{ fechasIncluidas.length }})
+            </span>
+          </h4>
+
+          <div class="lista-fechas-detalle">
+            <div
+              v-for="fecha in fechasIncluidas"
+              :key="fecha"
+              class="fecha-detalle"
+            >
+              <span>{{ mostrarFecha(fecha) }}</span>
+              <span class="texto-suave">
+                {{ cantidadComidas }} comidas
+              </span>
+            </div>
+          </div>
+
+          <p
+            v-if="fechasExcluidas.length"
+            class="texto-suave detalle-excluidas"
+          >
+            {{ fechasExcluidas.length }}
+            {{
+              fechasExcluidas.length === 1
+                ? 'día excluido'
+                : 'días excluidos'
+            }}
+          </p>
+
+        </template>
+
+        <p class="aviso-detalle">
+          {{
+            pedidoEditar
+              ? 'Al aceptar, se guardarán los cambios del pedido.'
+              : 'Al aceptar, se registrará un pedido por cada fecha incluida.'
+          }}
+        </p>
+
+        <!-- Acciones -->
+        <footer class="acciones-detalle">
+
+          <button
+            type="button"
+            class="boton boton-secundario"
+            :disabled="creandoPedido"
+            @click="cancelarDetalle"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            class="boton boton-primario"
+            :disabled="creandoPedido || vencido || fechaNoHabilitada"
+            @click="aceptarDetalle"
+          >
+            Aceptar
+          </button>
+
+        </footer>
+
+      </section>
+</div>
+
   </div>
 </template>
 
@@ -1549,6 +1769,168 @@ onUnmounted(() => {
 }
 
 
+
+/* Fondo del detalle */
+.fondo-detalle {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 16px;
+  background: color-mix(in srgb, var(--tinta) 55%, transparent);
+}
+
+/* Ventana compacta */
+.modal-detalle {
+  width: min(100%, 440px);
+  max-height: 85vh;
+  overflow-y: auto;
+
+  padding: 22px;
+
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.encabezado-detalle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+
+  margin-bottom: 16px;
+}
+
+.encabezado-detalle h3 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+/* Datos generales */
+.datos-detalle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  padding: 14px;
+  margin-bottom: 18px;
+
+  background: var(--superficie-suave);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.datos-detalle > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.datos-detalle span {
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+}
+
+.datos-detalle strong {
+  font-size: 0.85rem;
+}
+
+.modal-detalle h4 {
+  margin: 16px 0 10px;
+  font-size: 0.9rem;
+}
+
+.texto-capitalizado {
+  text-transform: capitalize;
+}
+
+/* Desglose de comidas */
+.tabla-detalle {
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.fila-detalle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 9px 12px;
+  font-size: 0.85rem;
+}
+
+.fila-detalle + .fila-detalle {
+  border-top: 1px solid var(--borde);
+}
+
+/* Fechas */
+.cantidad-fechas {
+  color: var(--texto-suave);
+  font-weight: 400;
+}
+
+.lista-fechas-detalle {
+  max-height: 160px;
+  overflow-y: auto;
+
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.fecha-detalle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 8px 12px;
+  font-size: 0.8rem;
+}
+
+.fecha-detalle + .fecha-detalle {
+  border-top: 1px solid var(--borde);
+}
+
+.fecha-detalle .texto-suave {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.detalle-excluidas {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+
+/* Aviso y botones */
+.aviso-detalle {
+  margin: 18px 0;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.acciones-detalle {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+
+  padding-top: 14px;
+  border-top: 1px solid var(--borde);
+}
+
+@media (max-width: 420px) {
+  .datos-detalle {
+    grid-template-columns: 1fr;
+  }
+}
 
 
 
