@@ -498,9 +498,15 @@ class ServicioPedido:
             ]
 
             
-            if conflictos_fechas: 
-                raise Conflict(f"Ya existen pedidos para las siguientes fechas: {conflictos_fechas}")
+            if conflictos_fechas:
+                fechas = ", ".join(
+                    date.fromisoformat(conflicto["fecha"]).strftime("%d/%m/%Y")
+                    for conflicto in conflictos_fechas
+                )
 
+                raise Conflict(
+                    f"Ya existen pedidos para las siguientes fechas: {fechas}."
+                )
             
             personas = self._chequear_personal(session, solicitudes, sector)
 
