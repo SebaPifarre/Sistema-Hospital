@@ -106,6 +106,105 @@ const seccionActiva = ref(null)
 
 const personasSeleccionadas = ref({})
 
+// Controla si el calendario está desplegado.
+const mostrarCalendario = ref(false)
+
+
+// Fechas que el usuario decidió excluir.
+const fechasExcluidas = ref([])
+
+
+const fechasDelPeriodo = computed(() => {
+  if (!fechaInicio.value || !fechaFin.value) return []
+
+  if (fechaFin.value < fechaInicio.value) return []
+
+  const fechas = []
+
+  const actual = new Date(`${fechaInicio.value}T12:00:00Z`)
+  const fin = new Date(`${fechaFin.value}T12:00:00Z`)
+
+  while (actual <= fin) {
+    fechas.push(actual.toISOString().slice(0, 10))
+
+    actual.setUTCDate(actual.getUTCDate() + 1)
+  }
+
+  return fechas
+})
+
+
+function alternarFecha(fecha) {
+  if (fechasExcluidas.value.includes(fecha)) {
+    fechasExcluidas.value = fechasExcluidas.value.filter(
+      f => f !== fecha
+    )
+  } else {
+    fechasExcluidas.value.push(fecha)
+  }
+}
+
+
+const fechasIncluidas = computed(() =>
+  fechasDelPeriodo.value.filter(
+    fecha => !fechasExcluidas.value.includes(fecha)
+  )
+)
+
+
+const mesesCalendario = computed(() => {
+  const meses = {}
+
+  for (const fecha of fechasDelPeriodo.value) {
+    const [anio, mes] = fecha.split('-')
+
+    const clave = `${anio}-${mes}`
+
+    if (!meses[clave]) {
+      const primerDia = new Date(`${clave}-01T12:00:00Z`)
+
+      // 0 = lunes, 6 = domingo.
+      const desplazamiento = (primerDia.getUTCDay() + 6) % 7
+
+      meses[clave] = {
+        nombre: new Intl.DateTimeFormat('es-AR', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC'
+        }).format(primerDia),
+
+        dias: [
+          ...Array(desplazamiento).fill(null)
+        ]
+      }
+    }
+  }
+
+  for (const [clave, mes] of Object.entries(meses)) {
+    const [anio, numeroMes] = clave.split('-').map(Number)
+
+    const cantidadDias = new Date(
+      Date.UTC(anio, numeroMes, 0)
+    ).getUTCDate()
+
+    for (let dia = 1; dia <= cantidadDias; dia++) {
+      const fecha = `${clave}-${String(dia).padStart(2, '0')}`
+
+      mes.dias.push({
+        fecha,
+        numero: dia,
+        habilitado: fechasDelPeriodo.value.includes(fecha)
+      })
+    }
+  }
+
+  return Object.values(meses)
+})
+
+watch([fechaInicio, fechaFin, periodicidad], () => {
+  fechasExcluidas.value = []
+  mostrarCalendario.value = false
+})
 
 // Cupos asignados al sector del Jefe de Servicio.
 const cupos = ref([])
@@ -708,6 +807,128 @@ onUnmounted(() => {
                 :min="fechaInicio || fechaMinima"
               />
             </CampoFormulario>
+
+          </div>
+
+
+          <!-- Exclusión de días -->
+          <div
+            v-if="
+              !pedidoEditar &&
+              ['semanal', 'mensual'].includes(periodicidad) &&
+              fechasDelPeriodo.length > 0
+            "
+            class="exclusion-dias"
+          >
+
+            <!-- Botón para desplegar el calendario -->
+            <button
+              type="button"
+              class="boton boton-secundario"
+              :aria-expanded="mostrarCalendario"
+              @click="mostrarCalendario = !mostrarCalendario"
+            >
+              <span aria-hidden="true">▦</span>
+              {{ mostrarCalendario ? 'Ocultar calendario' : 'Excluir días' }}
+            </button>
+
+            <!-- Calendario desplegable -->
+            <div
+              v-if="mostrarCalendario"
+              class="contenedor-calendario"
+            >
+
+              <p class="texto-suave">
+                Seleccioná las fechas que no querés incluir en el pedido.
+              </p>
+
+              <div class="calendarios">
+
+                <div
+                  v-for="mes in mesesCalendario"
+                  :key="mes.nombre"
+                  class="mes-calendario"
+                >
+
+                  <h4>{{ mes.nombre }}</h4>
+
+                  <!-- Encabezados de los días -->
+                  <div class="grilla-calendario">
+
+                    <span
+                      v-for="dia in ['L', 'M', 'M', 'J', 'V', 'S', 'D']"
+                      :key="dia"
+                      class="dia-semana"
+                    >
+                      {{ dia }}
+                    </span>
+
+                    <!-- Fechas -->
+                    <template
+                      v-for="(dia, indice) in mes.dias"
+                      :key="indice"
+                    >
+
+                      <span
+                        v-if="dia === null"
+                        class="dia-vacio"
+                      ></span>
+
+                      <button
+                        v-else
+                        type="button"
+                        class="dia-calendario"
+                        :class="{
+                          'dia-incluido':
+                            dia.habilitado &&
+                            !fechasExcluidas.includes(dia.fecha),
+
+                          'dia-excluido':
+                            dia.habilitado &&
+                            fechasExcluidas.includes(dia.fecha)
+                        }"
+                        :disabled="!dia.habilitado"
+                        :aria-pressed="
+                          dia.habilitado &&
+                          !fechasExcluidas.includes(dia.fecha)
+                        "
+                        :aria-label="dia.fecha"
+                        @click="alternarFecha(dia.fecha)"
+                      >
+                        {{ dia.numero }}
+                      </button>
+
+                    </template>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+              <!-- Resumen de fechas -->
+              <div class="resumen-fechas">
+
+                <span class="contador-incluidos">
+                  <span aria-hidden="true">●</span>
+                  {{ fechasIncluidas.length }} días incluidos
+                </span>
+
+                <span class="contador-excluidos">
+                  <span aria-hidden="true">○</span>
+                  {{ fechasExcluidas.length }} días excluidos
+                </span>
+
+              </div>
+
+              <p
+                v-if="fechasIncluidas.length === 0"
+                class="aviso-error"
+              >
+                Debés incluir al menos un día para crear el pedido.
+              </p>
+
+            </div>
 
           </div>
 
@@ -1401,6 +1622,172 @@ onUnmounted(() => {
   color: var(--texto);
   background: var(--superficie-suave);
 }
+
+
+.contador-incluidos,
+.contador-excluidos {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.contador-incluidos > span {
+  color: #16789e;
+  font-size: 0.8rem;
+}
+
+.contador-excluidos > span {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+
+
+/* EXCLUSIÓN DE DÍAS */
+
+.exclusion-dias {
+  margin-top: 16px;
+}
+
+.contenedor-calendario {
+  margin-top: 14px;
+  padding: 12px;
+
+  background: var(--superficie-suave);
+  border: 1px solid var(--borde);
+  border-left: 4px solid #16789e;
+  border-radius: 12px;
+}
+
+.contenedor-calendario > .texto-suave {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+
+/* Contenedor de los meses */
+.calendarios {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+/* Calendario individual */
+.mes-calendario {
+  width: 100%;
+  max-width: 310px;
+  padding: 12px;
+
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+.mes-calendario h4 {
+  margin: 0 0 10px;
+
+  text-align: center;
+  text-transform: capitalize;
+
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.dia-semana {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+/* Fechas */
+
+.grilla-calendario {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.dia-calendario {
+  width: 100%;
+  aspect-ratio: 1;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: 5px;
+
+  background: var(--superficie);
+  color: var(--texto);
+
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  transition: background 0.15s ease;
+}
+
+/* Fecha incluida */
+
+.dia-calendario.dia-incluido {
+  background: #16789e;
+  color: #fff;
+  border-color: #16789e;
+  font-weight: 700;
+}
+
+/* Fecha excluida */
+
+.dia-calendario.dia-excluido {
+  background: var(--superficie-suave);
+  color: var(--texto-suave);
+  border: 1px dashed var(--borde);
+
+  text-decoration: line-through;
+}
+
+/* Fechas fuera del período */
+
+.dia-calendario:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Interacción */
+
+.dia-calendario:not(:disabled):hover {
+  filter: brightness(0.9);
+}
+
+.dia-calendario:focus-visible {
+  outline: 2px solid var(--datos);
+  outline-offset: 2px;
+}
+
+/* Resumen */
+
+.resumen-fechas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  margin-top: 16px;
+  padding-top: 12px;
+
+  border-top: 1px solid var(--borde);
+
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+
+
 
 @media (max-width: 600px) {
   .modal-pedido {
