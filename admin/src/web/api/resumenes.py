@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify, g
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.resumen_service import ResumenService
-from src.core.validaciones.validador_resumen import validar_parametros
+from src.core.validaciones.validador_resumen import validar_parametros, validar_periodo_evolucion
 from src.core.validaciones.validador_csv import validar_formato
 from src.core.utils.exportacon_cdv import crear_respuesta_csv
 from sqlalchemy.exc import SQLAlchemyError
@@ -29,7 +29,22 @@ def resumen_pedidos():
     """
     fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
     usuario_actual = g.usuario 
-    datos_resumen = servicio.obtener_resumen(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por, usuario_actual.id, condicion)
+    periodo_por = request.args.get('periodo_por') or None
+    if periodo_por:
+        validar_periodo_evolucion(periodo_por)
+        if agrupar_por in ('dia', 'semana', 'mes'):
+            raise ValueError("El período adicional solo se usa cuando la agrupación es sector, tipo_comida o tipo_solicitud.")
+        if formato == 'csv':
+            raise ValueError("La evolución por agrupación solo está disponible en formato JSON.")
+        datos_resumen = servicio.obtener_evolucion_por_agrupacion(
+            fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu,
+            periodo_por, agrupar_por, usuario_actual.id, condicion,
+        )
+    else:
+        datos_resumen = servicio.obtener_resumen(
+            fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu,
+            agrupar_por, usuario_actual.id, condicion,
+        )
     
     if formato == "csv":
        columnas = ["agrupacion", "regulares", "excepciones", "residentes", "otros", "total"]
@@ -40,10 +55,13 @@ def resumen_pedidos():
         "resumen_pedidos.csv"
         )
 
-    return jsonify({
+    respuesta = {
         "filtro_aplicado_agrupacion": agrupar_por,
-        "resumen": datos_resumen
-    }), 200
+        "resumen": datos_resumen,
+    }
+    if periodo_por:
+        respuesta["filtro_aplicado_periodo"] = periodo_por
+    return jsonify(respuesta), 200
     
 
 @bp.get('/authorizations')

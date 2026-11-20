@@ -75,3 +75,10 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         raise ValueError(f"El menu ingresado no existe o no es valido");
     if condicion not in opciones_condicion_validas:
          raise ValueError(f"La condicion de la solicitud no es valida")
+
+
+def validar_periodo_evolucion(periodo_por):
+    """Valida el tamaño temporal del eje X de la evolución."""
+    opciones_validas = ['dia', 'semana', 'mes']
+    if periodo_por not in opciones_validas:
+        raise ValueError(f"Parámetro de período inválido. Opciones permitidas: {opciones_validas}")

@@ -5,10 +5,12 @@ import FiltrosReporte from '../componentes/FiltrosReporte.vue'
 import GraficoResumen from '../componentes/GraficoResumen.vue'
 import DistribucionMenus from '../componentes/DistribucionMenus.vue'
 import DistribucionSectores from '../componentes/DistribucionSectores.vue'
+import EvolucionPeriodo from '../componentes/EvolucionPeriodo.vue'
 import ExportarReporteCsv from '../componentes/ExportarReporteCsv.vue'
 import { obtenerErrorFiltrosReporte } from '../validaciones'
 import {
   descargarResumen,
+  obtenerEvolucionPeriodo,
   obtenerDistribucionPorMenu,
   obtenerDistribucionPorSector,
   obtenerFiltrosDisponibles,
@@ -43,6 +45,7 @@ const opciones = reactive({ sectores: [], comidas: [], menus: [] })
 const resumenes = ref({ pedidos: [], autorizaciones: [], entregas: [] })
 const distribucionMenus = ref([])
 const distribucionSectores = ref([])
+const evolucionPeriodo = ref([])
 const cargando = ref(true)
 const cargandoOpciones = ref(true)
 const errorCarga = ref(false)
@@ -127,6 +130,60 @@ const datosDistribucionSectores = computed(() => ({
     anchoBarra: (Number(sector.total ?? 0) / maximoSector.value) * 220,
   })),
 }))
+const datosEvolucionPeriodo = computed(() => {
+  const agrupacionSeleccionada = filtrosAplicados.value.agrupar_por
+  const temporal = ['dia', 'semana', 'mes'].includes(agrupacionSeleccionada)
+  const agrupacionTemporal = temporal
+    ? agrupacionSeleccionada
+    : 'dia'
+  const filas = evolucionPeriodo.value.map((fila) => temporal
+    ? { periodo: fila.agrupacion, agrupacion: 'Total filtrado', total: fila.total }
+    : fila)
+  const periodosDatos = [...new Set(filas.map((fila) => fila.periodo))].sort()
+  // El período seleccionado limita la consulta; el eje muestra solo fechas con solicitudes.
+  const periodos = periodosDatos
+  const grupos = !temporal
+    ? [...new Set(filas.map((fila) => fila.agrupacion))].sort((a, b) => a.localeCompare(b, 'es'))
+    : ['Total filtrado']
+  const ancho = 960
+  const alto = 340
+  const izquierda = 48
+  const arriba = 18
+  const areaAncho = ancho - izquierda - 18
+  const areaAlto = alto - arriba - 52
+  const totalPorGrupoPeriodo = new Map(filas.map((fila) => [`${fila.periodo}|${fila.agrupacion}`, Number(fila.total ?? 0)]))
+  const maximo = Math.max(1, ...filas.map((fila) => Number(fila.total ?? 0)))
+  const x = (indice) => izquierda + (periodos.length <= 1 ? areaAncho / 2 : (indice / (periodos.length - 1)) * areaAncho)
+  const y = (valor) => arriba + areaAlto - (valor / maximo) * areaAlto
+  const colores = ['#2878b5', '#db8b24', '#3b9465', '#b45266', '#7454a3', '#31959a', '#bd5a24', '#61783a']
+  return {
+    ancho, alto, izquierda, areaAlto,
+    guias: Array.from({ length: 5 }, (_, indice) => ({
+      y: arriba + (areaAlto * indice) / 4,
+      valor: Math.round((maximo * (4 - indice)) / 4).toLocaleString('es-AR'),
+    })),
+    etiquetas: periodos.map((periodo, indice) => ({
+      x: x(indice),
+      texto: formatearPeriodo(periodo, agrupacionTemporal),
+      mostrar: periodos.length <= 7 || indice === periodos.length - 1 || indice % Math.ceil(periodos.length / 6) === 0,
+    })),
+    series: grupos.map((grupo, indice) => {
+      const valores = periodos.map((periodo) => ({
+        x: x(periodos.indexOf(periodo)),
+        y: y(totalPorGrupoPeriodo.get(`${periodo}|${grupo}`) ?? 0),
+        valor: totalPorGrupoPeriodo.get(`${periodo}|${grupo}`) ?? 0,
+        agrupacion: periodo,
+      }))
+      return {
+        id: grupo,
+        nombre: grupo,
+        color: colores[indice % colores.length],
+        puntos: valores.map((punto) => `${punto.x},${punto.y}`).join(' '),
+        valores,
+      }
+    }),
+  }
+})
 
 const datosGrafico = computed(() => {
   const ancho = 760
@@ -180,6 +237,17 @@ function parametros(estado) {
   return Object.fromEntries(Object.entries(estado).filter(([, valor]) => valor !== ''))
 }
 
+function formatearPeriodo(periodo, agrupacion) {
+  const fecha = String(periodo).slice(0, 10)
+  if (agrupacion === 'dia' && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    return `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`
+  }
+  if (agrupacion === 'mes' && /^\d{4}-\d{2}$/.test(periodo)) {
+    return `${periodo.slice(5, 7)}/${periodo.slice(0, 4)}`
+  }
+  return periodo
+}
+
 async function cargarResumenes() {
   cargando.value = true
   errorCarga.value = false
@@ -214,6 +282,22 @@ async function cargarDistribucionSectores() {
   }
 }
 
+async function cargarEvolucionPeriodo() {
+  const filtrosEvolucion = parametros(filtrosAplicados.value)
+  const agrupacion = ['dia', 'semana', 'mes'].includes(filtrosAplicados.value.agrupar_por)
+    ? filtrosAplicados.value.agrupar_por
+    : 'dia'
+  try {
+    const agrupacionSeleccionada = filtrosAplicados.value.agrupar_por
+    const agrupacionSerie = ['dia', 'semana', 'mes'].includes(agrupacionSeleccionada)
+      ? ''
+      : agrupacionSeleccionada
+    evolucionPeriodo.value = await obtenerEvolucionPeriodo(filtrosEvolucion, agrupacion, agrupacionSerie)
+  } catch {
+    evolucionPeriodo.value = []
+  }
+}
+
 async function cargarPagina() {
   cargandoOpciones.value = true
   try {
@@ -223,7 +307,7 @@ async function cargarPagina() {
   } finally {
     cargandoOpciones.value = false
   }
-  await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores()])
+  await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores(), cargarEvolucionPeriodo()])
 }
 
 function validarFiltros(estado, { csv = false } = {}) {
@@ -240,7 +324,7 @@ function validarFiltros(estado, { csv = false } = {}) {
 async function aplicarFiltros() {
   if (!validarFiltros(filtros)) return
   Object.assign(filtrosAplicados.value, filtros)
-  await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores()])
+  await Promise.all([cargarResumenes(), cargarDistribucionMenus(), cargarDistribucionSectores(), cargarEvolucionPeriodo()])
 }
 
 async function exportarCsv() {
@@ -310,6 +394,7 @@ onMounted(cargarPagina)
     <GraficoResumen :filas-grafico="filasGrafico" :datos-grafico="datosGrafico" :filtros="filtrosAplicados" :agrupaciones="AGRUPACIONES" :cantidad-grupos="cantidadGrupos" :cargando="cargando" :error-carga="errorCarga" :nombre-agrupacion="nombreAgrupacion" @reintentar="cargarPagina" />
     <DistribucionMenus :cargando="cargando" :distribucion-menus="distribucionMenus" :datos-distribucion-menus="datosDistribucionMenus" />
     <DistribucionSectores :cargando="cargando" :distribucion-sectores="distribucionSectores" :datos-distribucion-sectores="datosDistribucionSectores" />
+    <EvolucionPeriodo :cargando="cargando" :datos="datosEvolucionPeriodo" />
   </section>
   <ExportarReporteCsv v-model:tipo-csv="tipoCsv" :descargando="descargando" @exportar="exportarCsv" />
   </div>
@@ -375,4 +460,7 @@ onMounted(cargarPagina)
 }
 @media (prefers-reduced-motion: reduce) {.reportes :deep(.girando){ animation-duration: 2s; }.reportes :deep(.grafico-svg .linea-serie){ animation: none; stroke-dashoffset: 0; }.reportes :deep(.barra-menu){ animation: none; }
 }
+.reportes :deep(.grafico-evolucion-periodo){ grid-column: 1 / -1; }
+.reportes :deep(.grafico-evolucion-periodo .grafico-svg){ min-height: 340px; }
+.reportes :deep(.grafico-menus .cabecera-grafico .boton-tabla){ order: 1; }
 </style>

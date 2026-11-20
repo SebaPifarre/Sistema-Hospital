@@ -35,6 +35,16 @@ export async function obtenerDistribucionPorSector(filtros) {
   return obtenerResumen('pedidos', filtros)
 }
 
+export async function obtenerEvolucionPeriodo(filtros, agruparPor, agrupacionSeleccionada) {
+  const params = { ...filtros, agrupar_por: agruparPor }
+  if (agrupacionSeleccionada) {
+    params.agrupar_por = agrupacionSeleccionada
+    params.periodo_por = agruparPor
+  }
+  const { data } = await cliente.get(RUTAS_RESUMEN.pedidos, { params })
+  return data.resumen
+}
+
 export async function descargarResumen(tipo, filtros) {
   const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
     params: { ...filtros, formato: 'csv' },

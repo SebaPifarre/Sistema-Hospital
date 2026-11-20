@@ -248,6 +248,66 @@ class ResumenService:
         logger.info(f"Resumen de solicitudes generado exitosamente agrupado por '{agrupar_por}'. Total registros: {len(resultados)}")
         return [self._fila_conteos(fila) for fila in resultados]
 
+    def obtener_evolucion_por_agrupacion(self, fecha_desde, fecha_hasta, sector_id, tipo_comida,
+                                         tipo_menu, periodo_por, agrupar_por, usuario_id, condicion):
+        """Cuenta solicitudes por período y por una dimensión del reporte.
+
+        Args:
+            fecha_desde, fecha_hasta: Límites inclusivos de la fecha de retiro.
+            sector_id: Sector seleccionado; para jefes se fuerza su sector asignado.
+            tipo_comida, tipo_menu: Filtros opcionales de catálogo.
+            periodo_por: Período temporal: `dia`, `semana` o `mes`.
+            agrupar_por: Dimensión de las series: `sector`, `tipo_comida` o `tipo_solicitud`.
+            usuario_id: Usuario que solicita el resumen.
+            condicion: Categoría de solicitud seleccionada.
+
+        Returns:
+            list[dict]: Filas con `periodo`, `agrupacion` y `total`.
+        """
+        if periodo_por not in ('dia', 'semana', 'mes'):
+            raise ValueError("La evolución debe agruparse por dia, semana o mes.")
+        if agrupar_por not in ('sector', 'tipo_comida', 'tipo_solicitud'):
+            raise ValueError("La agrupación de la evolución no es válida.")
+
+        sector_id = self._verificar_sector_jefe(usuario_id, sector_id)
+        if periodo_por == 'semana':
+            expresion_periodo = func.to_char(Solicitud.fecha_para_retiro, 'IYYY"-W"IW')
+        elif periodo_por == 'mes':
+            expresion_periodo = func.to_char(Solicitud.fecha_para_retiro, 'YYYY-MM')
+        else:
+            expresion_periodo = Solicitud.fecha_para_retiro
+        columna_periodo = expresion_periodo.label('periodo')
+
+        columna_agrupacion, criterio_agrupacion = self._configurar_agrupamiento(agrupar_por)
+        if agrupar_por == 'sector':
+            expresion_agrupacion = func.coalesce(Sector.nombre, 'Sin sector')
+            columna_agrupacion = expresion_agrupacion.label('agrupador')
+            criterio_agrupacion = expresion_agrupacion
+        total = func.count(Solicitud.id).label('total')
+        query = (
+            select(columna_periodo, columna_agrupacion, total)
+            .select_from(Solicitud)
+            .where(Solicitud.borrado_logico.is_(False))
+        )
+        query = self._joins_resumen(query)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_condicion_categoria(query, condicion)
+        query = query.group_by(expresion_periodo, criterio_agrupacion).order_by(expresion_periodo, criterio_agrupacion)
+
+        resultados = db.session.execute(query).all()
+        logger.info(
+            "Evolución de solicitudes por período '%s' y agrupación '%s'. Filas: %s",
+            periodo_por, agrupar_por, len(resultados),
+        )
+        return [
+            {
+                'periodo': str(fila.periodo),
+                'agrupacion': str(fila.agrupador),
+                'total': int(fila.total or 0),
+            }
+            for fila in resultados
+        ]
+
     @staticmethod
     def _fila_conteos(fila):
         """Convierte una fila agregada de SQLAlchemy al formato común de resumen."""

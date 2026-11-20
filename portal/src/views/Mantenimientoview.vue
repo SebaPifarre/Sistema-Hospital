@@ -1,5 +1,12 @@
 
 <script setup>
+/**
+ * Pantalla que se muestra cuando el portal está en mantenimiento.
+ *
+ * Presenta el mensaje enviado en `?mensaje=` o uno predeterminado, y comprueba
+ * periódicamente si la API volvió a estar disponible. También permite iniciar
+ * esa comprobación manualmente con el botón «Volver a intentar».
+ */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -7,15 +14,29 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+/** Evita iniciar otra comprobación mientras una petición anterior sigue pendiente. */
 const comprobando = ref(false)
+/** Identificador del temporizador que repite la comprobación cada 15 segundos. */
 let intervalo = null
 
+/** Mensaje de mantenimiento de la URL o, si no hay uno válido, el texto predeterminado. */
 const mensaje = computed(() =>
   typeof route.query.mensaje === 'string'
     ? route.query.mensaje
     : 'Estamos realizando tareas de mantenimiento. Volvé a intentarlo más tarde.',
 )
 
+/**
+ * Comprueba si la sesión vuelve a ser válida y navega según la respuesta.
+ *
+ * Si la API responde correctamente, el usuario va al inicio. Si ya no hay una
+ * sesión válida (401), va al login. Otros errores se dejan para la siguiente
+ * comprobación automática o el próximo intento manual.
+ *
+ * Las llamadas simultáneas se ignoran mientras `comprobando` esté activo.
+ *
+ * @returns {Promise<void>}
+ */
 async function comprobarDisponibilidad() {
   if (comprobando.value) return
 
@@ -32,10 +53,12 @@ async function comprobarDisponibilidad() {
   }
 }
 
+// Mantiene la pantalla al tanto de la recuperación del servicio sin intervención.
 onMounted(() => {
   intervalo = window.setInterval(comprobarDisponibilidad, 15_000)
 })
 
+// Evita que el temporizador siga haciendo requests después de salir de la vista.
 onBeforeUnmount(() => {
   window.clearInterval(intervalo)
 })
