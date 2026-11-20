@@ -420,6 +420,9 @@ class ServicioPedido:
                 sector_id (int): ID del sector al que pertenece el pedido.
                 datos (dict): Información validada del pedido, incluyendo fechas,
                     periodicidad y solicitudes de comidas.
+                permiso_token (str): Token temporal que acredita que el usuario
+                        inició la operación dentro del horario permitido.
+    
 
             Returns:
                 Pedido: Pedido creado con sus solicitudes asociadas.
@@ -674,6 +677,8 @@ class ServicioPedido:
                 sector_id (int): ID del sector al que pertenece el pedido.
                 datos (dict): Información validada del pedido, incluyendo
                     periodicidad, fechas y solicitudes de comidas.
+                permiso_token (str): Token temporal que acredita que el usuario
+                    inició la operación dentro del horario permitido.
 
             Returns:
                 Pedido: Pedido actualizado con sus solicitudes modificadas.
@@ -1198,7 +1203,7 @@ class ServicioPedido:
         return estado
 
 
-    def eliminar_log_pedido(self, pedido: Pedido):
+    def eliminar_log_pedido(self, pedido: Pedido, usuario_id: int, permiso_token: str):
         """
             Elimina lógicamente un pedido que se encuentra en estado confirmado.
 
@@ -1207,6 +1212,9 @@ class ServicioPedido:
 
             Args:
                 pedido (Pedido): Pedido que se desea eliminar.
+                usuario_id (int): ID del usuario autenticado.
+                permiso_token (str): Token temporal de autorización
+                    para eliminar el pedido.
 
             Raises:
                 NotFound: Si el pedido ya fue eliminado lógicamente.
@@ -1214,6 +1222,14 @@ class ServicioPedido:
                 ValueError: Si no se encuentra el estado asociado al pedido.
         """
         try: 
+
+            pedido = db.session.scalar(select(Pedido).where(Pedido.id == pedido.id).with_for_update())
+
+            if pedido is None:
+                raise NotFound('El pedido no existe.')
+            
+            permiso = ServicioPermisosOperacion().validar_permiso(permiso_token, usuario_id, 'eliminar', pedido_id=pedido.id)
+
             if pedido.borrado_logico:
                 raise NotFound("El pedido ya no existe como recurso activo.")
             
@@ -1229,6 +1245,10 @@ class ServicioPedido:
             pedido.borrado_logico = True
             for solicitud in pedido.solicitudes:    # asi liberan la restriccion de unicidad de solicitudes
                 solicitud.borrado_logico = True
+
+            
+            ServicioPermisosOperacion().consumir_permiso(permiso)
+
             db.session.commit()
 
             current_app.logger.info(
