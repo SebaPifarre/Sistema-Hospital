@@ -283,6 +283,15 @@ a {
   outline: none;
 }
 
+select {
+  color-scheme: inherit;
+}
+
+option {
+  color: var(--texto);
+  background-color: var(--superficie);
+}
+
 .control input::placeholder {
   color: var(--texto-tenue);
 }

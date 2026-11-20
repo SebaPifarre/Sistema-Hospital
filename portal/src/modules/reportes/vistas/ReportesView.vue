@@ -90,15 +90,6 @@ const filasGrafico = computed(() => {
     asegurarGrupo(fila.agrupacion).entregadas = Number(fila.total_entregadas ?? 0)
   }
 
-  const condicionIncluyeResidentes = ['todas', 'residentes'].includes(
-    filtrosAplicados.value.condicion,
-  )
-  if (
-    filtrosAplicados.value.agrupar_por === 'tipo_solicitud' &&
-    condicionIncluyeResidentes
-  ) {
-    asegurarGrupo('Residentes')
-  }
 
   const filas = [...grupos.values()]
   const temporal = ['dia', 'semana', 'mes'].includes(filtrosAplicados.value.agrupar_por)
