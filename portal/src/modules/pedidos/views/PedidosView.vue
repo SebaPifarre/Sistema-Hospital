@@ -108,6 +108,21 @@ function formatearFecha(fecha) {
 }
 
 
+function obtenerEstado(pedido) {
+  if (pedido.estado) {
+    return pedido.estado.toLowerCase()
+  }
+
+  const estados = {
+    1: 'confirmado',
+    2: 'autorizado',
+    3: 'rechazado'
+  }
+
+  return estados[pedido.id_estado] ?? 'desconocido'
+}
+
+
 /**
  * Abre el formulario de generación.
  *
