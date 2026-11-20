@@ -1,5 +1,8 @@
 <script setup>
 import { computed } from 'vue'
+import IconoLinea from '@/componentes/IconoLinea.vue'
+import { COMIDAS } from '@/utils/comidas'
+
 
 const props = defineProps({
   pedido: {
@@ -24,6 +27,29 @@ const pedidoRevisado = computed(() => {
 
   return estado === 'autorizado' || estado === 'rechazado'
 })
+
+const cantidadesPorComida = computed(() => {
+  return COMIDAS.map(comida => {
+    const items = resumenCantidades.value.filter(
+      item => item.tipo_comida?.trim().toLowerCase() === comida.id
+    )
+
+    return {
+      ...comida,
+      items,
+      totalPedido: items.reduce(
+        (total, item) => total + item.cantidad_pedida,
+        0
+      ),
+      totalAutorizado: items.reduce(
+        (total, item) => total + (item.cantidad_autorizada ?? 0),
+        0
+      )
+    }
+  }).filter(comida => comida.items.length > 0)
+})
+
+
 
 // Formatear fechas recibidas del backend.
 function formatearFecha(fecha) {
@@ -166,53 +192,108 @@ function cerrarModal() {
 
         <!-- CANTIDADES -->
         <section class="seccion-detalle">
-          <h3>
+
+        <h3>
             {{ pedidoRevisado
-              ? 'Cantidades pedidas y autorizadas'
-              : 'Resumen de cantidades pedidas'
+            ? 'Cantidades pedidas y autorizadas'
+            : 'Resumen de cantidades pedidas'
             }}
-          </h3>
+        </h3>
 
-          <div class="contenedor-tabla">
+        <!-- Una tarjeta por tipo de comida -->
+        <div
+            v-for="comida in cantidadesPorComida"
+            :key="comida.id"
+            class="grupo-comida"
+            :class="`grupo-${comida.id}`"
+        >
+
+            <!-- Encabezado de cada comida -->
+            <div class="encabezado-comida">
+
+            <div class="titulo-comida">
+
+                <!-- Ícono SVG del módulo de autorización -->
+                <span class="icono-comida">
+                <IconoLinea
+                    :nombre="comida.icono"
+                    :tamano="22"
+                />
+                </span>
+
+                <h4>{{ comida.nombre }}</h4>
+
+            </div>
+
+            <!-- Cantidad total pedida para esta comida -->
+            <span class="total-comida">
+                {{ comida.totalPedido }} pedidas
+            </span>
+
+            </div>
+
+            <!-- Cantidades discriminadas por menú -->
+            <div class="contenedor-tabla">
+
             <table class="tabla-detalle">
-              <thead>
+
+                <thead>
                 <tr>
-                  <th>Comida</th>
-                  <th>Menú</th>
-                  <th>Pedidas</th>
-
-                  <th v-if="pedidoRevisado">
-                    Autorizadas
-                  </th>
+                    <th>Menú</th>
+                    <th>Pedidas</th>
+                    <th v-if="pedidoRevisado">Autorizadas</th>
                 </tr>
-              </thead>
+                </thead>
 
-              <tbody>
+                <tbody>
                 <tr
-                  v-for="item in resumenCantidades"
-                  :key="`${item.tipo_comida}-${item.tipo_menu}`"
+                    v-for="item in comida.items"
+                    :key="`${comida.id}-${item.tipo_menu}`"
                 >
-                  <td>{{ item.tipo_comida }}</td>
-                  <td>{{ item.tipo_menu }}</td>
-                  <td>{{ item.cantidad_pedida }}</td>
+                    <td>{{ item.tipo_menu }}</td>
 
-                  <td v-if="pedidoRevisado">
+                    <td>{{ item.cantidad_pedida }}</td>
+
+                    <td v-if="pedidoRevisado">
                     {{ item.cantidad_autorizada ?? '—' }}
-                  </td>
+                    </td>
                 </tr>
-              </tbody>
-            </table>
-          </div>
+                </tbody>
 
-          <p v-if="!pedidoRevisado" class="aclaracion">
+                <!-- Total por tipo de comida -->
+                <tfoot>
+                <tr>
+                    <td><strong>Total</strong></td>
+
+                    <td>
+                    <strong>{{ comida.totalPedido }}</strong>
+                    </td>
+
+                    <td v-if="pedidoRevisado">
+                    <strong>{{ comida.totalAutorizado }}</strong>
+                    </td>
+                </tr>
+                </tfoot>
+
+            </table>
+
+            </div>
+
+        </div>
+
+        <!-- Aclaración según el estado del pedido -->
+        <p v-if="!pedidoRevisado" class="aclaracion">
             Este pedido todavía no fue revisado por el
             Servicio de Alimentación.
-          </p>
+        </p>
 
-          <p v-else class="aclaracion">
+        <p v-else class="aclaracion">
             Las cantidades autorizadas son de solo lectura.
-          </p>
+        </p>
+
         </section>
+
+
 
         <!-- MOTIVO DE RECHAZO -->
         <section
@@ -232,7 +313,7 @@ function cerrarModal() {
       <footer class="pie-modal">
         <button
           type="button"
-          class="boton boton-secundario boton-volver"
+          class="boton-volver"
           @click="cerrarModal"
         >
           Cerrar
@@ -403,4 +484,49 @@ function cerrarModal() {
     padding: 16px;
   }
 }
+
+/* Resumen agrupado por comida: usa los íconos SVG ya existentes. */
+.grupo-comida {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  overflow: hidden;
+  margin: 0 0 16px;
+  background: var(--superficie);
+}
+.encabezado-comida {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borde);
+}
+.titulo-comida { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.titulo-comida h4 { margin: 0; font-size: 1rem; color: var(--texto); }
+.icono-comida {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radio-chico);
+  flex: none;
+}
+.total-comida { font-size: .88rem; font-weight: 700; color: var(--texto); white-space: nowrap; }
+.grupo-desayuno .encabezado-comida { background: color-mix(in srgb, var(--desayuno) 13%, var(--superficie)); }
+.grupo-desayuno .icono-comida { color: var(--desayuno); background: color-mix(in srgb, var(--desayuno) 12%, var(--superficie)); }
+.grupo-almuerzo .encabezado-comida { background: color-mix(in srgb, var(--almuerzo) 13%, var(--superficie)); }
+.grupo-almuerzo .icono-comida { color: var(--almuerzo); background: color-mix(in srgb, var(--almuerzo) 12%, var(--superficie)); }
+.grupo-merienda .encabezado-comida { background: color-mix(in srgb, var(--merienda) 13%, var(--superficie)); }
+.grupo-merienda .icono-comida { color: var(--merienda); background: color-mix(in srgb, var(--merienda) 12%, var(--superficie)); }
+.grupo-cena .encabezado-comida { background: color-mix(in srgb, var(--cena) 13%, var(--superficie)); }
+.grupo-cena .icono-comida { color: var(--cena); background: color-mix(in srgb, var(--cena) 12%, var(--superficie)); }
+.grupo-comida .tabla-detalle th { background: var(--superficie-suave); }
+.grupo-comida .tabla-detalle tfoot { background: var(--superficie-suave); color: var(--texto); }
+.grupo-comida .tabla-detalle tfoot td { border-top: 1px solid var(--borde); }
+@media (max-width: 600px) {
+  .encabezado-comida { padding: 10px 12px; }
+  .total-comida { font-size: .78rem; }
+}
+
 </style>
