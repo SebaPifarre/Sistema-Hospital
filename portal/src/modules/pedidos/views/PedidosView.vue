@@ -8,9 +8,15 @@ import GenerarPedidoModal from '../components/GenerarPedidoModal.vue'
 import { obtenerPedidos } from '../services/pedidoService'
 import FiltrosPedidos from '../components/FiltrosPedidos.vue'
 
+import DetallePedidoModal from '../components/DetallePedidoModal.vue'
+import { obtenerPedidoPorId } from '../services/pedidoService'
 
 
 const filtrosActivos = ref({})
+
+const pedidoDetalle = ref(null)
+const cargandoDetalle = ref(false)
+const errorDetalle = ref('')
 
 
 const mostrarModalPedido = ref(false) // rep los filtros que el user ya aplicó.
@@ -105,6 +111,26 @@ function formatearFecha(fecha) {
 function abrirGenerarPedido() {
   mostrarModalPedido.value = true
 }
+
+
+
+
+async function verDetallePedido(pedidoId) {
+  cargandoDetalle.value = true
+  errorDetalle.value = ''
+  pedidoDetalle.value = null
+
+  try {
+    pedidoDetalle.value = await obtenerPedidoPorId(pedidoId)
+  } catch (error) {
+    errorDetalle.value =
+      error.detalle || 'No se pudo cargar el detalle del pedido.'
+  } finally {
+    cargandoDetalle.value = false
+  }
+}
+
+
 
 
 /**
@@ -230,6 +256,8 @@ async function pedidoCreado() {
                 <th>Fecha de inicio</th>
                 <th>Fecha de fin</th>
                 <th>Estado</th>
+                <th>Acciones</th>
+
               </tr>
             </thead>
 
@@ -248,10 +276,26 @@ async function pedidoCreado() {
                 <td>
                   {{ pedido.estado ?? '—' }}
                 </td>
+
+                <td>
+                  <button
+                    type="button"
+                    class="boton boton-secundario"
+                    :disabled="cargandoDetalle"
+                    @click="verDetallePedido(pedido.id)"
+                  >
+                    Ver detalle
+                  </button>
+                </td>
               </tr>
             </tbody>
 
           </table>
+
+          <p v-if="errorDetalle" class="aviso aviso-error">
+            {{ errorDetalle }}
+          </p>
+
         </div>
 
         <!-- Paginación -->
@@ -289,7 +333,13 @@ async function pedidoCreado() {
         v-if="mostrarModalPedido"
         @cerrar="mostrarModalPedido = false"
         @creado="pedidoCreado"
-        />
+      />
+
+    <DetallePedidoModal
+      v-if="pedidoDetalle"
+      :pedido="pedidoDetalle"
+      @cerrar="pedidoDetalle = null"
+    />
 
   </section>
 </template>
