@@ -18,12 +18,14 @@ logger = logging.getLogger(__name__)
 
 class ResumenService:
     """
-    Servicio encargado de generar resúmenes estadísticos e informes 
-    de solicitudes y autorizaciones de comidas, aplicando filtros y 
-    restricciones de seguridad por rol.
+    Genera resúmenes agrupados de solicitudes, autorizaciones y entregas de comidas.
+
+    Aplica filtros por sector, fechas, comida, menú y categoría de solicitud. En
+    los resúmenes generales también restringe el sector para usuarios jefes.
     """
     @staticmethod
     def existe_comida(tipo_comida):
+        """Indica si existe un tipo de comida por ID entero o nombre, sin distinguir mayúsculas."""
         if isinstance(tipo_comida, int):
             res = db.session.execute(select(TipoDeComida.id).where(TipoDeComida.id == tipo_comida)).first()
         else:
@@ -34,6 +36,7 @@ class ResumenService:
 
     @staticmethod
     def existe_menu(tipo_menu):
+            """Indica si existe un menú por ID entero o nombre, sin distinguir mayúsculas."""
             if isinstance(tipo_menu, int):
                 res = db.session.execute(select(Menu.id).where(Menu.id == tipo_menu)).first()
             else:
@@ -44,6 +47,7 @@ class ResumenService:
 
     @staticmethod
     def existe_sector(sector):
+            """Indica si existe un sector por ID entero o nombre, sin distinguir mayúsculas."""
             if isinstance(sector, int):
                 res = db.session.execute(select(Sector.id).where(Sector.id == sector)).first()
             else:
@@ -55,19 +59,17 @@ class ResumenService:
 
     def _verificar_sector_jefe(self, usuario_id, sector_id):
         """
-        Verifica si el usuario autenticado posee el rol de jefe de servicio.
+        Restringe el sector al asignado al usuario si es jefe de servicio.
 
-        Si el usuario es un jefe de servicio, obtiene y retorna el identificador 
-        de su sector asignado, sobrescribiendo el filtro de sector recibido.
-        Caso contrario, retorna el sector provisto originalmente.
+        Para otros usuarios, o si no se encuentra un usuario jefe, conserva el
+        sector recibido.
 
         Args:
             usuario_id (int): Identificador del usuario autenticado.
             sector_id (int | None): Identificador del sector solicitado originalmente.
 
         Returns:
-            int | None: El identificador del sector correspondiente (forzado al del jefe 
-            si aplica, o el original).
+            int | None: ID del sector que se debe aplicar, o `None` si no hay filtro.
         """
         if usuario_id:
             usuario = servicio_roles.obtener_usuario_si_es_jefe(usuario_id)
@@ -78,16 +80,16 @@ class ResumenService:
 
     def _configurar_agrupamiento(self, agrupar_por):
         """
-        Configura las columnas de agrupación y los criterios de ordenamiento 
-        según el parámetro especificado.
+        Devuelve la etiqueta de agrupación y la expresión para agrupar en SQL.
 
         Args:
-            agrupar_por (str): Criterio de agrupación ('semana', 'mes', 'sector', 'tipo_comida', 'dia', 'tipo_solicitud').
+            agrupar_por (str): `semana`, `mes`, `sector`, `tipo_comida`,
+                `tipo_solicitud` o `dia`. Los valores no reconocidos
+                usan la fecha de retiro (`dia`).
 
         Returns:
-            tuple: Una tupla que contiene:
-                - columna (sqlalchemy.sql.elements.Label): Columna etiquetada para el agrupador.
-                - criterio (sqlalchemy expression): Expresión o columna utilizada en la cláusula group_by.
+            tuple: Par `(columna, criterio)`. `columna` lleva la etiqueta
+                `agrupador`; `criterio` es la expresión usada en `GROUP BY`.
         """
         if agrupar_por == 'semana':
             columna = func.to_char(Solicitud.fecha_para_retiro, 'IYYY"-W"IW').label('agrupador')
@@ -104,9 +106,6 @@ class ResumenService:
         elif agrupar_por == 'tipo_solicitud':
             columna = TipoSolicitud.nombre.label('agrupador')
             criterio = TipoSolicitud.nombre
-        elif agrupar_por == 'condicion':
-            columna = TipoSolicitud.nombre.label('agrupador')
-            criterio = TipoSolicitud.nombre
         else: # 'dia' o por defecto
             columna = Solicitud.fecha_para_retiro.label('agrupador')
             criterio = Solicitud.fecha_para_retiro
@@ -114,47 +113,49 @@ class ResumenService:
         return columna, criterio
 
     def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu):
-     """
-        Aplica los filtros de búsqueda y restricciones sobre la consulta de SQLAlchemy.
+        """
+        Aplica los filtros opcionales a una consulta SQLAlchemy `Select`.
 
-        Filtra por sector, rango de fechas de retiro, 
-        tipo de comida y tipo de menú.
+        Los límites de fecha son independientes e inclusivos. Las fechas de texto
+        deben tener formato `AAAA-MM-DD`; los valores `datetime` se convierten a
+        `date`. Comida y menú se filtran por sus IDs.
 
         Args:
-            query : Consulta base de SQLAlchemy.
-            sector_id (int | None): Identificador del sector para filtrar.
-            fecha_desde (str | date | datetime | None): Fecha inicial del rango de retiro.
-            fecha_hasta (str | date | datetime | None): Fecha final del rango de retiro.
-            tipo_comida (str | None): Nombre o tipo de comida para filtrar.
-            tipo_menu (int | str | None): Identificador del menú asociado.
+            query: Consulta SQLAlchemy que incluye las entidades requeridas por
+                los filtros.
+            sector_id (int | None): ID de sector asociado al personal.
+            fecha_desde (str | date | datetime | None): Límite inferior de retiro.
+            fecha_hasta (str | date | datetime | None): Límite superior de retiro.
+            tipo_comida (int | None): ID del tipo de comida.
+            tipo_menu (int | None): ID del menú.
 
         Returns:
-            sqlalchemy.orm.Query: La consulta con los filtros aplicados.
-     """
-     if sector_id:
-         query = query.where(Personal.sector_id == sector_id)
-     if fecha_desde:
-        # Si viene como texto, lo convertimos a date. Si ya es date o datetime, lo dejamos pasar.
-        if isinstance(fecha_desde, str):
-            fecha_desde = datetime.strptime(fecha_desde, "%Y-%m-%d").date()
-        elif isinstance(fecha_desde, datetime):
-            fecha_desde = fecha_desde.date()
-        query = query.where(Solicitud.fecha_para_retiro >= fecha_desde)
-     if fecha_hasta:
-        if isinstance(fecha_hasta, str):
-            fecha_hasta = datetime.strptime(fecha_hasta, "%Y-%m-%d").date()
-        elif isinstance(fecha_hasta, datetime):
-            fecha_hasta = fecha_hasta.date()
-        query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
-     if tipo_comida:
-        query = query.where(Solicitud.id_tipo_comida == tipo_comida)
-     if tipo_menu:
-        query = query.where(Solicitud.id_menu == tipo_menu)
-     return query
+            sqlalchemy.sql.Select: La consulta con los filtros aplicados.
+        """
+        if sector_id:
+            query = query.where(Personal.sector_id == sector_id)
+        if fecha_desde:
+            # Si viene como texto, lo convertimos a date. Si ya es date o datetime, lo dejamos pasar.
+            if isinstance(fecha_desde, str):
+                fecha_desde = datetime.strptime(fecha_desde, "%Y-%m-%d").date()
+            elif isinstance(fecha_desde, datetime):
+                fecha_desde = fecha_desde.date()
+            query = query.where(Solicitud.fecha_para_retiro >= fecha_desde)
+        if fecha_hasta:
+            if isinstance(fecha_hasta, str):
+                fecha_hasta = datetime.strptime(fecha_hasta, "%Y-%m-%d").date()
+            elif isinstance(fecha_hasta, datetime):
+                fecha_hasta = fecha_hasta.date()
+            query = query.where(Solicitud.fecha_para_retiro <= fecha_hasta)
+        if tipo_comida:
+            query = query.where(Solicitud.id_tipo_comida == tipo_comida)
+        if tipo_menu:
+            query = query.where(Solicitud.id_menu == tipo_menu)
+        return query
 
     @staticmethod
     def _condiciones_categoria():
-        """Devuelve condiciones excluyentes para clasificar las solicitudes."""
+        """Devuelve expresiones SQL para contar solicitudes regulares, excepcionales y de residentes."""
         es_residente = func.lower(TipoPersonalHospital.nombre) == "residente"
         tipo = func.lower(TipoSolicitud.nombre)
         es_regular = and_(not_(es_residente), tipo == "regular")
@@ -163,7 +164,7 @@ class ResumenService:
 
     @staticmethod
     def _aplicar_condicion_categoria(query, condicion):
-        """Filtra por categoría si se solicitó una; 'todas' no restringe."""
+        """Filtra por categoría (`regular`, `excepcion` o `residente`); `todas` no restringe."""
         valor = (condicion or "todas").strip().lower()
         regular, excepcion, residente = ResumenService._condiciones_categoria()
         condiciones = {
@@ -171,7 +172,7 @@ class ResumenService:
             "excepcion": excepcion, "excepciones": excepcion,
             "residente": residente, "residentes": residente,
         }
-        if valor in ("todas", "todos", ""):
+        if valor in ("todas", "todos"):
             return query
         if valor not in condiciones:
             raise ValueError("La condición debe ser todas, regulares, excepciones o residentes.")
@@ -179,6 +180,7 @@ class ResumenService:
 
     @staticmethod
     def _conteos_categoria():
+        """Devuelve expresiones SQL que cuentan solicitudes por categoría."""
         regular, excepcion, residente = ResumenService._condiciones_categoria()
         return (
             func.count(case((regular, Solicitud.id))).label("regulares"),
@@ -188,6 +190,7 @@ class ResumenService:
 
     @staticmethod
     def _joins_resumen(query):
+        """Agrega a la consulta los joins con personal y catálogos usados en resúmenes."""
         return (
             query.join(Personal, Solicitud.id_personal == Personal.id)
             .outerjoin(Sector, Personal.sector_id == Sector.id)
@@ -198,23 +201,25 @@ class ResumenService:
 
     def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id, condicion):
         """
-        Genera un resumen consolidado y agrupado de las solicitudes de comidas.
+        Cuenta las solicitudes activas agrupándolas por el criterio indicado.
 
-        Aplica las verificaciones de rol (jefe de servicio), configura el agrupamiento 
-        solicitado y procesa los filtros de búsqueda para retornar los totales ordenados 
-        descendentemente.
+        Si el usuario es jefe de servicio, su sector asignado reemplaza al filtro
+        recibido. Los resultados se ordenan por total descendente.
 
         Args:
-            fecha_desde (str | date | None): Fecha inicial para el filtrado de solicitudes.
-            fecha_hasta (str | date | None): Fecha final para el filtrado de solicitudes.
-            sector_id (int | None): Identificador del sector.
-            tipo_comida (str | None): Tipo de comida seleccionado.
-            tipo_menu (int | None): Identificador del menú.
-            agrupar_por (str): Criterio de agrupación de los datos.
-            usuario_id (int | None): Identificador del usuario autenticado para control de roles.
+            fecha_desde (str | date | datetime | None): Fecha mínima inclusiva de retiro.
+            fecha_hasta (str | date | datetime | None): Fecha máxima inclusiva de retiro.
+            sector_id (int | None): ID de sector; puede ser reemplazado para un jefe.
+            tipo_comida (int | None): ID del tipo de comida.
+            tipo_menu (int | None): ID del menú.
+            agrupar_por (str): Criterio aceptado por `_configurar_agrupamiento`.
+            usuario_id (int | None): ID del usuario para aplicar la restricción de jefe.
+            condicion (str | None): Categoría solicitada (`todas`, `regular`,
+                `excepcion` o `residente`).
 
         Returns:
-            list[dict]: Lista de diccionarios con la agrupación resultante y el total de solicitudes.
+            list[dict]: Diccionarios con `agrupacion`, `regulares`, `excepciones`,
+            `residentes` y `total`.
         """
         sector_id = self._verificar_sector_jefe(usuario_id, sector_id)
         columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
@@ -237,6 +242,7 @@ class ResumenService:
 
     @staticmethod
     def _fila_conteos(fila):
+        """Convierte una fila agregada de SQLAlchemy al formato común de resumen."""
         return {
             "agrupacion": str(fila.agrupador),
             "regulares": fila.regulares or 0,
@@ -251,23 +257,24 @@ class ResumenService:
 
     def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
         """
-        Genera un resumen comparativo entre solicitudes totales y autorizadas, agrupadas por criterio.
+        Cuenta solicitudes activas y autorizadas, agrupándolas por el criterio indicado.
 
-        Calcula el volumen total de solicitudes de comida frente a aquellas que se encuentran 
-        en estado 'autorizado', calculando además la diferencia entre ambas métricas.
+        La diferencia se calcula como solicitudes totales menos autorizadas. No
+        aplica la restricción de sector por rol que usa `obtener_resumen`.
 
         Args:
-            fecha_desde (str  | None): Fecha inicial para el filtrado.
-            fecha_hasta (str  | None): Fecha final para el filtrado.
-            sector_id (int | None): Identificador del sector.
-            tipo_comida (str | None): Tipo de comida seleccionado.
-            tipo_menu (int | None): Identificador del menú.
-            agrupar_por (str): Criterio de agrupación de los datos.
-            usuario_id (int | None, optional): Identificador del usuario autenticado. Defaults to None.
+            fecha_desde (str | date | datetime | None): Fecha mínima inclusiva de retiro.
+            fecha_hasta (str | date | datetime | None): Fecha máxima inclusiva de retiro.
+            sector_id (int | None): ID de sector.
+            tipo_comida (int | None): ID del tipo de comida.
+            tipo_menu (int | None): ID del menú.
+            agrupar_por (str): Criterio aceptado por `_configurar_agrupamiento`.
+            condicion (str | None): Categoría a incluir; `todas` 
+
 
         Returns:
-            list[dict]: Lista de diccionarios con el detalle de agrupaciones, total de solicitudes, 
-            total autorizadas y la diferencia calculada.
+            list[dict]: Cada diccionario contiene los campos comunes de conteo,
+            `total_solicitudes`, `total_autorizadas` y `diferencia`.
         """
         columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
 
@@ -306,23 +313,23 @@ class ResumenService:
     
     def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
         """
-        Genera un resumen comparativo entre solicitudes autorizadas y entregadas, agrupadas por criterio.
+        Cuenta solicitudes autorizadas y entregas activas, agrupándolas por el criterio indicado.
 
-        Calcula el volumen total de solicitudes autorizadas frente a aquellas que ya han sido 
-        efectivamente entregadas, calculando además la diferencia entre ambas.
+        La diferencia es el total autorizado menos las entregas asociadas que no
+        están borradas lógicamente. No aplica la restricción de sector por rol.
 
         Args:
-            fecha_desde (str | None): Fecha inicial para el filtrado.
-            fecha_hasta (str | None): Fecha final para el filtrado.
-            sector_id (int | None): Identificador del sector.
-            tipo_comida (str | None): Tipo de comida seleccionado.
-            tipo_menu (int | None): Identificador del menú.
-            agrupar_por (str): Criterio de agrupación de los datos.
-            usuario_id (int | None, optional): Identificador del usuario autenticado. Defaults to None.
+            fecha_desde (str | date | datetime | None): Fecha mínima inclusiva de retiro.
+            fecha_hasta (str | date | datetime | None): Fecha máxima inclusiva de retiro.
+            sector_id (int | None): ID de sector.
+            tipo_comida (int | None): ID del tipo de comida.
+            tipo_menu (int | None): ID del menú.
+            agrupar_por (str): Criterio aceptado por `_configurar_agrupamiento`.
+            condicion (str | None): Categoría a incluir; `todas` 
 
         Returns:
-            list[dict]: Lista de diccionarios con el detalle de agrupaciones, total autorizadas, 
-            total entregadas y la diferencia calculada.
+            list[dict]: Cada diccionario contiene los campos comunes de conteo,
+            `total_autorizadas`, `total_entregadas` y `diferencia`.
         """
 
         columna_agrupador, criterio_group = self._configurar_agrupamiento(agrupar_por)
