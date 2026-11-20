@@ -40,7 +40,7 @@ const emit = defineEmits(['ver', 'editar', 'eliminar'])
             </button>
             <button
               type="button"
-              class="boton boton-eliminar"
+              class="boton boton-peligro"
               @click="emit('eliminar', persona)"
             >
               Eliminar
@@ -83,7 +83,7 @@ const emit = defineEmits(['ver', 'editar', 'eliminar'])
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  color: var(--marino);
+  color: var(--revisar);
   background: var(--revisar-fondo);
   font-weight: 750;
   text-transform: uppercase;
@@ -107,20 +107,4 @@ const emit = defineEmits(['ver', 'editar', 'eliminar'])
   font-size: 0.9rem;
 }
 
-/* Botones de eliminación */
-.boton-eliminar {
-  background-color: #dc3545;
-  color: white;
-  border: none;
-  transition: background-color 0.2s ease;
-}
-
-.boton-eliminar:hover:not(:disabled) {
-  background-color: #b02a37;
-}
-
-.boton-eliminar:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
 </style>
