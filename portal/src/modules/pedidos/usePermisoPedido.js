@@ -35,16 +35,39 @@ export function usePermisoPedido(permiso, fechaInicio = null) {
     corte.value == null ? null : corte.value + 10 * 60_000
   )
 
+  /**
+  * Comprueba que el formulario se haya abierto antes o
+  * exactamente en el horario de corte del pedido.
+  */
+const aperturaValida = computed(() => {
+  if (!permiso?.fecha_apertura || corte.value == null) {
+    return false
+  }
+
+  const apertura = new Date(permiso.fecha_apertura).getTime()
+
+  return apertura <= corte.value
+})
+
+/**
+ * Indica que la fecha seleccionada ya tenía el corte
+ * vencido cuando se abrió el formulario.
+ */
+const fechaNoHabilitada = computed(() =>
+  corte.value != null && !aperturaValida.value
+)
+
+
   const enGracia = computed(() =>
-    corte.value != null &&
+    aperturaValida.value &&
     instante.value > corte.value &&
     instante.value <= vencimiento.value
-  )
+    )
 
   const vencido = computed(() =>
-    vencimiento.value != null &&
-    instante.value > vencimiento.value
-  )
+  aperturaValida.value &&
+  instante.value > vencimiento.value
+)
 
   const restante = computed(() => {
     if (!enGracia.value) return ''
@@ -118,8 +141,9 @@ export function usePermisoPedido(permiso, fechaInicio = null) {
   return {
     enGracia,
     vencido,
+    fechaNoHabilitada,
     restante,
     cancelar,
     marcarConsumido
-  }
+    }
 }
