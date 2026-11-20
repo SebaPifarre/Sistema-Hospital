@@ -268,34 +268,35 @@ async function pedidoCreado() {
 
         <div class="contenedor-tabla">
           <table class="tabla-pedidos">
-
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Fecha de inicio</th>
-                <th>Fecha de fin</th>
+                <th>Pedido</th>
                 <th>Estado</th>
                 <th>Acciones</th>
-
               </tr>
             </thead>
 
             <tbody>
-              <tr v-for="pedido in pedidos" :key="pedido.id">
-                <td>{{ pedido.id }}</td>
-
-                <td>
-                  {{ formatearFecha(pedido.fecha_inicio) }}
+              <tr
+                v-for="pedido in pedidos"
+                :key="pedido.id"
+              >
+                <!-- PEDIDO -->
+                <td class="celda-pedido">
+                  Pedido {{ formatearFecha(pedido.fecha_inicio) }}
                 </td>
 
+                <!-- ESTADO -->
                 <td>
-                  {{ formatearFecha(pedido.fecha_fin) }}
+                  <span
+                    class="estado-pedido"
+                    :class="obtenerEstado(pedido)"
+                  >
+                    {{ obtenerEstado(pedido) }}
+                  </span>
                 </td>
 
-                <td>
-                  {{ pedido.estado ?? '—' }}
-                </td>
-
+                <!-- ACCIONES -->
                 <td>
                   <button
                     type="button"
@@ -308,8 +309,8 @@ async function pedidoCreado() {
                 </td>
               </tr>
             </tbody>
-
           </table>
+
 
           <p v-if="errorDetalle" class="aviso aviso-error">
             {{ errorDetalle }}
@@ -424,6 +425,77 @@ async function pedidoCreado() {
 .tabla-pedidos td { color: var(--texto); }
 .tabla-pedidos tbody tr:hover { background: var(--superficie-suave); }
 .paginacion { color: var(--texto-suave); }
+
+
+/* Tabla de pedidos */
+.tabla-pedidos {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--texto);
+}
+
+.tabla-pedidos th,
+.tabla-pedidos td {
+  padding: 16px;
+  border-bottom: 1px solid var(--borde);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tabla-pedidos thead {
+  background: var(--superficie-suave);
+  color: var(--texto);
+}
+
+.tabla-pedidos tbody tr:hover {
+  background: var(--superficie-suave);
+}
+
+/* Fecha del pedido */
+.celda-pedido {
+  font-weight: 600;
+  color: var(--texto);
+}
+
+/* Estados */
+.estado-pedido {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+/* Confirmado: azul */
+.estado-pedido.confirmado {
+  background: var(--revisar-fondo);
+  color: var(--revisar);
+}
+
+/* Autorizado: verde */
+.estado-pedido.autorizado {
+  background: var(--autorizado-fondo);
+  color: var(--autorizado);
+}
+
+/* Rechazado: rojo */
+.estado-pedido.rechazado {
+  background: var(--rechazado-fondo);
+  color: var(--rechazado);
+}
+
+/* Estado desconocido */
+.estado-pedido.desconocido {
+  background: var(--superficie-suave);
+  color: var(--texto-suave);
+}
+
+/* Botón alineado a la derecha */
+.tabla-pedidos th:last-child,
+.tabla-pedidos td:last-child {
+  text-align: right;
+}
 
 
 .paginacion {
