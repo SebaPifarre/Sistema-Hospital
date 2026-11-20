@@ -141,7 +141,7 @@ class ResumenService:
             sqlalchemy.sql.Select: La consulta con los filtros aplicados.
         """
         if sector_id:
-            query = query.where(Personal.sector_id == sector_id)
+            query = query.where(Solicitud.id_sector == sector_id)
         if fecha_desde:
             # Si viene como texto, lo convertimos a date. Si ya es date o datetime, lo dejamos pasar.
             if isinstance(fecha_desde, str):
@@ -201,7 +201,7 @@ class ResumenService:
         """Agrega a la consulta los joins con personal y catálogos usados en resúmenes."""
         return (
             query.join(Personal, Solicitud.id_personal == Personal.id)
-            .outerjoin(Sector, Personal.sector_id == Sector.id)
+            .outerjoin(Sector, Solicitud.id_sector == Sector.id)
             .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
             .join(TipoSolicitud, Solicitud.id_tipo_solicitud == TipoSolicitud.id)
             .join(TipoPersonalHospital, Personal.id_tipo_personal == TipoPersonalHospital.id)
