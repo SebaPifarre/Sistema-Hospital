@@ -429,6 +429,7 @@ onMounted(() => {
  // Lo q pasa acá es que addEventListener registra una función que se va a ejecutar cdo ocurra un evento.
  // Ese evento es 'keydown' -> el user presiona una tecla.
  // Y esa función es manejarTecla
+  precargarPedido()
   window.addEventListener('keydown', manejarTecla) 
 })
 
@@ -655,6 +656,39 @@ onUnmounted(() => {
             </p>
           </div>
 
+          <!-- Personas incluidas en el pedido -->
+          <div
+            v-if="pedidoEditar && cantidadPersonas > 0"
+            class="personas-incluidas"
+          >
+            <h4>Personas incluidas actualmente</h4>
+
+            <div
+              v-for="persona in Object.values(personasSeleccionadas)"
+              :key="persona.id"
+              class="persona-incluida"
+            >
+              <div>
+                <strong>
+                  {{ persona.apellido }}, {{ persona.nombre }}
+                </strong>
+
+                <p>
+                  Comidas:
+                  {{ persona.comidas.join(', ') }}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                class="boton boton-secundario"
+                @click="actualizarPersona({ persona, comidas: null })"
+              >
+                Quitar
+              </button>
+            </div>
+          </div>
+
         </section>
 
         <!-- Errores generales de validación -->
@@ -844,6 +878,24 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+
+.personas-incluidas {
+  margin-top: 20px;
+}
+
+.persona-incluida {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+
+  padding: 12px;
+  margin-top: 8px;
+
+  border: 1px solid var(--borde);
+  border-radius: 8px;
 }
 
 
