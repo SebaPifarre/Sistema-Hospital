@@ -1,6 +1,7 @@
 from src.core.modelos.servicios_related.estados import Estado
 from src.core.modelos.sector_related.sector import Sector
-from src.core.database import BaseModel
+from src.core.database import BaseModel, db
+from src.core.modelos.servicios_related.perioricidad import Periodicidad
 from flask_sqlalchemy_lite import SQLAlchemy
 from sqlalchemy import DateTime, func, String, Index, ForeignKey, text
 from datetime import datetime
@@ -149,6 +150,11 @@ class Pedido(BaseModel):
             "id_estado": self.id_estado,
             "estado": self.estado.nombre,
             "id_periodicidad": self.id_periodicidad,
+
+            "periodicidad": db.session.get(
+                Periodicidad,
+                self.id_periodicidad
+            ).nombre,
 
             "fecha_inicio": self.fecha_inicio.isoformat(),
             "fecha_fin": (
