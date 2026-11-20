@@ -1,17 +1,26 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import { useUsuario } from '@/stores/useUsuario'
 import GenerarPedidoModal from '../components/GenerarPedidoModal.vue'
 
-import { obtenerPedidos } from '../services/pedidoService'
 import FiltrosPedidos from '../components/FiltrosPedidos.vue'
 
 import DetallePedidoModal from '../components/DetallePedidoModal.vue'
-import { obtenerPedidoPorId } from '../services/pedidoService'
 
 import { useAvisosStore } from '@/stores/avisos'
+
+import {
+  obtenerPedidos,
+  obtenerPedidoPorId,
+  abrirPermisoPedido,
+  eliminarPedido,
+  cancelarPermisoPedido
+} from '../services/pedidoService'
+
+import { useAuthStore } from '@/stores/auth'
+
 
 const avisos = useAvisosStore()
 
@@ -25,6 +34,59 @@ const cargandoDetalle = ref(false)
 const falloCargaPedidos = ref(false)
 
 const mostrarModalPedido = ref(false) // rep los filtros que el user ya aplicó.
+
+// Permiso y datos del formulario de creación/modificación.
+const permisoFormulario = ref(null)
+const pedidoEditar = ref(null)
+
+// Permiso y datos de la eliminación.
+const permisoEliminar = ref(null)
+const pedidoEliminar = ref(null)
+const eliminando = ref(false)
+
+// Reloj para controlar el período de gracia de eliminación.
+const relojEliminar = ref(Date.now())
+
+const corteEliminar = computed(() =>
+  permisoEliminar.value
+    ? new Date(permisoEliminar.value.fecha_corte).getTime()
+    : null
+)
+
+const venceEliminar = computed(() =>
+  permisoEliminar.value
+    ? new Date(permisoEliminar.value.fecha_vencimiento).getTime()
+    : null
+)
+
+const graciaEliminar = computed(() =>
+  corteEliminar.value != null &&
+  relojEliminar.value > corteEliminar.value &&
+  relojEliminar.value <= venceEliminar.value
+)
+
+const vencioEliminar = computed(() =>
+  venceEliminar.value != null &&
+  relojEliminar.value > venceEliminar.value
+)
+
+const restanteEliminar = computed(() => {
+  if (!graciaEliminar.value) return ''
+
+  const segundos = Math.max(
+    0,
+    Math.ceil((venceEliminar.value - relojEliminar.value) / 1000)
+  )
+
+  const minutos = String(Math.floor(segundos / 60)).padStart(2, '0')
+  const resto = String(segundos % 60).padStart(2, '0')
+
+  return `${minutos}:${resto}`
+})
+
+let temporizadorEliminar = null
+
+
 
 // Datos del usuario autenticado.
 const { sector } = useUsuario()
@@ -130,15 +192,151 @@ function obtenerEstado(pedido) {
 
 
 /**
- * Abre el formulario de generación.
- *
+ * Solicita un permiso temporal y abre el formulario
+ * para generar pedidos.
  */
-function abrirGenerarPedido() {
-  mostrarModalPedido.value = true
+async function abrirGenerarPedido() {
+  try {
+    permisoFormulario.value = await abrirPermisoPedido('crear')
+
+    pedidoEditar.value = null
+    mostrarModalPedido.value = true
+
+  } catch {
+    // El cliente HTTP centralizado ya informó el error.
+  }
 }
 
 
+/**
+ * Solicita autorización para modificar un pedido y abre
+ * el formulario existente con sus datos precargados.
+ *
+ * @param {Object} pedido - Pedido que se desea modificar.
+ */
+async function abrirModificarPedido(pedido) {
+  try {
+    const permiso = await abrirPermisoPedido(
+      'modificar',
+      pedido.id
+    )
 
+    permisoFormulario.value = permiso
+    pedidoEditar.value = pedido
+
+    pedidoDetalle.value = null
+    mostrarModalPedido.value = true
+
+  } catch {
+    // El cliente HTTP centralizado ya informó el error.
+  }
+}
+
+
+/**
+ * Cierra el formulario y limpia los datos de la operación.
+ */
+function cerrarFormulario() {
+  mostrarModalPedido.value = false
+  permisoFormulario.value = null
+  pedidoEditar.value = null
+}
+
+
+/**
+ * Solicita un permiso temporal para eliminar un pedido
+ * y abre el diálogo de confirmación.
+ *
+ * @param {Object} pedido - Pedido que se desea eliminar.
+ */
+async function abrirEliminarPedido(pedido) {
+  try {
+
+    if (permisoEliminar.value || eliminando.value) return
+
+
+    permisoEliminar.value = await abrirPermisoPedido(
+      'eliminar',
+      pedido.id
+    )
+
+    pedidoEliminar.value = pedido
+    pedidoDetalle.value = null
+
+    relojEliminar.value = Date.now()
+
+    temporizadorEliminar = window.setInterval(() => {
+      relojEliminar.value = Date.now()
+    }, 1000)
+
+  } catch {
+    // El cliente HTTP centralizado ya informó el error.
+  }
+}
+
+/**
+ * Cierra la confirmación de eliminación y cancela
+ * el permiso si no fue consumido.
+ *
+ * @param {boolean} consumido - Indica si Flask confirmó la eliminación.
+ */
+function cerrarEliminarPedido(consumido = false) {
+  if (eliminando.value) return
+
+  if (!consumido && permisoEliminar.value?.token) {
+    cancelarPermisoPedido(
+      permisoEliminar.value.token
+    ).catch(() => {})
+  }
+
+  clearInterval(temporizadorEliminar)
+  temporizadorEliminar = null
+
+  permisoEliminar.value = null
+  pedidoEliminar.value = null
+}
+
+
+/**
+ * Confirma la eliminación lógica del pedido
+ * utilizando el permiso temporal vigente.
+ */
+async function confirmarEliminarPedido() {
+  if (
+    eliminando.value ||
+    vencioEliminar.value ||
+    !pedidoEliminar.value
+  ) {
+    return
+  }
+
+  eliminando.value = true
+
+  try {
+    await eliminarPedido(
+      pedidoEliminar.value.id,
+      permisoEliminar.value.token
+    )
+
+    eliminando.value = false
+    cerrarEliminarPedido(true)
+
+    avisos.avisar(
+      'Pedido eliminado correctamente.',
+      'exito'
+    )
+
+    mostrarPedidos.value = true
+
+    await cargarPedidos(paginaActual.value)
+
+  } catch {
+    // El interceptor centralizado ya mostró el error.
+
+  } finally {
+    eliminando.value = false
+  }
+}
 
 async function verDetallePedido(pedidoId) {
   if (cargandoDetalle.value) return
@@ -159,19 +357,90 @@ async function verDetallePedido(pedidoId) {
 }
 
 
+/**
+ * Intenta cancelar el permiso de eliminación
+ * cuando el usuario abandona o recarga la página.
+ */
+function cancelarEliminacionAlSalir() {
+  if (eliminando.value || !permisoEliminar.value?.token) return
+  
+  const csrf = useAuthStore().csrfToken
+
+  const base = (
+    import.meta.env.VITE_API_URL || '/api'
+  ).replace(/\/$/, '')
+
+  fetch(
+    `${base}/requests/operation-permits/${permisoEliminar.value.token}`,
+    {
+      method: 'DELETE',
+      credentials: 'include',
+      keepalive: true,
+      headers: csrf
+        ? { 'X-CSRF-TOKEN': csrf }
+        : {}
+    }
+  ).catch(() => {})
+}
+
 
 
 /**
- * Se ejecuta cuando Flask confirma la creación del pedido.
+ * Si termina el período de gracia, cierra la confirmación
+ * y cancela el permiso no utilizado.
+ */
+watch(vencioEliminar, (yaVencio) => {
+  if (yaVencio && !eliminando.value) {
+    cerrarEliminarPedido()
+  }
+})
+
+onMounted(() => {
+  window.addEventListener(
+    'pagehide',
+    cancelarEliminacionAlSalir
+  )
+})
+
+onUnmounted(() => {
+  window.removeEventListener(
+    'pagehide',
+    cancelarEliminacionAlSalir
+  )
+
+  clearInterval(temporizadorEliminar)
+
+  if (permisoEliminar.value?.token) {
+    cancelarPermisoPedido(
+      permisoEliminar.value.token
+    ).catch(() => {})
+  }
+})
+
+
+
+
+/**
+ * Se ejecuta cuando Flask confirma la creación
+ * o modificación de un pedido.
  */
 async function pedidoCreado() {
-  mostrarModalPedido.value = false
+  const editado = Boolean(pedidoEditar.value)
+
+  cerrarFormulario()
+
   mostrarPedidos.value = true
 
-  avisos.avisar('Pedido creado correctamente.', 'exito')
+  avisos.avisar(
+    editado
+      ? 'Pedido modificado correctamente.'
+      : 'Pedido creado correctamente.',
+    'exito'
+  )
 
   await cargarPedidos(1)
 }
+
 
 // No necesitamos cargar pedidos hasta que el user abra la sección "Ver pedidos".
 </script>
@@ -357,16 +626,86 @@ async function pedidoCreado() {
     </section>
 
     <GenerarPedidoModal
-        v-if="mostrarModalPedido"
-        @cerrar="mostrarModalPedido = false"
-        @creado="pedidoCreado"
+      v-if="mostrarModalPedido"
+      :permiso="permisoFormulario"
+      :pedido-editar="pedidoEditar"
+      @cerrar="cerrarFormulario"
+      @creado="pedidoCreado"
       />
 
     <DetallePedidoModal
       v-if="pedidoDetalle"
       :pedido="pedidoDetalle"
       @cerrar="pedidoDetalle = null"
+      @modificar="abrirModificarPedido"
+      @eliminar="abrirEliminarPedido"
     />
+
+
+    <!-- Confirmación de eliminación lógica -->
+    <div
+      v-if="pedidoEliminar"
+      class="fondo-confirmacion"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Eliminar pedido"
+    >
+      <section class="tarjeta confirmacion-eliminar">
+
+        <h3>
+          ¿Eliminar pedido #{{ pedidoEliminar.id }}?
+        </h3>
+
+        <p>
+          Esta operación elimina lógicamente el pedido
+          y sus solicitudes.
+        </p>
+
+        <!-- Aviso durante el período de gracia -->
+        <p
+          v-if="graciaEliminar"
+          role="alert"
+        >
+          El corte ya pasó. Tenés {{ restanteEliminar }}
+          para confirmar la eliminación.
+        </p>
+
+        <!-- Aviso de vencimiento -->
+        <p
+          v-if="vencioEliminar"
+          role="alert"
+        >
+          El período de gracia venció.
+          No podés eliminar este pedido.
+        </p>
+
+        <div class="acciones-principales">
+
+          <button
+            class="boton boton-secundario"
+            type="button"
+            :disabled="eliminando"
+            @click="cerrarEliminarPedido()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            class="boton boton-primario"
+            type="button"
+            :disabled="eliminando || vencioEliminar"
+            @click="confirmarEliminarPedido"
+          >
+            {{
+              eliminando
+                ? 'Eliminando...'
+                : 'Confirmar eliminación'
+            }}
+          </button>
+
+        </div>
+      </section>
+    </div>
 
   </section>
 </template>
@@ -512,6 +851,33 @@ async function pedidoCreado() {
   gap: 16px;
   margin-top: 24px;
 }
+
+
+/* Fondo del diálogo de eliminación */
+.fondo-confirmacion {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: color-mix(
+    in srgb,
+    var(--tinta) 55%,
+    transparent
+  );
+}
+
+/* Tarjeta de confirmación */
+.confirmacion-eliminar {
+  padding: 28px;
+  width: min(95vw, 520px);
+  color: var(--texto);
+}
+
+
 
 @media (max-width: 600px) {
   .encabezado-listado {

@@ -305,14 +305,16 @@ function cerrarModal() {
           <div class="aviso-rechazo">
             {{ pedido.motivo_rechazo || 'No se registró un motivo.' }}
           </div>
+
         </section>
 
       </div>
 
       <!-- PIE DEL MODAL -->
       <footer class="pie-modal">
+
         <button
-          v-if="pedido.estado?.toLowerCase() === 'confirmado'"
+          v-if="pedido.estado?.trim().toLowerCase() === 'confirmado'"
           type="button"
           class="boton boton-secundario"
           @click="emit('modificar', pedido)"
@@ -321,7 +323,7 @@ function cerrarModal() {
         </button>
 
         <button
-          v-if="pedido.estado?.toLowerCase() === 'confirmado'"
+          v-if="pedido.estado?.trim().toLowerCase() === 'confirmado'"
           type="button"
           class="boton boton-secundario"
           @click="emit('eliminar', pedido)"
@@ -332,8 +334,8 @@ function cerrarModal() {
 
         <button
           type="button"
-          class="boton-volver"
-          @click="cerrarModal"
+          class="boton boton-secundario"
+          @click="emit('cerrar')"
         >
           Cerrar
         </button>

@@ -54,13 +54,13 @@ const {
           : 'La periodicidad no es válida.'
     ],
 
-    fecha_inicio: [
+    fecha_inicio: props.pedidoEditar ? [] : [
       requerido('Seleccioná la fecha de inicio.'),
       fecha(),
       noPasada()
     ],
 
-    fecha_fin: [
+    fecha_fin: props.pedidoEditar ? [] : [
       requerido('Seleccioná la fecha de fin.'),
       fecha(),
       noAnteriorA('fecha_inicio')
@@ -213,11 +213,21 @@ function convertirFecha(fecha) {
  * al formato esperado por validar_datos_pedido().
  */
 function construirPayload() {
+   // Al modificar, conservamos las fechas originales del pedido.
+  // Al crear, utilizamos las fechas seleccionadas en el formulario.
+  const inicio = props.pedidoEditar
+    ? props.pedidoEditar.fecha_inicio?.slice(0, 10)
+    : fechaInicio.value
+
+  const fin = props.pedidoEditar
+    ? props.pedidoEditar.fecha_fin?.slice(0, 10) || inicio
+    : fechaFin.value
+
   const payload = {
     periodicidad: periodicidad.value,
 
-    fecha_inicio: convertirFecha(fechaInicio.value),
-    fecha_fin: convertirFecha(fechaFin.value),
+    fecha_inicio: convertirFecha(inicio),
+    fecha_fin: convertirFecha(fin),
 
     personas_desayuno: [],
     personas_almuerzo: [],
@@ -525,8 +535,9 @@ onUnmounted(() => {
             </select>
           </CampoFormulario>
 
-          <!-- Fechas -->
-          <div class="fila-fechas">
+
+          <!-- Fechas: solo visibles al crear pedidos -->
+          <div v-if="!pedidoEditar" class="fila-fechas">
 
             <!-- Fecha de inicio -->
             <CampoFormulario
