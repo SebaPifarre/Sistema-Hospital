@@ -372,6 +372,10 @@ function construirPayload() {
     fecha_inicio: convertirFecha(inicio),
     fecha_fin: convertirFecha(fin),
 
+    fechas_excluidas: props.pedidoEditar
+      ? []
+      : fechasExcluidas.value.map(fecha => convertirFecha(fecha)),
+
     personas_desayuno: [],
     personas_almuerzo: [],
     personas_merienda: [],
