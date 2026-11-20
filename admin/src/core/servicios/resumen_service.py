@@ -104,8 +104,16 @@ class ResumenService:
             columna = TipoDeComida.tipo.label('agrupador')
             criterio = TipoDeComida.tipo
         elif agrupar_por == 'tipo_solicitud':
-            columna = TipoSolicitud.nombre.label('agrupador')
-            criterio = TipoSolicitud.nombre
+            columna = case(
+                (
+                    or_(
+                        func.lower(TipoPersonalHospital.nombre) == "residente",
+                    ),
+                    "Residentes",
+                ),
+                else_=TipoSolicitud.nombre,
+            ).label('agrupador')
+            criterio = columna
         else: # 'dia' o por defecto
             columna = Solicitud.fecha_para_retiro.label('agrupador')
             criterio = Solicitud.fecha_para_retiro
