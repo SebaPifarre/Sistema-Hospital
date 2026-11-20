@@ -653,7 +653,7 @@ class ServicioPedido:
         return True
 
 
-    def modificar_pedido(self, pedido: Pedido , usuario_id: int , sector_id: int, datos: dict) -> Pedido:
+    def modificar_pedido(self, pedido: Pedido , usuario_id: int , sector_id: int, datos: dict, permiso_token: str = "") -> Pedido:
         """
             Modifica un pedido de comidas existente.
 
@@ -709,7 +709,7 @@ class ServicioPedido:
             solicitudes = datos["solicitudes"]
 
             # Los chequeo.
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < hoy_local():
                 raise ValueError("Fechas inválidas")
 
             if not solicitudes:
@@ -737,6 +737,16 @@ class ServicioPedido:
             
             if estado_pedido.nombre.lower() != 'confirmado':
                 raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados.")
+
+
+            # Compruebo que la operación de modificación fue iniciada dentro del plazo permitido y que el permiso sigue vigente.
+            permiso = ServicioPermisosOperacion().validar_permiso(
+                permiso_token,
+                usuario_id,
+                "modificar",
+                pedido_id=pedido.id
+            )
+
 
 
             # Etapa 2: Valido fecha única.
@@ -936,6 +946,9 @@ class ServicioPedido:
 
 
             session.flush() # Ejecuta los INSERT;
+
+            ServicioPermisosOperacion().consumir_permiso(permiso)
+
 
             session.commit() # Confirma los cambios.
 
