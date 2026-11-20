@@ -1,0 +1,125 @@
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { cancelarPermisoPedido } from './services/pedidoService'
+import { useAuthStore } from '@/stores/auth'
+
+/**
+ * Controla el aviso de diez minutos y cancela el permiso al abandonar el formulario.
+ * El reloj del navegador es solo informativo; Flask decide si se puede guardar.
+ * El token nunca se persiste en localStorage ni sessionStorage.
+ */
+export function usePermisoPedido(permiso, fechaInicio = null) {
+  const instante = ref(Date.now())
+  let intervalo
+
+  const corte = computed(() => {
+    if (!permiso?.fecha_corte) return null
+
+    if (!fechaInicio?.value) {
+      return permiso.operacion === 'crear'
+        ? null
+        : new Date(permiso.fecha_corte).getTime()
+    }
+
+    // Hora de corte argentina; fecha seleccionada se interpreta como fecha civil.
+    const dia = new Date(`${fechaInicio.value}T12:00:00Z`)
+
+    dia.setUTCDate(dia.getUTCDate() - 1)
+
+    const diaAnterior = dia.toISOString().slice(0, 10)
+    const hora = permiso.fecha_corte.slice(11, 19)
+
+    return new Date(`${diaAnterior}T${hora}-03:00`).getTime()
+  })
+
+  const vencimiento = computed(() =>
+    corte.value == null ? null : corte.value + 10 * 60_000
+  )
+
+  const enGracia = computed(() =>
+    corte.value != null &&
+    instante.value > corte.value &&
+    instante.value <= vencimiento.value
+  )
+
+  const vencido = computed(() =>
+    vencimiento.value != null &&
+    instante.value > vencimiento.value
+  )
+
+  const restante = computed(() => {
+    if (!enGracia.value) return ''
+
+    const total = Math.max(
+      0,
+      Math.ceil((vencimiento.value - instante.value) / 1000)
+    )
+
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+  })
+
+  let consumido = false
+
+  /**
+   * Impide cancelar una autorización que ya se consumió al guardar.
+   */
+  function marcarConsumido() {
+    consumido = true
+  }
+
+  /**
+   * Solicita cancelación sin bloquear el cierre del modal.
+   */
+  function cancelar() {
+    if (!consumido && permiso?.token) {
+      const token = permiso.token
+
+      consumido = true
+
+      cancelarPermisoPedido(token).catch(() => {})
+    }
+  }
+
+  /**
+   * Intenta invalidar el permiso aun cuando la pestaña
+   * se recarga o se cierra.
+   */
+  function cancelarAlSalir() {
+    if (consumido || !permiso?.token) return
+
+    consumido = true
+
+    const csrf = useAuthStore().csrfToken
+    const base = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
+    fetch(`${base}/requests/operation-permits/${permiso.token}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      keepalive: true,
+      headers: csrf ? { 'X-CSRF-TOKEN': csrf } : {},
+    }).catch(() => {})
+  }
+
+  onMounted(() => {
+    intervalo = window.setInterval(() => {
+      instante.value = Date.now()
+    }, 1000)
+
+    window.addEventListener('pagehide', cancelarAlSalir)
+  })
+
+  onUnmounted(() => {
+    clearInterval(intervalo)
+
+    window.removeEventListener('pagehide', cancelarAlSalir)
+
+    cancelar()
+  })
+
+  return {
+    enGracia,
+    vencido,
+    restante,
+    cancelar,
+    marcarConsumido
+  }
+}
