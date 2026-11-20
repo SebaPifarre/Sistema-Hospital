@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useUsuario } from '@/stores/useUsuario'
 import SelectorPersonal from './SelectorPersonal.vue'
 import SelectorResidentes from './SelectorResidentes.vue'
-import { crearPedido } from '../services/pedidoService'
+import { crearPedidoConPermiso, modificarPedido} from '../services/pedidoService'
 
+import { usePermisoPedido } from '../usePermisoPedido'
 import { toRefs } from 'vue'
 import { useFormulario } from '@/composables/useFormulario'
 import CampoFormulario from '@/componentes/CampoFormulario.vue'
@@ -16,6 +17,18 @@ import {
   noAnteriorA
 } from '@/utils/validaciones'
 
+
+const props = defineProps({
+  permiso: {
+    type: Object,
+    required: true
+  },
+
+  pedidoEditar: {
+    type: Object,
+    default: null
+  }
+})
 
 // Comunicación con PedidosView.vue
 const emit = defineEmits(['cerrar', 'creado'])
@@ -70,6 +83,15 @@ const {
 } = toRefs(valores)
 
 const creandoPedido = enviando
+const {
+  enGracia,
+  vencido,
+  fechaNoHabilitada,
+  restante,
+  cancelar,
+  marcarConsumido
+} = usePermisoPedido(props.permiso, fechaInicio)
+
 
 
 
@@ -82,21 +104,97 @@ const seccionActiva = ref(null)
 const personasSeleccionadas = ref({})
 
 /**
- * Fecha actual en formato YYYY-MM-DD.
+ * Precarga las fechas, periodicidad y solicitudes de un pedido
+ * existente para permitir su modificación.
  *
- * Utilizamos la fecha local del navegador solamente
- * para facilitar la selección de fechas.
- * El backend realizará las validaciones definitivas.
+ * No modifica el pedido original; únicamente inicializa los
+ * valores del formulario.
+ */
+function precargarPedido() {
+  if (!props.pedidoEditar) return
+
+  const pedido = props.pedidoEditar
+
+  periodicidad.value = pedido.periodicidad?.toLowerCase() ?? 'diaria'
+
+  fechaInicio.value = pedido.fecha_inicio?.slice(0, 10) ?? ''
+
+  fechaFin.value =
+    pedido.fecha_fin?.slice(0, 10) || fechaInicio.value
+
+  const seleccion = {}
+
+  for (const solicitud of pedido.solicitudes ?? []) {
+    const id = solicitud.id_personal
+    const comida = solicitud.tipo_comida?.toLowerCase()
+
+    if (!seleccion[id]) {
+      seleccion[id] = {
+        id,
+        nombre: solicitud.nombre,
+        apellido: solicitud.apellido,
+        dni: solicitud.dni,
+        comidas: []
+      }
+    }
+
+    if (comida && !seleccion[id].comidas.includes(comida)) {
+      seleccion[id].comidas.push(comida)
+    }
+  }
+
+  personasSeleccionadas.value = seleccion
+}
+
+
+
+/**
+ * Calcula la primera fecha habilitada cuando se abrió
+ * el formulario, considerando el horario de corte argentino.
+ *
+ * El valor permanece estable durante toda la operación.
+ * Flask vuelve a comprobar las fechas al guardar.
  */
 const fechaMinima = computed(() => {
-  const ahora = new Date()
+  const apertura = new Date(props.permiso.fecha_apertura)
 
-  const anio = ahora.getFullYear()
-  const mes = String(ahora.getMonth() + 1).padStart(2, '0')
-  const dia = String(ahora.getDate()).padStart(2, '0')
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(apertura)
 
-  return `${anio}-${mes}-${dia}`
+  const valor = (tipo) =>
+    partes.find((parte) => parte.type === tipo)?.value
+
+  const fechaApertura = [
+    valor('year'),
+    valor('month'),
+    valor('day')
+  ].join('-')
+
+  const horaApertura = [
+    valor('hour'),
+    valor('minute'),
+    valor('second')
+  ].join(':')
+
+  const horaCorte = props.permiso.fecha_corte.slice(11, 19)
+
+  const fecha = new Date(`${fechaApertura}T12:00:00Z`)
+
+  fecha.setUTCDate(
+    fecha.getUTCDate() + (horaApertura <= horaCorte ? 1 : 2)
+  )
+
+  return fecha.toISOString().slice(0, 10)
 })
+
 
 
 /**
@@ -176,11 +274,13 @@ function alternarSeccion(seccion) {
 
 
 /**
- * Cierra el modal.
+ * Cierra el formulario y cancela su autorización temporal,
+ * siempre que no haya una petición de guardado en curso.
  */
 function cerrar() {
   if (creandoPedido.value) return // Aunque el user presione esx o haga clicl fuera del modal durante la petición HTTP, np se cerrará hasta que termine.
 
+  cancelar()
   emit('cerrar')
 }
 
@@ -257,19 +357,31 @@ const cantidadComidas = computed(
  * Valida el formulario y envía el pedido al backend.
  */
 async function confirmarPedido() {
-  if (creandoPedido.value) return
+  if ( creandoPedido.value || vencido.value || fechaNoHabilitada.value) {
+      return
+    }
 
   try {
     const enviado = await enviar(async () => {
 
-      // Construimos el JSON que espera Flask.
       const payload = construirPayload()
 
-      // Enviamos el pedido.
-      await crearPedido(payload)
+      if (props.pedidoEditar) {
+        await modificarPedido(
+          props.pedidoEditar.id,
+          payload,
+          props.permiso.token
+        )
+      } else {
+        await crearPedidoConPermiso(
+          payload,
+          props.permiso.token
+        )
+      }
     })
 
     if (enviado) {
+      marcarConsumido()
       emit('creado')
     }
 
@@ -291,6 +403,17 @@ function manejarTecla(evento) {
     cerrar()
   }
 }
+
+
+/**
+ * Cierra el formulario cuando termina el período de gracia.
+ * Los cambios que no se hayan guardado se descartan.
+ */
+watch(vencido, (yaVencio) => {
+  if (yaVencio && !creandoPedido.value) {
+    cerrar()
+  }
+})
 
 onMounted(() => {
  // Lo q pasa acá es que addEventListener registra una función que se va a ejecutar cdo ocurra un evento.
@@ -325,7 +448,7 @@ onUnmounted(() => {
 
         <div>
           <h2 id="titulo-modal-pedido">
-            Generar pedido
+            {{ pedidoEditar ? 'Modificar pedido' : 'Generar pedido' }}
           </h2>
 
           <p class="texto-suave">
@@ -344,6 +467,33 @@ onUnmounted(() => {
         </button>
 
       </header>
+
+
+      <!-- Advertencia durante los diez minutos adicionales -->
+      <div
+        v-if="enGracia"
+        class="aviso-corte"
+        role="alert"
+      >
+        ⚠️ El horario de corte ya pasó.
+
+        Tenés hasta diez minutos después del corte
+        para guardar tus cambios.
+
+        <strong>Tiempo restante: {{ restante }}</strong>
+      </div>
+
+      <!-- Fecha que ya estaba cerrada al abrir el formulario -->
+      <div
+        v-if="fechaNoHabilitada"
+        class="aviso-corte"
+        role="alert"
+      >
+        ⚠️ La fecha seleccionada ya tenía el horario de corte
+        vencido cuando abriste el formulario.
+
+        Seleccioná otra fecha disponible.
+      </div>
 
       <!-- Formulario -->
       <form
@@ -391,6 +541,7 @@ onUnmounted(() => {
                 v-bind="aria"
                 type="date"
                 :min="fechaMinima"
+                :disabled="Boolean(pedidoEditar)"
               />
             </CampoFormulario>
 
@@ -519,9 +670,19 @@ onUnmounted(() => {
           <button
             type="submit"
             class="boton boton-primario"
-            :disabled="creandoPedido"
+            :disabled="
+              creandoPedido ||
+              vencido ||
+              fechaNoHabilitada
+            "
           >
-            {{ creandoPedido ? 'Creando pedido...' : 'Confirmar pedido' }}
+            {{
+              creandoPedido
+                ? 'Guardando...'
+                : pedidoEditar
+                  ? 'Guardar cambios'
+                  : 'Confirmar pedido'
+            }}
           </button>
 
         </footer>
@@ -687,6 +848,19 @@ onUnmounted(() => {
 
   font-size: 0.9rem;
   line-height: 1.5;
+}
+
+
+/* Advertencias relacionadas con el horario de corte. */
+.aviso-corte {
+  padding: 12px;
+  margin: 12px 0;
+
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+
+  color: var(--texto);
+  background: var(--superficie-suave);
 }
 
 @media (max-width: 600px) {
