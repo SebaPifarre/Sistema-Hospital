@@ -11,48 +11,49 @@
     })
     const emit = defineEmits(['abrir'])
 
-    function excepciones(pedido) {
-        return pedido.solicitudes.filter(esExcepcion).length
+    function autorizado(item) {
+        return item.estado.toLowerCase() === 'autorizado'
     }
 
-    function autorizado(pedido) {
-        return pedido.estado.toLowerCase() === 'autorizado'
+    function contar(solicitudes) {
+        return { pedidas: solicitudes.length, autorizadas: solicitudes.filter(autorizado).length }
     }
 
-    function totalAutorizadas(pedido) {
-        return COMIDAS.reduce((suma, comida) => suma + pedido[`cant_autorizado_${comida.id}`], 0)
-    }
-
-    function cantidad(conAutorizadas, autorizadas, pedidas) {
-        return conAutorizadas ? `${autorizadas} de ${pedidas}` : `${pedidas}`
-    }
-
-    function porMenu(solicitudes) {
-        const cantidades = {}
-        for (const s of solicitudes) {
-            cantidades[s.tipo_menu] ??= { menu: s.tipo_menu, pedidas: 0, autorizadas: 0 }
-            cantidades[s.tipo_menu].pedidas++
-            if (s.estado.toLowerCase() === 'autorizado') cantidades[s.tipo_menu].autorizadas++
-        }
-        return Object.values(cantidades)
-    }
-
-    const total = computed(() => {
-        const sumar = (valor) => props.delDia.reduce((suma, pedido) => suma + valor(pedido), 0)
-        const solicitudes = props.delDia.flatMap((pedido) => pedido.solicitudes)
+    function resumen(solicitudes, conAutorizadas) {
         return {
-            conAutorizadas: props.delDia.some(autorizado),
-            pedidas: solicitudes.length,
-            autorizadas: sumar(totalAutorizadas),
+            conAutorizadas,
+            ...contar(solicitudes),
             excepciones: solicitudes.filter(esExcepcion).length,
             comidas: COMIDAS.map((comida) => ({
                 ...comida,
-                pedidas: sumar((pedido) => pedido[`cant_pedido_${comida.id}`]),
-                autorizadas: sumar((pedido) => pedido[`cant_autorizado_${comida.id}`]),
+                ...contar(
+                    solicitudes.filter((s) => s.tipo_comida.trim().toLowerCase() === comida.id),
+                ),
             })),
-            menus: porMenu(solicitudes),
+            menus: [...new Set(solicitudes.map((s) => s.tipo_menu))].map((menu) => ({
+                menu,
+                ...contar(solicitudes.filter((s) => s.tipo_menu === menu)),
+            })),
         }
-    })
+    }
+
+    function cantidad(fila, item) {
+        return fila.conAutorizadas ? `${item.autorizadas} de ${item.pedidas}` : `${item.pedidas}`
+    }
+
+    const filas = computed(() =>
+        props.pedidos.map((pedido) => ({
+            pedido,
+            ...resumen(pedido.solicitudes, autorizado(pedido)),
+        })),
+    )
+
+    const total = computed(() =>
+        resumen(
+            props.delDia.flatMap((pedido) => pedido.solicitudes),
+            props.delDia.some(autorizado),
+        ),
+    )
 </script>
 
 <template>
@@ -68,62 +69,49 @@
             </tr>
         </thead>
         <tbody>
-            <tr v-for="pedido in pedidos" :key="pedido.pedido_id" @click="emit('abrir', pedido)">
+            <tr
+                v-for="fila in filas"
+                :key="fila.pedido.pedido_id"
+                @click="emit('abrir', fila.pedido)"
+            >
                 <td class="col-sector">
-                    <b>{{ pedido.sector }}</b>
-                    <small>modificado {{ fechaHora(pedido.ultima_modificacion) }}</small>
+                    <b>{{ fila.pedido.sector }}</b>
+                    <small>modificado {{ fechaHora(fila.pedido.ultima_modificacion) }}</small>
                 </td>
 
                 <td class="col-solicitudes">
-                    <b class="numeros">{{
-                        cantidad(
-                            autorizado(pedido),
-                            totalAutorizadas(pedido),
-                            pedido.solicitudes.length,
-                        )
-                    }}</b>
-                    <span v-if="excepciones(pedido)" class="pastilla pastilla-excepcion"
-                        >{{ excepciones(pedido) }} exc.</span
+                    <b class="numeros">{{ cantidad(fila, fila) }}</b>
+                    <span v-if="fila.excepciones" class="pastilla pastilla-excepcion"
+                        >{{ fila.excepciones }} exc.</span
                     >
                 </td>
 
                 <td class="col-comidas">
                     <span
-                        v-for="comida in COMIDAS"
+                        v-for="comida in fila.comidas"
                         :key="comida.id"
                         class="comida"
-                        :class="[
-                            `comida-${comida.id}`,
-                            { cero: !pedido[`cant_pedido_${comida.id}`] },
-                        ]"
+                        :class="[`comida-${comida.id}`, { cero: !comida.pedidas }]"
                         :title="comida.nombre"
                     >
                         <IconoLinea :nombre="comida.icono" :tamano="15" />
-                        <span class="numeros">{{
-                            cantidad(
-                                autorizado(pedido),
-                                pedido[`cant_autorizado_${comida.id}`],
-                                pedido[`cant_pedido_${comida.id}`],
-                            )
-                        }}</span>
+                        <span class="numeros">{{ cantidad(fila, comida) }}</span>
                         <span class="oculto">{{ comida.nombre }}</span>
                     </span>
                 </td>
 
                 <td class="col-menus">
                     <dl class="menus">
-                        <template v-for="m in porMenu(pedido.solicitudes)" :key="m.menu">
+                        <template v-for="m in fila.menus" :key="m.menu">
                             <dt>{{ m.menu }}</dt>
-                            <dd class="numeros">
-                                {{ cantidad(autorizado(pedido), m.autorizadas, m.pedidas) }}
-                            </dd>
+                            <dd class="numeros">{{ cantidad(fila, m) }}</dd>
                         </template>
                     </dl>
                 </td>
 
                 <td class="col-estado">
-                    <span class="pastilla" :class="estadoDe(pedido).clase">{{
-                        estadoDe(pedido).texto
+                    <span class="pastilla" :class="estadoDe(fila.pedido).clase">{{
+                        estadoDe(fila.pedido).texto
                     }}</span>
                 </td>
 
@@ -131,8 +119,8 @@
                     <button
                         type="button"
                         class="boton-abrir"
-                        :aria-label="`Revisar el pedido de ${pedido.sector}`"
-                        @click.stop="emit('abrir', pedido)"
+                        :aria-label="`Revisar el pedido de ${fila.pedido.sector}`"
+                        @click.stop="emit('abrir', fila.pedido)"
                     >
                         <IconoLinea nombre="flecha" />
                     </button>
@@ -144,9 +132,7 @@
                 <td class="col-sector"><b>Total del día</b></td>
 
                 <td class="col-solicitudes">
-                    <b class="numeros">{{
-                        cantidad(total.conAutorizadas, total.autorizadas, total.pedidas)
-                    }}</b>
+                    <b class="numeros">{{ cantidad(total, total) }}</b>
                     <span v-if="total.excepciones" class="pastilla pastilla-excepcion"
                         >{{ total.excepciones }} exc.</span
                     >
@@ -161,9 +147,7 @@
                         :title="comida.nombre"
                     >
                         <IconoLinea :nombre="comida.icono" :tamano="15" />
-                        <span class="numeros">{{
-                            cantidad(total.conAutorizadas, comida.autorizadas, comida.pedidas)
-                        }}</span>
+                        <span class="numeros">{{ cantidad(total, comida) }}</span>
                         <span class="oculto">{{ comida.nombre }}</span>
                     </span>
                 </td>
@@ -172,9 +156,7 @@
                     <dl class="menus">
                         <template v-for="m in total.menus" :key="m.menu">
                             <dt>{{ m.menu }}</dt>
-                            <dd class="numeros">
-                                {{ cantidad(total.conAutorizadas, m.autorizadas, m.pedidas) }}
-                            </dd>
+                            <dd class="numeros">{{ cantidad(total, m) }}</dd>
                         </template>
                     </dl>
                 </td>

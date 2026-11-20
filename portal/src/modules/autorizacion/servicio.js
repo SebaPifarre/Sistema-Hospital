@@ -30,6 +30,16 @@ export async function listarPedidos(filtros = {}) {
     return data
 }
 
+export async function listarTodosLosPedidos(filtros = {}) {
+    const primera = await listarPedidos({ ...filtros, pagina: 1 })
+    const resto = await Promise.all(
+        Array.from({ length: Math.max(primera.total_paginas - 1, 0) }, (_, i) =>
+            listarPedidos({ ...filtros, pagina: i + 2 }),
+        ),
+    )
+    return [primera, ...resto].flatMap((respuesta) => respuesta.pedidos)
+}
+
 /**
  * Detalle de un pedido: sus solicitudes, cantidades, ultima_modificacion y si se puede editar.
  *
@@ -89,6 +99,16 @@ export async function listarResidentesActivos() {
         ),
     )
     return [primera, ...resto].flatMap((respuesta) => respuesta.data.data)
+}
+
+export async function listarAlmuerzosAsignados(desde, hasta) {
+    const pedidos = await listarTodosLosPedidos({ fecha_inicio: desde, fecha_fin: hasta })
+    return new Set(
+        pedidos
+            .flatMap((pedido) => pedido.solicitudes)
+            .filter((s) => s.tipo_comida.toLowerCase() === 'almuerzo')
+            .map((s) => `${s.id_personal}|${s.fecha_para_retiro.slice(0, 10)}`),
+    )
 }
 
 export async function generarAlmuerzosResidentes(fechaInicio, fechaFin, excluir) {

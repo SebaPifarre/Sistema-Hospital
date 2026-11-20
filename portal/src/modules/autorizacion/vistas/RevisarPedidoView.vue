@@ -98,7 +98,7 @@
         return COMIDAS.map((comida) => ({ comida, solicitud: persona.celdas[comida.id] }))
     }
 
-    /** Al cargar: por revisar y editable → las regulares; si no, las que ya estaban autorizadas. */
+    /** Al cargar: por revisar y editable → las regulares; si no, las ya autorizadas. */
     function marcarSegunEstado() {
         const lista =
             porRevisar.value && pedido.value.editable

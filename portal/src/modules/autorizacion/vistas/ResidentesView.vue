@@ -1,5 +1,5 @@
 <script setup>
-    import { computed, onMounted, ref } from 'vue'
+    import { computed, onMounted, ref, watch } from 'vue'
     import CampoFormulario from '@/componentes/CampoFormulario.vue'
     import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
     import IconoLinea from '@/componentes/IconoLinea.vue'
@@ -7,7 +7,11 @@
     import { useFormulario } from '@/composables/useFormulario'
     import { useAvisosStore } from '@/stores/avisos'
     import { formatoCorto, hoy, rangoDeFechas } from '@/utils/fechas'
-    import { generarAlmuerzosResidentes, listarResidentesActivos } from '../servicio'
+    import {
+        generarAlmuerzosResidentes,
+        listarAlmuerzosAsignados,
+        listarResidentesActivos,
+    } from '../servicio'
     import { reglasResidentes } from '../validaciones'
 
     const avisos = useAvisosStore()
@@ -15,6 +19,7 @@
     const residentes = ref([])
     const menus = ref({})
     const excluidos = ref(new Set())
+    const conAlmuerzo = ref(new Set())
     const cargando = ref(true)
     const errorCarga = ref(false)
     const resultado = ref(null)
@@ -24,13 +29,37 @@
         reglasResidentes,
     )
 
-    const incluidos = computed(() => residentes.value.length - excluidos.value.size)
-
     const dias = computed(() => {
         const { fecha_inicio: desde, fecha_fin: hasta } = valores
-        if (!desde || !hasta || desde > hasta) return 0
-        return rangoDeFechas(desde, hasta).length
+        if (!desde || !hasta || desde > hasta) return []
+        return rangoDeFechas(desde, hasta)
     })
+
+    function diasLibres(persona) {
+        return dias.value.filter((dia) => !conAlmuerzo.value.has(`${persona.id}|${dia}`))
+    }
+
+    function yaTiene(persona) {
+        return dias.value.length > 0 && diasLibres(persona).length === 0
+    }
+
+    const disponibles = computed(() => residentes.value.filter((persona) => !yaTiene(persona)))
+    const conAlmuerzoEnTodo = computed(() => residentes.value.filter(yaTiene))
+    const incluidos = computed(() =>
+        disponibles.value.filter((persona) => !excluidos.value.has(persona.id)),
+    )
+    const almuerzos = computed(() =>
+        incluidos.value.reduce((suma, persona) => suma + diasLibres(persona).length, 0),
+    )
+
+    async function buscarAlmuerzos() {
+        const { fecha_inicio: desde, fecha_fin: hasta } = valores
+        if (!dias.value.length) return
+        const asignados = await listarAlmuerzosAsignados(desde, hasta).catch(() => new Set())
+        if (desde === valores.fecha_inicio && hasta === valores.fecha_fin) {
+            conAlmuerzo.value = asignados
+        }
+    }
 
     function alternar(persona) {
         const nuevos = new Set(excluidos.value)
@@ -68,6 +97,7 @@
             )
         }).catch(() => false)
         if (!ok) return
+        buscarAlmuerzos()
         const generados = resultado.value.generados
         if (generados === 0) avisos.avisar('No se generó ningún almuerzo', 'info')
         else
@@ -77,7 +107,12 @@
             )
     }
 
-    onMounted(cargar)
+    watch(dias, buscarAlmuerzos)
+
+    onMounted(() => {
+        cargar()
+        buscarAlmuerzos()
+    })
 </script>
 
 <template>
@@ -118,7 +153,7 @@
         <h2 class="titulo-lista">
             Residentes activos
             <small v-if="!cargando && !errorCarga"
-                >{{ incluidos }} de {{ residentes.length }}</small
+                >{{ incluidos.length }} de {{ disponibles.length }}</small
             >
         </h2>
 
@@ -131,8 +166,12 @@
 
         <p v-else-if="residentes.length === 0" class="estado">No hay residentes activos</p>
 
+        <p v-else-if="disponibles.length === 0" class="estado">
+            Todos ya tienen almuerzo en esas fechas
+        </p>
+
         <ul v-else class="residentes">
-            <li v-for="persona in residentes" :key="persona.id">
+            <li v-for="persona in disponibles" :key="persona.id">
                 <label class="residente" :class="{ excluido: excluidos.has(persona.id) }">
                     <input
                         type="checkbox"
@@ -148,16 +187,34 @@
             </li>
         </ul>
 
+        <template v-if="!cargando && !errorCarga && conAlmuerzoEnTodo.length">
+            <h2 class="titulo-lista">
+                Ya tienen almuerzo
+                <small>{{ conAlmuerzoEnTodo.length }}</small>
+            </h2>
+            <ul class="residentes">
+                <li v-for="persona in conAlmuerzoEnTodo" :key="persona.id">
+                    <div class="residente con-almuerzo">
+                        <IconoLinea nombre="almuerzo" :tamano="20" />
+                        <span class="datos">
+                            <b>{{ persona.nombre }} {{ persona.apellido }}</b>
+                            <small class="numeros">DNI {{ persona.dni }}</small>
+                        </span>
+                        <small class="menu">{{ menus[persona.menu_id] }}</small>
+                    </div>
+                </li>
+            </ul>
+        </template>
+
         <div class="barra-accion">
             <span>
-                <b class="numeros">{{ incluidos }}</b>
-                {{ incluidos === 1 ? 'residente' : 'residentes' }} ×
-                <b class="numeros">{{ dias }}</b> {{ dias === 1 ? 'día' : 'días' }}
+                <b class="numeros">{{ almuerzos }}</b>
+                {{ almuerzos === 1 ? 'almuerzo' : 'almuerzos' }}
             </span>
             <button
                 type="submit"
                 class="boton boton-primario"
-                :disabled="enviando || cargando || incluidos === 0"
+                :disabled="enviando || cargando || (dias.length > 0 && almuerzos === 0)"
             >
                 <IconoLinea nombre="residentes" :tamano="17" />
                 {{ enviando ? 'Generando…' : 'Generar almuerzos' }}
@@ -265,6 +322,17 @@
 .excluido .datos b {
     text-decoration: line-through;
     color: var(--texto-suave);
+}
+
+.con-almuerzo {
+    color: var(--texto-suave);
+    background: var(--hundido);
+    cursor: default;
+}
+
+.con-almuerzo :deep(svg) {
+    flex: none;
+    color: var(--almuerzo);
 }
 
 .estado {
