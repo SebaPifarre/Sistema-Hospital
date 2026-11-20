@@ -24,7 +24,7 @@ def es_fecha_valida(fecha_str):
     except ValueError:
         raise ValueError("No se ingreso rango de fecha valido")
 
-def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu, condicion,sector):
+def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu, condicion,sector, estado=None):
     """
     Valida el rango de fechas, el agrupamiento y los filtros de catálogo del resumen.
 
@@ -37,7 +37,7 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         fecha_hasta (str | None): Fin del rango de retiro.
         tipo_comida (int | str | None): ID o nombre del tipo de comida.
         agrupar_por (str): Criterio: `dia`, `semana`, `mes`, `sector`,
-            `tipo_comida` o `tipo_solicitud`.
+            `tipo_comida`, `tipo_menu` o `tipo_solicitud`.
         tipo_menu (int | str | None): ID o nombre del menú.
         condicion (str | None): Condición recibida por la función.
         sector (int | str | None): ID o nombre del sector.
@@ -63,7 +63,7 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
     if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
             raise ValueError("El rango de fecha ingresado es incoherente.")
     
-    opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida', 'tipo_solicitud']
+    opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida', 'tipo_menu', 'tipo_solicitud']
     opciones_condicion_validas = ['regulares', 'excepciones','residentes' ,'todas']
     if agrupar_por not in opciones_agrupacion_validas:
         raise ValueError(f"Parámetro para agrupar invalido, Opciones permitidas: {opciones_agrupacion_validas}")
@@ -75,3 +75,12 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         raise ValueError(f"El menu ingresado no existe o no es valido");
     if condicion not in opciones_condicion_validas:
          raise ValueError(f"La condicion de la solicitud no es valida")
+    if estado and estado not in ('confirmado', 'autorizado', 'rechazado'):
+         raise ValueError("El estado de la solicitud debe ser confirmado, autorizado o rechazado.")
+
+
+def validar_periodo_evolucion(periodo_por):
+    """Valida el tamaño temporal del eje X de la evolución."""
+    opciones_validas = ['dia', 'semana', 'mes']
+    if periodo_por not in opciones_validas:
+        raise ValueError(f"Parámetro de período inválido. Opciones permitidas: {opciones_validas}")

@@ -1,7 +1,14 @@
+<!-- Selector del resumen que se descarga y acción para iniciar su exportación CSV. -->
 <script setup>
 import IconoLinea from '@/componentes/IconoLinea.vue'
+
+/** Tipo de resumen enlazado con `v-model:tipo-csv` en el componente padre. */
 const tipoCsv = defineModel('tipoCsv', { required: true })
+
+/** Estado visual de descarga para deshabilitar la acción mientras se prepara el archivo. */
 defineProps({ descargando: { type: Boolean, default: false } })
+
+/** `exportar` solicita al padre descargar el resumen seleccionado con los filtros aplicados. */
 defineEmits(['exportar'])
 </script>
 <template>  <section class="tarjeta panel-csv" aria-label="Exportar reporte CSV">
