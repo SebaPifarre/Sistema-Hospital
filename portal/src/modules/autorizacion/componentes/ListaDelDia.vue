@@ -1,11 +1,13 @@
 <script setup>
+    import { computed } from 'vue'
     import IconoLinea from '@/componentes/IconoLinea.vue'
     import { COMIDAS } from '@/utils/comidas'
     import { fechaHora } from '@/utils/fechas'
     import { esExcepcion, estadoDe } from '../estados'
 
-    defineProps({
+    const props = defineProps({
         pedidos: { type: Array, required: true },
+        delDia: { type: Array, required: true },
     })
     const emit = defineEmits(['abrir'])
 
@@ -21,19 +23,36 @@
         return COMIDAS.reduce((suma, comida) => suma + pedido[`cant_autorizado_${comida.id}`], 0)
     }
 
-    function cantidad(pedido, autorizadas, pedidas) {
-        return autorizado(pedido) ? `${autorizadas} de ${pedidas}` : `${pedidas}`
+    function cantidad(conAutorizadas, autorizadas, pedidas) {
+        return conAutorizadas ? `${autorizadas} de ${pedidas}` : `${pedidas}`
     }
 
-    function porMenu(pedido) {
+    function porMenu(solicitudes) {
         const cantidades = {}
-        for (const s of pedido.solicitudes) {
+        for (const s of solicitudes) {
             cantidades[s.tipo_menu] ??= { menu: s.tipo_menu, pedidas: 0, autorizadas: 0 }
             cantidades[s.tipo_menu].pedidas++
             if (s.estado.toLowerCase() === 'autorizado') cantidades[s.tipo_menu].autorizadas++
         }
         return Object.values(cantidades)
     }
+
+    const total = computed(() => {
+        const sumar = (valor) => props.delDia.reduce((suma, pedido) => suma + valor(pedido), 0)
+        const solicitudes = props.delDia.flatMap((pedido) => pedido.solicitudes)
+        return {
+            conAutorizadas: props.delDia.some(autorizado),
+            pedidas: solicitudes.length,
+            autorizadas: sumar(totalAutorizadas),
+            excepciones: solicitudes.filter(esExcepcion).length,
+            comidas: COMIDAS.map((comida) => ({
+                ...comida,
+                pedidas: sumar((pedido) => pedido[`cant_pedido_${comida.id}`]),
+                autorizadas: sumar((pedido) => pedido[`cant_autorizado_${comida.id}`]),
+            })),
+            menus: porMenu(solicitudes),
+        }
+    })
 </script>
 
 <template>
@@ -57,7 +76,11 @@
 
                 <td class="col-solicitudes">
                     <b class="numeros">{{
-                        cantidad(pedido, totalAutorizadas(pedido), pedido.solicitudes.length)
+                        cantidad(
+                            autorizado(pedido),
+                            totalAutorizadas(pedido),
+                            pedido.solicitudes.length,
+                        )
                     }}</b>
                     <span v-if="excepciones(pedido)" class="pastilla pastilla-excepcion"
                         >{{ excepciones(pedido) }} exc.</span
@@ -78,7 +101,7 @@
                         <IconoLinea :nombre="comida.icono" :tamano="15" />
                         <span class="numeros">{{
                             cantidad(
-                                pedido,
+                                autorizado(pedido),
                                 pedido[`cant_autorizado_${comida.id}`],
                                 pedido[`cant_pedido_${comida.id}`],
                             )
@@ -89,10 +112,10 @@
 
                 <td class="col-menus">
                     <dl class="menus">
-                        <template v-for="m in porMenu(pedido)" :key="m.menu">
+                        <template v-for="m in porMenu(pedido.solicitudes)" :key="m.menu">
                             <dt>{{ m.menu }}</dt>
                             <dd class="numeros">
-                                {{ cantidad(pedido, m.autorizadas, m.pedidas) }}
+                                {{ cantidad(autorizado(pedido), m.autorizadas, m.pedidas) }}
                             </dd>
                         </template>
                     </dl>
@@ -116,6 +139,50 @@
                 </td>
             </tr>
         </tbody>
+        <tfoot v-if="delDia.length > 1">
+            <tr>
+                <td class="col-sector"><b>Total del día</b></td>
+
+                <td class="col-solicitudes">
+                    <b class="numeros">{{
+                        cantidad(total.conAutorizadas, total.autorizadas, total.pedidas)
+                    }}</b>
+                    <span v-if="total.excepciones" class="pastilla pastilla-excepcion"
+                        >{{ total.excepciones }} exc.</span
+                    >
+                </td>
+
+                <td class="col-comidas">
+                    <span
+                        v-for="comida in total.comidas"
+                        :key="comida.id"
+                        class="comida"
+                        :class="[`comida-${comida.id}`, { cero: !comida.pedidas }]"
+                        :title="comida.nombre"
+                    >
+                        <IconoLinea :nombre="comida.icono" :tamano="15" />
+                        <span class="numeros">{{
+                            cantidad(total.conAutorizadas, comida.autorizadas, comida.pedidas)
+                        }}</span>
+                        <span class="oculto">{{ comida.nombre }}</span>
+                    </span>
+                </td>
+
+                <td class="col-menus">
+                    <dl class="menus">
+                        <template v-for="m in total.menus" :key="m.menu">
+                            <dt>{{ m.menu }}</dt>
+                            <dd class="numeros">
+                                {{ cantidad(total.conAutorizadas, m.autorizadas, m.pedidas) }}
+                            </dd>
+                        </template>
+                    </dl>
+                </td>
+
+                <td></td>
+                <td></td>
+            </tr>
+        </tfoot>
     </table>
 </template>
 
@@ -172,6 +239,12 @@
 
 .lista-pedidos tbody tr:hover td {
     background: color-mix(in srgb, var(--celeste-fondo) 55%, var(--superficie));
+}
+
+.lista-pedidos tfoot td {
+    background: var(--hundido);
+    border-top: 2px solid var(--borde);
+    border-bottom: 0;
 }
 
 .col-sector b {
@@ -275,11 +348,13 @@
     }
 
     .lista-pedidos,
-    .lista-pedidos tbody {
+    .lista-pedidos tbody,
+    .lista-pedidos tfoot {
         display: block;
     }
 
-    .lista-pedidos tbody tr {
+    .lista-pedidos tbody tr,
+    .lista-pedidos tfoot tr {
         display: grid;
         grid-template-columns: 1fr auto;
         gap: 6px 12px;
@@ -289,6 +364,17 @@
 
     .lista-pedidos tbody tr:last-child {
         border-bottom: 0;
+    }
+
+    .lista-pedidos tfoot tr {
+        background: var(--hundido);
+        border-top: 2px solid var(--borde);
+        border-bottom: 0;
+    }
+
+    .lista-pedidos tfoot td {
+        background: none;
+        border: 0;
     }
 
     .lista-pedidos td,

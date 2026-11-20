@@ -87,6 +87,7 @@
     })
 
     const pedidos = ref([])
+    const pedidosDelDia = ref([])
     const pagina = ref(1)
     const totalPaginas = ref(1)
     const cargando = ref(true)
@@ -116,12 +117,7 @@
         }
     }
 
-    async function pedidosDeLaSemana() {
-        const consulta = {
-            fecha_inicio: inicioDeSemana(fecha.value),
-            fecha_fin: finDeSemana(fecha.value),
-            ...filtros.value,
-        }
+    async function todosLosPedidos(consulta) {
         const primera = await listarPedidos({ ...consulta, pagina: 1 })
         const resto = await Promise.all(
             Array.from({ length: Math.max(primera.total_paginas - 1, 0) }, (_, i) =>
@@ -136,17 +132,19 @@
         errorCarga.value = false
         try {
             if (modo.value === 'semana') {
-                pedidos.value = await pedidosDeLaSemana()
+                pedidos.value = await todosLosPedidos({
+                    fecha_inicio: inicioDeSemana(fecha.value),
+                    fecha_fin: finDeSemana(fecha.value),
+                    ...filtros.value,
+                })
                 return
             }
-            const respuesta = await listarPedidos({
-                fecha_inicio: fecha.value,
-                fecha_fin: fecha.value,
-                pagina: pagina.value,
-                ...filtros.value,
-            })
-            pedidos.value = respuesta.pedidos
+            const consulta = { fecha_inicio: fecha.value, fecha_fin: fecha.value, ...filtros.value }
+            const respuesta = await listarPedidos({ ...consulta, pagina: pagina.value })
             totalPaginas.value = Math.max(respuesta.total_paginas, 1)
+            pedidosDelDia.value =
+                totalPaginas.value > 1 ? await todosLosPedidos(consulta) : respuesta.pedidos
+            pedidos.value = respuesta.pedidos
         } catch {
             // el aviso ya lo muestra el cliente; acá queda el botón para reintentar
             errorCarga.value = true
@@ -417,7 +415,7 @@
         />
 
         <template v-else>
-            <ListaDelDia :pedidos="pedidosOrdenados" @abrir="abrir" />
+            <ListaDelDia :pedidos="pedidosOrdenados" :del-dia="pedidosDelDia" @abrir="abrir" />
 
             <nav v-if="totalPaginas > 1" class="paginador" aria-label="Páginas">
                 <button
