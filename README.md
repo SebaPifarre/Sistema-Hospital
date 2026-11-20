@@ -45,6 +45,12 @@
   - [Cambios en el modelo de datos y la configuración](#cambios-en-el-modelo-de-datos-y-la-configuración)
   - [Autorización de pedidos (Etapa 2)](#autorización-de-pedidos-etapa-2)
   - [Exportaciones a CSV](#exportaciones-a-csv)
+  - [Autenticación: cambios (Etapa 2)](#autenticación-cambios-etapa-2)
+  - [Configuración del sistema para el portal](#configuración-del-sistema-para-el-portal)
+  - [Personal: sector actual](#personal-sector-actual)
+  - [Pedidos de comidas: cambios (Etapa 2)](#pedidos-de-comidas-cambios-etapa-2)
+  - [Cupos: cambios (Etapa 2)](#cupos-cambios-etapa-2)
+  - [Resúmenes: condición y evolución (Etapa 2)](#resúmenes-condición-y-evolución-etapa-2)
 
 - [Instalación y ejecución](#instalación-y-ejecución)
 - [Entorno de desarrollo con Docker](#entorno-de-desarrollo-con-docker)
@@ -793,6 +799,143 @@ Definido en `admin/src/web/api/almuerzos_residentes_api.py`; la lógica está en
 - **Reglas de negocio:** se aplican los mismos filtros, permisos y validaciones que en la consulta en JSON. La pantalla de Autorización los usa en «Exportar CSV», con los filtros que tiene puestos la lista.
 - **Errores:** `400` si el formato no es `json` ni `csv`, si se pide CSV sin las dos fechas o si algún filtro es inválido; `401`/`403` por acceso.
 
+
+### Autenticación: cambios (Etapa 2)
+
+Esta sección **reemplaza** lo dicho en «Autenticación y seguridad» (Etapa 1) sobre el token `Bearer`: la API ya no usa el header `Authorization`.
+
+- **El token viaja en una cookie.** `POST /api/auth/login` y `POST /api/auth/google` ponen el JWT en la cookie `access_token_cookie` (`HttpOnly`, `SameSite=Lax`, ruta `/api/`) y el token CSRF en la cookie `csrf_access_token`. JavaScript no puede leer el JWT, lo que mitiga el robo por XSS. El cliente HTTP del portal manda las cookies con `withCredentials`.
+- **Protección CSRF.** Los `POST`, `PUT`, `PATCH` y `DELETE` exigen el header `X-CSRF-TOKEN` con el valor del token CSRF; si falta o no coincide responden `401`. El portal lo toma de `csrf_token`, que devuelven el login y `GET /api/auth/me` (así lo recupera al recargar la página).
+- **Duración.** La sesión dura 1 hora, salvo el Sector Comedor (12 horas, ver «Sesión del Sector Comedor y estado de la API»). Las cookies vencen junto con el token.
+
+**`POST /api/auth/login` (modificado)**
+
+- **Salida:** `200` con `data` (`expira_en` en segundos y `usuario`: `id`, `nombre`, `apellido`, `email`, `rol`, `sector_id` y `sector`, el nombre del sector, solo para los Jefes de Servicio) y `csrf_token`. **Ya no devuelve `token` ni `tipo`.**
+- **Reglas de negocio:** solo pueden ingresar usuarios activos con rol Jefe de Servicio, Servicio de Alimentación o Sector Comedor.
+- **Errores:** `400` si faltan `email` o `password`; `401` si las credenciales no sirven; `403` si la contraseña es correcta pero la cuenta está bloqueada, dada de baja o es de un Administrador (los administradores usan la aplicación privada).
+
+**`POST /api/auth/google` — Iniciar sesión con Google** *(nuevo)*
+
+- **Roles:** no requiere sesión previa, igual que el login.
+- **Entrada:** `{ "id_token": "..." }`, el ID token que devuelve Google Identity Services.
+- **Salida:** la misma que `POST /api/auth/login`, con las mismas cookies.
+- **Reglas de negocio:** el backend verifica el ID token con Google (firma, emisor, audiencia igual al `GOOGLE_CLIENT_ID` configurado y vencimiento) y busca al usuario por el email verificado de la cuenta. Nunca confía en un email enviado por el cliente. No crea usuarios.
+- **Errores:** `400` si falta el `id_token`; `401` si es inválido o venció; `403` si el email no corresponde a un usuario activo con un rol habilitado; `503` si el login con Google no está configurado.
+
+**`GET /api/auth/me` (modificado)**
+
+- **Salida:** `data` con los datos del usuario (los mismos que el login, incluido `sector`) y `csrf_token`.
+- **Errores:** `401` si falta la cookie, el token es inválido o venció, falta el token CSRF o el usuario ya no está habilitado.
+
+**`POST /api/auth/logout` (modificado)**
+
+- Borra las cookies del JWT y del CSRF. El servidor no revoca el token: una copia sigue siendo válida hasta que venza.
+
+### Configuración del sistema para el portal
+
+**`GET /api/configuracion/` — Parámetros generales** *(nuevo; la Etapa 2 lo llama `GET /api/configuration`)*
+
+- **Roles:** cualquier usuario, **sin autenticación**, para que el portal pueda leerlo antes del login. No devuelve datos sensibles.
+- **Entrada:** ninguna.
+- **Salida:** `200` con:
+  - `elementos_por_pagina`: cantidad de registros por página en los listados.
+  - `horarios_comidas`: lista de `{ id, nombre, horario_inicio, horario_fin }` (horas `HH:MM`), uno por desayuno, almuerzo, merienda y cena. El kiosco los usa para determinar la comida en curso.
+  - `horario_corte_pedido`: hora (`HH:MM`) límite del día anterior para cargar, modificar o eliminar un pedido.
+  - `mantenimiento_activo` y `mensaje_mantenimiento`.
+- **Reglas de negocio:** los valores los administra el Administrador desde Ajustes del sistema, en la aplicación privada. El portal lo consulta al iniciar.
+- **Errores:** `400` si falta alguna configuración en la base. Mientras el modo mantenimiento está activo, **este endpoint también responde `503`** (con `{ "error": "maintenance_mode", "mensaje": "..." }`), igual que el resto de `/api`.
+
+### Personal: sector actual
+
+Aclaración sobre la Etapa 1 para `GET /api/personal`, `GET /api/personal/<id_personal>` y `GET /api/sectores/<id_sector>/personal`: el personal no tiene asignaciones con fecha. Donde la Etapa 1 habla de la «asignación vigente» en el sector del Jefe de Servicio, se entiende que la persona es de tipo **Personal Fijo y su sector actual es el del Jefe**, o que es de tipo **Residente**.
+
+- `GET /api/sectores/<id_sector>/personal` **no recibe el parámetro `fecha`**: siempre lista el personal activo cuyo sector actual es el indicado.
+- Cambiar el sector de una persona no modifica pedidos, autorizaciones ni entregas anteriores.
+
+### Pedidos de comidas: cambios (Etapa 2)
+
+Las rutas están en `admin/src/web/api/pedido_api.py`. Son solo del Jefe de Servicio y el sector sale siempre del usuario autenticado. **Los errores de este blueprint tienen la forma `{ "error": "<mensaje>" }`** (no llevan `detalle`).
+
+**Permiso de operación y período de gracia** *(nuevo)*
+
+Para cargar, modificar o eliminar un pedido hay que abrir el formulario antes del horario de corte y mandar un permiso de un solo uso. El horario de corte es el de `GET /api/configuracion/` (por ejemplo, con corte a las 18:00 el pedido del jueves se puede cargar hasta el miércoles a las 18:00). Si el formulario se abrió antes del corte, se puede guardar hasta **10 minutos después** (período de gracia). La validación se hace en el servidor, con la hora de Argentina.
+
+- **`POST /api/requests/operation-permits`** — pide un permiso.
+  - **Roles:** Jefe de Servicio, con permiso `pedido_index` y además el de la operación pedida (`pedido_new`, `pedido_update` o `pedido_destroy`).
+  - **Entrada:** `{ "operacion": "crear" | "modificar" | "eliminar", "pedido_id": 7 }`. `pedido_id` es obligatorio para modificar y eliminar, y no se envía al crear.
+  - **Salida:** `201` con `token`, `operacion`, `fecha_apertura`, `fecha_corte` y `fecha_vencimiento`.
+  - **Errores:** `400` si la operación no es válida o falta o sobra `pedido_id`; `403` si falta el permiso, el usuario no tiene sector o el pedido es de otro sector; `404` si el pedido no existe; `409` si el pedido no está confirmado o ya venció el corte para abrir la operación.
+- **`DELETE /api/requests/operation-permits/<token>`** — cancela el permiso cuando el usuario abandona el formulario. Responde `204`; repetirlo no cambia nada. `403` si el permiso es de otro usuario y `404` si no existe.
+- El permiso se manda en el header **`X-Pedido-Permiso`** de `POST /api/requests`, `PUT /api/requests/<id>` y `DELETE /api/requests/<id>`. Se consume al guardar, así que no sirve dos veces.
+- Errores del permiso al guardar: `403` si no existe, no es del usuario, no corresponde a la operación o al pedido; `409` si ya se usó o cancelaron, si la fecha pedida ya estaba cerrada al abrir el formulario o si terminó el período de gracia; `400` si el rango de fechas no es válido.
+
+**`GET /api/requests/tipos-comida` — Tipos de comida para filtrar** *(nuevo)*
+
+- **Roles:** Jefe de Servicio, permiso `pedido_index`.
+- **Salida:** `200` con una lista de `{ "id", "nombre" }`. Le sirve al Jefe para filtrar sus pedidos sin necesitar permisos del Servicio de Alimentación.
+
+**`GET /api/requests` (modificado)**
+
+- **Entrada nueva:** además de `page` y `order`, filtros opcionales `fecha_desde` y `fecha_hasta` (`AAAA-MM-DD`), `tipo_comida` y `tipo_menu` (ids), y `estado` (`confirmado`, `autorizado` o `rechazado`).
+- **Errores:** `400` si una fecha no tiene el formato correcto, un id no es un entero positivo o el estado no existe.
+
+**`POST /api/requests` (modificado)**
+
+- **Entrada:** `{ "periodicidad": "diaria" | "semanal" | "mensual", "fecha_inicio": "2026-11-23", "fecha_fin": "2026-11-27", "fechas_excluidas": ["2026-11-25"], "personas_desayuno": [3, 4], "personas_almuerzo": [3], "personas_merienda": [], "personas_cena": [3] }`. `fecha_fin` es opcional (si falta, es un solo día); `fechas_excluidas` es opcional; cada lista `personas_*` contiene `person_id` y puede faltar.
+- **Salida:** `201` con `message` y `pedidos`, la lista de los pedidos creados: `{ "id", "fecha" }` por cada día. **Ya no es un único `id`.**
+- **Reglas de negocio:**
+  - **Un pedido por sector y fecha**, que agrupa las cuatro comidas. Una carga semanal o mensual crea un pedido por cada día del período (menos los excluidos). Si algún día ya tiene pedido, no se registra ninguno.
+  - Para agregar comidas o personas a un día que ya tiene pedido se usa `PUT /api/requests/<id>`.
+  - No se aceptan fechas pasadas ni personas inactivas ni de Personal Fijo de otro sector. No se repite la combinación persona y comida.
+  - **Residentes entre sectores:** no se registra la solicitud de un Residente que ya tiene la misma comida, el mismo día, en un pedido de otro sector.
+  - **Regular o Excepción:** para cada fecha y comida, las solicitudes son Regulares en el orden en que figuran en la lista, hasta completar el cupo del sector; las siguientes son Excepción. Si no hay cupo configurado para una comida, la carga se rechaza.
+  - Requiere el permiso de operación (`X-Pedido-Permiso`).
+- **Errores:** `400` (fechas inválidas o pasadas, personas inválidas, sin cupo configurado, `periodicidad` inválida); `403` (sin permiso o permiso de operación que no corresponde); `409` si alguna fecha ya tiene pedido — el mensaje trae la lista de `{ "fecha", "request_id" }` de los pedidos existentes — o si un Residente ya tiene esa comida en otro sector — el mensaje trae `persona`, `fecha`, `comida` y `sector`; y los `409` del permiso de operación.
+
+**`PUT /api/requests/<id>` (modificado)**
+
+- **Entrada:** la misma que la creación; no se puede cambiar la fecha de un pedido existente.
+- **Reglas de negocio:** solo se modifica un pedido en estado confirmado y antes de su corte (con el permiso de operación). Se vuelve a calcular Regular o Excepción según el cupo actual. Las solicitudes que se mantienen conservan su orden de incorporación y las nuevas se agregan al final.
+- **Errores:** `400`, `403`, `404`, `409` (estado distinto de confirmado, residente ya asignado en otro sector, o permiso de operación inválido o vencido).
+
+**`DELETE /api/requests/<id>` (modificado)**
+
+- Solo un pedido confirmado y antes de su corte, con el permiso de operación. `204` sin cuerpo; `409` si ya fue autorizado o rechazado.
+
+**`GET /api/requests/<id>` (modificado)**
+
+- El detalle incluye `motivo_rechazo` cuando el pedido fue rechazado (si no, es `null`).
+
+### Cupos: cambios (Etapa 2)
+
+**`PUT /api/quotas/<id_cupo>` (modificado)**
+
+- Se eliminó el error `400` por una cantidad menor a lo ya autorizado o entregado: la modificación solo se aplica a los pedidos que se registren **después** del cambio y no altera pedidos ni entregas existentes.
+- **Errores:** `400` si la cantidad no es mayor que cero, el sector no existe o está inactivo, o el tipo de comida no existe; `404` si el cupo no existe; `409` si ya existe otro cupo para el mismo sector y tipo de comida.
+
+**`GET /api/quotas/by-sector` — Cupos agrupados por sector** *(nuevo)*
+
+- **Roles:** Servicio de Alimentación, permiso `cupo_index`. Un Jefe de Servicio recibe `403`.
+- **Entrada:** `nombre` (búsqueda por nombre de sector), `sentido` (`asc` o `desc`) y `pagina`. La cantidad por página la define Ajustes del sistema.
+- **Salida:** `200` con `data` (una fila por sector: `id_sector`, `sector` y `cupos`, un elemento por tipo de comida con `id_tipo_comida`, `comida`, `id_cupo` y `cantidad`, que son `null` si el sector no tiene cupo para esa comida), más `pagina`, `paginas`, `total` y `por_pagina`.
+- **Reglas de negocio:** lo usa la pantalla de Cupos para mostrar y editar de una vez los cuatro cupos de cada sector.
+
+### Resúmenes: condición y evolución (Etapa 2)
+
+**`GET /api/summaries/requests`, `/authorizations` y `/deliveries` (modificados)**
+
+- **Entrada nueva:**
+  - `condicion`: `regulares`, `excepciones`, `residentes` o `todas` (por defecto).
+  - `estado`: `confirmado`, `autorizado` o `rechazado`.
+  - `agrupar_por` acepta ahora también `tipo_solicitud`, además de `dia`, `semana`, `mes`, `sector`, `tipo_comida` y `tipo_menu`.
+  - `formato`: `json` (por defecto) o `csv` (ver «Exportaciones a CSV»).
+  - Solo en `summaries/requests`: `periodo_por` (`dia`, `semana` o `mes`) devuelve la **evolución** por período de cada grupo, y solo se usa cuando `agrupar_por` es `sector`, `tipo_comida`, `tipo_menu` o `tipo_solicitud`; no está disponible en CSV.
+- **Salida:** `filtro_aplicado_agrupacion` (y `filtro_aplicado_periodo` con `periodo_por`) y `resumen`, una fila por grupo con `agrupacion` y los totales separados por condición: `regulares`, `excepciones` y `residentes`.
+  - `requests`: `total`.
+  - `authorizations`: `total_solicitudes`, `total_autorizadas` y `diferencia` (pedidas menos autorizadas).
+  - `deliveries`: `total_autorizadas`, `total_entregadas` y `diferencia` (autorizadas menos entregadas; las entregas anuladas no cuentan).
+- **Reglas de negocio:** los almuerzos de residentes generados por el Servicio de Alimentación (sector Residentes) no tienen condición Regular ni Excepción: se informan aparte, en `residentes`. Un Jefe de Servicio que consulta `summaries/requests` queda limitado a su sector.
+- **Errores:** `400` si falta una de las dos fechas, el rango está invertido, o `agrupar_por`, `condicion`, `estado`, `periodo_por`, el sector, el tipo de comida o el menú son inválidos. Este blueprint responde los errores `400` como `{ "Error": "<mensaje>" }` (con la clave en mayúscula).
 
 ## Instalación y ejecución
 
