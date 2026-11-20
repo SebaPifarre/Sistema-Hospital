@@ -31,14 +31,6 @@ export async function obtenerDistribucionPorMenu(menus, filtros) {
   )
 }
 
-export async function previsualizarResumenCsv(tipo, filtros) {
-  const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
-    params: { ...filtros, formato: 'csv' },
-    responseType: 'text',
-  })
-  return data.split(/\r?\n/).slice(0, 9).join('\n')
-}
-
 export async function descargarResumen(tipo, filtros) {
   const { data } = await cliente.get(RUTAS_RESUMEN[tipo], {
     params: { ...filtros, formato: 'csv' },

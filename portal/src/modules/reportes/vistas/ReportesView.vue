@@ -11,7 +11,6 @@ import {
   obtenerDistribucionPorMenu,
   obtenerFiltrosDisponibles,
   obtenerReportes,
-  previsualizarResumenCsv,
 } from '../servicio'
 
 const AGRUPACIONES = [
@@ -47,11 +46,8 @@ const cargando = ref(true)
 const cargandoOpciones = ref(true)
 const errorCarga = ref(false)
 const descargando = ref(false)
-const cargandoCsv = ref(false)
 const tipoCsv = ref('pedidos')
 const vistaTabla = ref(false)
-const vistaPreviaVisible = ref(false)
-const vistaPreviaCsv = ref('')
 const errorFechas = ref('')
 
 const filasGrafico = computed(() => {
@@ -280,23 +276,6 @@ async function exportarCsv() {
   }
 }
 
-async function alternarVistaPrevia() {
-  if (vistaPreviaVisible.value) {
-    vistaPreviaVisible.value = false
-    return
-  }
-  if (!validarFiltros(filtrosAplicados.value, { csv: true })) return
-  cargandoCsv.value = true
-  try {
-    vistaPreviaCsv.value = await previsualizarResumenCsv(tipoCsv.value, parametros(filtrosAplicados.value))
-    vistaPreviaVisible.value = true
-  } catch {
-    // El cliente HTTP ya muestra el error.
-  } finally {
-    cargandoCsv.value = false
-  }
-}
-
 function claseMenu(nombre) {
   const normalizado = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   if (normalizado.includes('vegetar')) return 'vegetariano'
@@ -352,7 +331,7 @@ onMounted(cargarPagina)
     <GraficoResumen :filas-grafico="filasGrafico" :datos-grafico="datosGrafico" :filtros="filtrosAplicados" :agrupaciones="AGRUPACIONES" :cantidad-grupos="cantidadGrupos" :cargando="cargando" :error-carga="errorCarga" :nombre-agrupacion="nombreAgrupacion" @reintentar="cargarPagina" />
     <DistribucionMenus :cargando="cargando" :distribucion-menus="distribucionMenus" :datos-distribucion-menus="datosDistribucionMenus" />
   </section>
-  <ExportarReporteCsv v-model:tipo-csv="tipoCsv" v-model:vista-previa-visible="vistaPreviaVisible" :cargando-csv="cargandoCsv" :descargando="descargando" :vista-previa-csv="vistaPreviaCsv" @previsualizar="alternarVistaPrevia" @exportar="exportarCsv" />
+  <ExportarReporteCsv v-model:tipo-csv="tipoCsv" :descargando="descargando" @exportar="exportarCsv" />
   </div>
 </template>
 
@@ -404,7 +383,7 @@ onMounted(cargarPagina)
 @keyframes girar { to { transform: rotate(360deg); } }.reportes :deep(.grafico-menu-svg){ display: block; width: 100%; min-height: 220px; overflow: visible; }.reportes :deep(.texto-menu-svg),
 .reportes :deep(.valor-menu-svg){ fill: var(--texto-suave); font-family: var(--fuente); font-size: 12px; }.reportes :deep(.valor-menu-svg){ fill: var(--texto); font-weight: 700; }.reportes :deep(.pista-menu-svg){ fill: var(--superficie-suave); }.reportes :deep(.barra-menu-svg){ transform-box: fill-box; transform-origin: left center; animation: crecer-barra .8s ease both; }
 @keyframes crecer-barra { from { transform: scaleX(0); } }.reportes :deep(.menu-general){ fill: var(--texto-tenue); }.reportes :deep(.menu-vegetariano){ fill: var(--vegetariano); }.reportes :deep(.menu-celiaco){ fill: var(--celiaco); }.reportes :deep(.estado-menus){ min-height: 220px; color: var(--texto-suave); font-size: .84rem; }.reportes :deep(.tabla-contenedor){ max-height: 365px; overflow: auto; }.reportes :deep(.desplazable){ width: 100%; overflow-x: auto; }.reportes :deep(.tabla-reportes){ width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: .8rem; }.reportes :deep(.tabla-reportes th),
-.reportes :deep(.tabla-reportes td){ padding: 11px 12px; border-bottom: 1px solid var(--borde); white-space: nowrap; }.reportes :deep(.tabla-reportes thead th){ position: sticky; top: 0; color: var(--encabezado-tabla-texto, var(--superficie)); background: var(--encabezado-tabla, var(--marino)); font-weight: 650; }.reportes :deep(.tabla-reportes tbody th){ font-weight: 650; }.reportes :deep(.tabla-reportes td){ color: var(--texto-suave); text-align: right; }.reportes :deep(.tabla-reportes tbody tr:last-child > *){ border-bottom: 0; }.reportes :deep(.panel-csv){ padding: 20px; }.reportes :deep(.cabecera-csv){ align-items: center; }.reportes :deep(.acciones-csv){ display: flex; align-items: center; justify-content: flex-end; gap: 8px; }.reportes :deep(.acciones-csv .boton){ display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 8px 12px; font-size: .82rem; white-space: nowrap; }.reportes :deep(.selector-csv){ min-width: 155px; }.reportes :deep(.selector-csv select){ min-width: 0; }.reportes :deep(.vista-previa-csv){ max-height: 300px; margin: 18px 0 0; padding: 14px 16px; overflow: auto; color: var(--texto-suave); background: var(--superficie-suave); border: 1px solid var(--borde); border-radius: var(--radio-chico); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .78rem; line-height: 1.65; white-space: pre; }
+.reportes :deep(.tabla-reportes td){ padding: 11px 12px; border-bottom: 1px solid var(--borde); white-space: nowrap; }.reportes :deep(.tabla-reportes thead th){ position: sticky; top: 0; color: var(--encabezado-tabla-texto, var(--superficie)); background: var(--encabezado-tabla, var(--marino)); font-weight: 650; }.reportes :deep(.tabla-reportes tbody th){ font-weight: 650; }.reportes :deep(.tabla-reportes td){ color: var(--texto-suave); text-align: right; }.reportes :deep(.tabla-reportes tbody tr:last-child > *){ border-bottom: 0; }.reportes :deep(.panel-csv){ padding: 20px; }.reportes :deep(.cabecera-csv){ align-items: center; }.reportes :deep(.acciones-csv){ display: flex; align-items: center; justify-content: flex-end; gap: 8px; }.reportes :deep(.acciones-csv .boton){ display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 8px 12px; font-size: .82rem; white-space: nowrap; }.reportes :deep(.selector-csv){ min-width: 155px; }.reportes :deep(.selector-csv select){ min-width: 0; }
 
 @media (max-width: 1180px) {.reportes :deep(.indicadores){ grid-template-columns: repeat(3, minmax(0, 1fr)); }.reportes :deep(.panel-graficos){ grid-template-columns: 1fr; }
 }
