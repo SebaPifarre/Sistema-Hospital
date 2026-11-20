@@ -11,6 +11,8 @@ import { toRefs } from 'vue'
 import { useFormulario } from '@/composables/useFormulario'
 import CampoFormulario from '@/componentes/CampoFormulario.vue'
 
+import { obtenerTiposDeMenu } from '@/modules/personal/services/personalService'
+
 import {
   requerido,
   fecha,
@@ -108,6 +110,8 @@ const personasSeleccionadas = ref({})
 // Cupos asignados al sector del Jefe de Servicio.
 const cupos = ref([])
 
+const menus = ref([])
+
 // Indica si estamos consultando los cupos.
 const cargandoCupos = ref(false)
 
@@ -123,6 +127,19 @@ async function cargarCupos() {
     // El cliente HTTP ya maneja los mensajes de error.
   } finally {
     cargandoCupos.value = false
+  }
+}
+
+
+
+/**
+ * Obtiene los tipos de menú disponibles.
+ */
+async function cargarMenus() {
+  try {
+    menus.value = await obtenerTiposDeMenu()
+  } catch (error) {
+    // Los errores ya se notifican mediante el cliente HTTP.
   }
 }
 
@@ -160,6 +177,7 @@ function precargarPedido() {
         nombre: solicitud.nombre,
         apellido: solicitud.apellido,
         dni: solicitud.dni,
+        menu_id: solicitud.id_menu,
         comidas: []
       }
     }
@@ -388,6 +406,95 @@ const cantidadComidas = computed(
 )
 
 
+/**
+ * Calcula las solicitudes seleccionadas, agrupadas
+ * por tipo de comida y tipo de menú.
+ */
+const totalesPorComida = computed(() => {
+
+  const totales = {
+    desayuno: { total: 0, porMenu: {} },
+    almuerzo: { total: 0, porMenu: {} },
+    merienda: { total: 0, porMenu: {} },
+    cena: { total: 0, porMenu: {} }
+  }
+
+  for (const persona of Object.values(personasSeleccionadas.value)) {
+
+    const menuId = persona.menu_id
+
+    for (const comida of persona.comidas) {
+
+      const resumen = totales[comida]
+
+      if (!resumen) continue
+
+      resumen.total++
+
+      resumen.porMenu[menuId] =
+        (resumen.porMenu[menuId] ?? 0) + 1
+    }
+  }
+
+  return totales
+})
+
+
+/**
+ * Obtiene el nombre de un tipo de menú a partir de su ID.
+ */
+function nombreMenu(menuId) {
+  const menu = menus.value.find(
+    m => Number(m.id) === Number(menuId)
+  )
+
+  return menu?.nombre ?? 'Menú no disponible'
+}
+
+
+
+
+/**
+ * Calcula cuántas solicitudes quedan dentro del cupo
+ * y cuántas lo exceden, para cada tipo de comida.
+ *
+ * Es una estimación para mostrar durante la carga.
+ */
+const resumenCupos = computed(() => {
+
+  const resumen = {}
+
+  for (const [comida, datos] of Object.entries(totalesPorComida.value)) {
+
+    // Buscamos el cupo correspondiente a esta comida.
+    const cupo = cupos.value.find(
+      c => c.comida.toLowerCase() === comida
+    )
+
+    // Si no hay un cupo cargado, no podemos estimar la clasificación.
+    if (!cupo) {
+      resumen[comida] = {
+        cupo: null,
+        total: datos.total,
+        regulares: null,
+        excepciones: null
+      }
+      continue
+    }
+
+    const cantidadCupo = cupo.cantidad
+
+    resumen[comida] = {
+      cupo: cantidadCupo,
+      total: datos.total,
+      regulares: Math.min(datos.total, cantidadCupo),
+      excepciones: Math.max(datos.total - cantidadCupo, 0)
+    }
+  }
+
+  return resumen
+})
+
 
 /**
  * Valida el formulario y envía el pedido al backend.
@@ -457,6 +564,8 @@ onMounted(() => {
  // Y esa función es manejarTecla
   precargarPedido()
   cargarCupos()
+  cargarMenus() 
+
   window.addEventListener('keydown', manejarTecla) 
 })
 
@@ -683,30 +792,114 @@ onUnmounted(() => {
             </p>
           </div>
 
-          <!-- Cupos del sector -->
-          <div class="cupos-sector">
+          <!-- Cupos y totales dinámicos -->
+          <div class="resumen-cupos">
 
-            <h4>Cupos asignados al sector</h4>
+            <h4>Cupos y totales por comida</h4>
 
-            <p v-if="cargandoCupos" class="texto-suave">
-              Cargando cupos...
-            </p>
+            <div class="tabla-cupos-contenedor">
+              <table class="tabla-cupos">
 
-            <p v-else-if="cupos.length === 0" class="texto-suave">
-              No hay cupos disponibles para mostrar.
-            </p>
+                <thead>
+                  <tr>
+                    <th>Comida</th>
+                    <th>Total de solicitudes</th>
+                    <th>Cupo</th>
+                    <th>Regulares</th>
+                    <th>Excepciones</th>
+                    <th>Ocupación</th>
+                  </tr>
+                </thead>
 
-            <div v-else class="lista-cupos">
+                <tbody>
+                  <tr
+                    v-for="(datos, comida) in resumenCupos"
+                    :key="comida"
+                  >
 
-              <div
-                v-for="cupo in cupos"
-                :key="cupo.id"
-                class="cupo-item"
-              >
-                <span>{{ cupo.comida }}</span>
-                <strong>{{ cupo.cantidad }}</strong>
-              </div>
+                    <!-- Comida y desglose por menú -->
+                    <td class="celda-comida">
 
+                      <strong class="nombre-comida">
+                        {{ comida }}
+                      </strong>
+
+                      <div
+                        v-if="datos.total > 0"
+                        class="menus-comida"
+                      >
+                        <span
+                          v-for="(cantidad, menuId) in totalesPorComida[comida].porMenu"
+                          :key="menuId"
+                        >
+                          {{ nombreMenu(menuId) }}: {{ cantidad }}
+                        </span>
+                      </div>
+
+                    </td>
+
+                    <!-- Total -->
+                    <td>
+                      <strong>{{ datos.total }}</strong>
+                    </td>
+
+                    <!-- Cupo -->
+                    <td>
+                      <span class="badge-cupo">
+                        {{ datos.cupo ?? '—' }}
+                      </span>
+                    </td>
+
+                    <!-- Regulares -->
+                    <td>
+                      <span class="badge-regular">
+                        {{ datos.regulares ?? '—' }}
+                      </span>
+                    </td>
+
+                    <!-- Excepciones -->
+                    <td>
+                      <span class="badge-excepcion">
+                        {{ datos.excepciones ?? '—' }}
+                      </span>
+                    </td>
+
+                    <!-- Ocupación -->
+                    <td>
+                      <div class="ocupacion">
+
+                        <div class="barra-ocupacion">
+                          <div
+                            class="barra-progreso"
+                            :class="{
+                              'barra-excedida': datos.excepciones > 0
+                            }"
+                            :style="{
+                              width: datos.cupo == null
+                                ? '0%'
+                                : datos.cupo > 0
+                                  ? `${Math.min((datos.total / datos.cupo) * 100, 100)}%`
+                                  : datos.total > 0 ? '100%' : '0%'
+                            }"
+                          ></div>
+                        </div>
+
+                        <span>
+                          {{ datos.cupo == null
+                            ? '—'
+                            : datos.cupo > 0
+                              ? `${Math.round((datos.total / datos.cupo) * 100)}%`
+                              : '—'
+                          }}
+                        </span>
+
+                      </div>
+                    </td>
+
+                  </tr>
+                </tbody>
+
+              </table>
             </div>
 
           </div>
@@ -934,6 +1127,205 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 8px;
 }
+
+
+/* CONTENEDOR GENERAL */
+
+.resumen-cupos {
+  margin-top: 16px;
+  padding: 14px;
+
+  background: var(--superficie-suave);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  border-left: 4px solid #16789e;
+}
+
+.resumen-cupos h4 {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+
+/* CONTENEDOR DE TABLA */
+
+.tabla-cupos-contenedor {
+  width: 100%;
+  overflow-x: auto;
+
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+
+  background: var(--superficie);
+}
+
+
+/* TABLA */
+
+.tabla-cupos {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  color: var(--texto);
+}
+
+.tabla-cupos thead {
+  background: #1e3a5f;
+  color: #fff;
+}
+
+.tabla-cupos th {
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tabla-cupos th:first-child {
+  text-align: left;
+}
+
+.tabla-cupos td {
+  padding: 10px 12px;
+
+  text-align: center;
+  vertical-align: middle;
+
+  border-bottom: 1px solid var(--borde);
+}
+
+.tabla-cupos tbody tr:last-child td {
+  border-bottom: none;
+}
+
+
+/* COMIDA */
+
+.celda-comida {
+  text-align: left !important;
+}
+
+.nombre-comida {
+  text-transform: capitalize;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+
+/* DESGLOSE POR MENÚ */
+
+.menus-comida {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+
+  margin-top: 5px;
+
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+}
+
+
+/* BADGES */
+
+.badge-cupo,
+.badge-regular,
+.badge-excepcion {
+  display: inline-block;
+
+  min-width: 30px;
+  padding: 4px 10px;
+
+  border-radius: 7px;
+
+  text-align: center;
+  font-weight: 700;
+}
+
+.badge-cupo {
+  background: #dbeafe;
+  color: #1e3a5f;
+}
+
+.badge-regular {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-excepcion {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+
+/* OCUPACIÓN */
+
+.ocupacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.barra-ocupacion {
+  width: 100px;
+  height: 8px;
+
+  background: var(--borde);
+  border-radius: 10px;
+
+  overflow: hidden;
+}
+
+.barra-progreso {
+  height: 100%;
+  background: #26936b;
+  border-radius: 10px;
+
+  transition: width 0.2s ease;
+}
+
+.barra-excedida {
+  background: #e69a28;
+}
+
+.ocupacion span {
+  min-width: 35px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+
+/* ACLARACIÓN */
+
+.aclaracion-cupos {
+  margin: 10px 0 0;
+
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 700px) {
+  .tabla-cupos {
+    min-width: 650px;
+  }
+
+  .resumen-cupos {
+    padding: 10px;
+  }
+}
+
+
+
+
 
 
 .cupos-sector {
