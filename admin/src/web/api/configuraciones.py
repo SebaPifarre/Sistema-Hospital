@@ -4,7 +4,7 @@ from src.core.validaciones.validador_config import validar_cantidad_pag, validar
 from sqlalchemy.exc import SQLAlchemyError
 from src.web.api.auth import requiere_permiso_api
 # Es buena práctica ponerle el prefijo /api para no chocar con las rutas web
-bp = Blueprint("api_configuracion", __name__, url_prefix="/api/configuracion")
+bp = Blueprint("api_configuracion", __name__, url_prefix="/configuracion")
 
 servicio = ConfiguracionesService()
 
@@ -29,7 +29,7 @@ def obtener_configuracion():
             "mensaje_mantenimiento": mantenimiento.mensaje_mantenimiento,
             "horario_corte_pedido": mantenimiento.horario_corte_pedido.strftime("%H:%M"),
             "elementos_por_pagina": paginacion.elementos_por_pagina,
-            "horarios__comidas":horarios
+            "horarios_comidas": horarios
     }
         
     return jsonify(datos), 200

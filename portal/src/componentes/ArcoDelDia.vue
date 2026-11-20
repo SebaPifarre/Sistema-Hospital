@@ -14,12 +14,15 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import IconoLinea from './IconoLinea.vue'
-import { COMIDAS, aMinutos } from '@/utils/comidas'
+import { useConfiguracionStore } from '@/stores/configuracion'
+import { aMinutos, obtenerComidas } from '@/utils/comidas'
 
 const props = defineProps({
   /** comidas con su horario: [{ id, nombre, icono, desde: 'HH:MM', hasta: 'HH:MM' }] */
-  comidas: { type: Array, default: () => COMIDAS },
+  comidas: { type: Array, default: null },
 })
+const configuracion = useConfiguracionStore()
+const comidas = computed(() => props.comidas ?? obtenerComidas(configuracion))
 
 // geometría, en unidades del viewBox
 const ANCHO = 600
@@ -82,7 +85,7 @@ const transcurrido = computed(() =>
 const sol = computed(() => punto(minutos.value))
 
 const paradas = computed(() =>
-  props.comidas.map((comida) => {
+  comidas.value.map((comida) => {
     const desde = aMinutos(comida.desde)
     const hasta = aMinutos(comida.hasta)
     const medio = (desde + hasta) / 2
