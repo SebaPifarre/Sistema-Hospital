@@ -232,7 +232,7 @@ function cerrarModal() {
       <footer class="pie-modal">
         <button
           type="button"
-          class="boton-volver"
+          class="boton boton-secundario boton-volver"
           @click="cerrarModal"
         >
           Cerrar
@@ -248,7 +248,8 @@ function cerrarModal() {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgb(0 0 0 / 50%);
+  background: color-mix(in srgb, var(--tinta) 52%, transparent);
+  backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -260,8 +261,9 @@ function cerrarModal() {
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  background: white;
-  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--texto);
+  border-radius: var(--radio);
   overflow: hidden;
 }
 
@@ -270,7 +272,7 @@ function cerrarModal() {
   justify-content: space-between;
   align-items: flex-start;
   padding: 24px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--borde);
 }
 
 .encabezado-modal h2 {
@@ -280,7 +282,7 @@ function cerrarModal() {
 
 .encabezado-modal p {
   margin: 8px 0 0;
-  color: #6b7280;
+  color: var(--texto-suave);
 }
 
 .boton-cerrar {
@@ -288,7 +290,7 @@ function cerrarModal() {
   background: transparent;
   font-size: 30px;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--texto-suave);
 }
 
 .contenido-modal {
@@ -303,7 +305,7 @@ function cerrarModal() {
 .seccion-detalle h3 {
   margin-bottom: 16px;
   font-size: 17px;
-  color: #1f2937;
+  color: var(--texto);
 }
 
 .datos-generales {
@@ -319,7 +321,7 @@ function cerrarModal() {
 }
 
 .etiqueta {
-  color: #6b7280;
+  color: var(--texto-suave);
   font-size: 13px;
 }
 
@@ -337,62 +339,58 @@ function cerrarModal() {
 .tabla-detalle td {
   padding: 12px;
   text-align: left;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--borde);
 }
 
 .tabla-detalle th {
-  background: #f9fafb;
-  color: #374151;
+  background: var(--superficie-suave);
+  color: var(--texto);
 }
+.tabla-detalle tbody tr:hover { background: var(--superficie-suave); }
 
 .etiqueta-condicion {
   display: inline-block;
   padding: 5px 10px;
-  border-radius: 20px;
-  background: #dcfce7;
-  color: #166534;
+  border-radius: 999px;
+  background: var(--autorizado-fondo);
+  color: var(--autorizado);
   font-weight: 600;
   font-size: 12px;
 }
 
 .etiqueta-condicion.excepcion {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--excepcion-fondo);
+  color: var(--excepcion);
 }
 
 .aviso-rechazo {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--rechazado-fondo);
+  border: 1px solid var(--rechazado);
   border-radius: 8px;
   padding: 14px;
-  color: #991b1b;
+  color: var(--rechazado);
 }
 
 .aclaracion {
-  color: #6b7280;
+  color: var(--texto-suave);
   font-size: 13px;
   margin-top: 12px;
 }
 
 .sin-datos {
-  color: #6b7280;
+  color: var(--texto-suave);
   padding: 20px 0;
 }
 
 .pie-modal {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--borde);
   padding: 16px 24px;
   display: flex;
   justify-content: flex-end;
 }
 
 .boton-volver {
-  padding: 10px 20px;
-  background: #4f46e5;
-  border: none;
-  border-radius: 8px;
-  color: white;
-  cursor: pointer;
+  flex-shrink: 0;
 }
 
 @media (max-width: 700px) {

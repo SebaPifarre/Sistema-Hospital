@@ -199,16 +199,19 @@ onMounted(cargarCatalogos)
 
       <!-- BOTONES -->
       <div class="acciones-filtros">
-        <button type="submit" class="btn-buscar">
-          Buscar
+        <button
+            type="submit"
+            class="boton boton-primario"
+            >
+            Buscar
         </button>
 
         <button
-          type="button"
-          class="btn-limpiar"
-          @click="limpiarFiltros"
-        >
-          Limpiar filtros
+            type="button"
+            class="boton boton-secundario"
+            @click="limpiarFiltros"
+            >
+            Limpiar filtros
         </button>
       </div>
 
@@ -286,25 +289,6 @@ onMounted(cargarCatalogos)
   cursor: pointer;
 }
 
-.btn-buscar {
-  background: #6366f1;
-  color: white;
-  border: none;
-}
-
-.btn-buscar:hover {
-  background: #4f46e5;
-}
-
-.btn-limpiar {
-  background: white;
-  color: #374151;
-  border: 1px solid #d1d5db;
-}
-
-.btn-limpiar:hover {
-  background: #f9fafb;
-}
 
 .mensaje-error {
   margin-top: 12px;
