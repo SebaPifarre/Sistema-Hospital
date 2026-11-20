@@ -281,6 +281,12 @@ def crear_pedido_api():
         }), 201
     
     except HTTPException as e: # HTTPException captura excepciones tipo Conflict (409), Forbidden (403), NotFound (404)
+        if isinstance(e, Conflict) and hasattr(e, "conflictos"):
+            return jsonify({
+                "error": "PEDIDOS_EXISTENTES",
+                "detalle": e.description,
+                "conflictos": e.conflictos
+            }), 409
         return jsonify({"error": e.description}), e.code
         
     except ValueError as ve:

@@ -504,9 +504,12 @@ class ServicioPedido:
                     for conflicto in conflictos_fechas
                 )
 
-                raise Conflict(
+                error = Conflict(
                     f"Ya existen pedidos para las siguientes fechas: {fechas}."
                 )
+                # Conservamos los IDs para que el portal ofrezca editar el pedido existente.
+                error.conflictos = conflictos_fechas
+                raise error
             
             personas = self._chequear_personal(session, solicitudes, sector)
 
