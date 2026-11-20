@@ -20,6 +20,10 @@ api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 servicio = servicio_pedidos.ServicioPedido()
 servicio_permisos = ServicioPermisosOperacion()
 
+def _token_operacion():
+    """Lee el permiso del header separado del JWT y del token CSRF."""
+    return request.headers.get("X-Pedido-Permiso", "")
+
 @api_pedido_bp.route("/tipos-comida", methods=["GET"])
 @requiere_permiso_api("pedido_index")
 @requiere_jefe_servicio()
@@ -260,7 +264,8 @@ def crear_pedido_api():
         pedidos = servicio.crear_pedido(
             usuario_id = g.usuario_id,
             sector_id = g.sector_id,
-            datos = datos
+            datos = datos,
+            permiso_token = _token_operacion()
         )
 
         return jsonify({
