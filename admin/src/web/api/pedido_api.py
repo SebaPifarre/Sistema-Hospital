@@ -358,7 +358,7 @@ def eliminar_pedido(pedido_id):
 
     try:
         pedido = g.pedido
-        servicio.eliminar_log_pedido(pedido)
+        servicio.eliminar_log_pedido(pedido, usuario_id=g.usuario_id, permiso_token=_token_operacion())
 
         return "", 204 # Salida: confirmación vacía. 204 es como un okay sin content.
 
@@ -406,7 +406,8 @@ def modificar_pedido(pedido_id):
             pedido = g.pedido,
             usuario_id = g.usuario_id,
             sector_id = g.sector_id,
-            datos = datos
+            datos = datos, 
+            permiso_token = _token_operacion()
         )
 
         return jsonify({
