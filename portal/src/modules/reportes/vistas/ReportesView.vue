@@ -91,6 +91,9 @@ const filasGrafico = computed(() => {
     asegurarGrupo(fila.agrupacion).entregadas = Number(fila.total_entregadas ?? 0)
   }
 
+  for (const grupo of grupos.values()) {
+    grupo.autorizadas_sin_entregar = Math.max(0, grupo.autorizadas - grupo.entregadas)
+  }
 
   const filas = [...grupos.values()]
   const temporal = ['dia', 'semana', 'mes'].includes(filtrosAplicados.value.agrupar_por)

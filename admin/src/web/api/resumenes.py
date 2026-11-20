@@ -47,8 +47,8 @@ def resumen_pedidos():
         )
     
     if formato == "csv":
-       columnas = ["agrupacion", "regulares", "excepciones", "residentes", "otros", "total"]
- 
+       columnas = ["agrupacion", "regulares", "excepciones", "residentes", "total"]
+        
        return crear_respuesta_csv(
         datos_resumen,
         columnas,
@@ -62,8 +62,8 @@ def resumen_pedidos():
     if periodo_por:
         respuesta["filtro_aplicado_periodo"] = periodo_por
     return jsonify(respuesta), 200
-    
 
+    
 @bp.get('/authorizations')
 @requiere_permiso_api('resumen_autorizacion')
 def resumen_autorizadas():
@@ -85,7 +85,7 @@ def resumen_autorizadas():
 
     if formato == "csv":
         columnas = [
-            "agrupacion", "regulares", "excepciones", "residentes", "otros",
+            "agrupacion", "regulares", "excepciones", "residentes",
             "total_solicitudes", "total_autorizadas", "diferencia",
         ]
      
@@ -121,7 +121,7 @@ def resumen_entregas():
 
     if formato == "csv":
         columnas = [
-            "agrupacion", "regulares", "excepciones", "residentes", "otros",
+            "agrupacion", "regulares", "excepciones", "residentes",
             "total_autorizadas", "total_entregadas", "diferencia",
         ]
      

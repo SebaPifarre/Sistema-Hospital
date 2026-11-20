@@ -38,15 +38,18 @@ const vistaTabla = ref(false)
         <table class="tabla-reportes">
           <thead><tr>
             <th scope="col">Agrupación</th><th scope="col">Pedidas</th><th scope="col">Autorizadas</th>
-            <th scope="col">Entregadas</th><th scope="col">Regulares</th><th scope="col">Excepciones</th><th scope="col">Sin autorizar</th>
+            <th scope="col">Entregadas</th><th scope="col">Autorizadas sin entregar</th>
+            <th scope="col">Regulares</th><th scope="col">Excepciones</th><th scope="col">Residentes</th><th scope="col">Sin autorizar</th>
           </tr></thead>
           <tbody><tr v-for="fila in filasGrafico" :key="fila.agrupacion">
             <th scope="row">{{ nombreAgrupacion(fila.agrupacion) }}</th>
             <td class="numeros">{{ fila.pedidas.toLocaleString('es-AR') }}</td>
             <td class="numeros">{{ fila.autorizadas.toLocaleString('es-AR') }}</td>
             <td class="numeros">{{ fila.entregadas.toLocaleString('es-AR') }}</td>
+            <td class="numeros">{{ fila.autorizadas_sin_entregar.toLocaleString('es-AR') }}</td>
             <td class="numeros">{{ fila.regulares.toLocaleString('es-AR') }}</td>
             <td class="numeros">{{ fila.excepciones.toLocaleString('es-AR') }}</td>
+            <td class="numeros">{{ fila.residentes.toLocaleString('es-AR') }}</td>
             <td class="numeros">{{ fila.diferencia.toLocaleString('es-AR') }}</td>
           </tr></tbody>
         </table>
