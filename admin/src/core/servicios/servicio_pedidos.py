@@ -502,7 +502,7 @@ class ServicioPedido:
                 raise Conflict(f"Ya existen pedidos para las siguientes fechas: {conflictos_fechas}")
 
             
-            personas = self._chequear_personal(session, solicitudes, sector, fechas_excluidas=fechas_excluidas)
+            personas = self._chequear_personal(session, solicitudes, sector)
 
             
             # Quiero para cada comida del pedido, su id y sus soli.
