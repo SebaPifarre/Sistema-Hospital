@@ -99,7 +99,7 @@ class ServicioPedido:
 
     def _chequear_comidas_de_residentes(self, session, personas: dict[int, Personal], por_comida: dict,
                                         mapa_comidas: dict[str, int], inicio: date, fin: date,
-                                        sector, id_rechazado: int) -> None:
+                                        sector, id_rechazado: int, fechas_excluidas=None) -> None:
         """
         Valida que los residentes del pedido no tengan ya esa comida en otro sector.
 
@@ -132,6 +132,10 @@ class ServicioPedido:
 
         errores = []
         for id_personal, fecha, id_comida, otro_sector, rechazada in sorted(filas, key=lambda f: (f[1], f[0], f[2])):
+
+            if fechas_excluidas and _a_fecha(fecha) in fechas_excluidas:
+                continue
+
             if (id_personal, id_comida) not in pedidas:
                 continue
 
@@ -319,7 +323,7 @@ class ServicioPedido:
         return conflictos
 
 
-    def _validar_residentes_entre_sectores(self, session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin):
+    def _validar_residentes_entre_sectores(self, session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin, fechas_excluidas=None):
         """
         Verifica que los residentes no tengan asignada la misma comida
         en la misma fecha en otro sector.
@@ -364,6 +368,14 @@ class ServicioPedido:
         )
 
         existentes = session.execute(consulta).all()
+
+        # Ignoro solicitudes de fechas que no vamos a cargar.
+        if fechas_excluidas:
+            existentes = [
+                fila
+                for fila in existentes
+                if _a_fecha(fila[0].fecha_para_retiro) not in fechas_excluidas
+            ]
 
         # Armo las combinaciones que se quieren solicitar.
         # Me va a quedar algo con id_personal, tipo_de_comida.
@@ -457,6 +469,7 @@ class ServicioPedido:
             inicio = datos["fecha_inicio"]
             fin = datos["fecha_fin"]
             solicitudes = datos["solicitudes"]
+            fechas_excluidas = datos.get("fechas_excluidas", set())
 
             if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < hoy_local():
                 raise ValueError("Fechas inválidas")
@@ -478,11 +491,18 @@ class ServicioPedido:
 
             conflictos_fechas = self._obtener_pedidos_en_rango(session, sector_id, inicio, fin)
 
+            conflictos_fechas = [
+                conflicto
+                for conflicto in conflictos_fechas
+                if date.fromisoformat(conflicto["fecha"]) not in fechas_excluidas
+            ]
+
+            
             if conflictos_fechas: 
                 raise Conflict(f"Ya existen pedidos para las siguientes fechas: {conflictos_fechas}")
 
             
-            personas = self._chequear_personal(session, solicitudes, sector)
+            personas = self._chequear_personal(session, solicitudes, sector, fechas_excluidas=fechas_excluidas)
 
             
             # Quiero para cada comida del pedido, su id y sus soli.
@@ -493,7 +513,7 @@ class ServicioPedido:
 
 
             # Chequeo de residentes.
-            self._validar_residentes_entre_sectores(session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin)
+            self._validar_residentes_entre_sectores(session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin, fechas_excluidas=fechas_excluidas)
 
             # Hay que agrupar las solicitudes según su tipo de comida.
             por_comida = defaultdict(list) # Al acceder a una clave que no existe, crea automáticamente una lista vacía para esa clave.
@@ -536,6 +556,9 @@ class ServicioPedido:
             # Crear pedidos por cada fecha.
 
             for fecha in self._rango(inicio, fin):
+
+                if fecha in fechas_excluidas:
+                    continue
 
                 # Armo pedido
                 pedido = Pedido(
