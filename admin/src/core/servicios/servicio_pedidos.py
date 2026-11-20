@@ -21,6 +21,8 @@ from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
+from src.core.servicios.comidas_asignadas import comidas_asignadas
+from src.core.servicios.service_configuraciones import ConfiguracionesService
 
 
 def _a_fecha(valor) -> date:
@@ -452,6 +454,13 @@ class ServicioPedido:
 
             if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
                 raise ValueError("Fechas inválidas")
+
+
+            # Valido el horario de corte.
+            configuraciones = ConfiguracionesService()
+
+            if not configuraciones.en_horario_de_corte(inicio): 
+                raise ValueError("El horario de corte para la fecha solicitada ya ha vencido.")
 
             if not solicitudes:
                 raise ValueError("Se requere al menos una solicitud")
