@@ -44,6 +44,7 @@
   - [Sesión del Sector Comedor y estado de la API](#sesión-del-sector-comedor-y-estado-de-la-api)
   - [Cambios en el modelo de datos y la configuración](#cambios-en-el-modelo-de-datos-y-la-configuración)
   - [Autorización de pedidos (Etapa 2)](#autorización-de-pedidos-etapa-2)
+  - [Exportaciones a CSV](#exportaciones-a-csv)
 
 - [Instalación y ejecución](#instalación-y-ejecución)
 - [Entorno de desarrollo con Docker](#entorno-de-desarrollo-con-docker)
@@ -603,7 +604,7 @@ Estos endpoints están definidos en `admin/src/web/api/api_entregas.py`, bajo el
 
 ## Ampliaciones de la API (Etapa 2)
 
-Cambios y endpoints nuevos que necesita la aplicación web del **Sector Comedor** (el kiosco) y que no estaban en la Etapa 1. Todos mantienen los criterios de la API: autenticación por cookie con token CSRF (`401` si falta o es inválido), permisos verificados en el propio endpoint (`403`) y errores con el código HTTP que corresponde. Las rutas son relativas a `/api`.
+Cambios y endpoints nuevos que necesita la aplicación web (el portal en Vue) y que no estaban en la Etapa 1. Todos mantienen los criterios de la API: autenticación por cookie con token CSRF (`401` si falta o es inválido), permisos verificados en el propio endpoint (`403`) y errores con el código HTTP que corresponde. Las rutas son relativas a `/api`.
 
 ### Formato de los errores de entregas
 
@@ -753,6 +754,44 @@ Definido en `admin/src/web/api/api_fechas_autorizacion.py`.
 - **Salida:** el pedido rechazado; HTTP `200`.
 - **Reglas de negocio:** solo se rechazan pedidos confirmados de la fecha actual o futura; el pedido completo queda rechazado con su motivo.
 - **Errores:** `400` si falta el motivo, está vacío o supera los 500 caracteres; `404` si no existe; `409` si es de un día anterior o ya fue autorizado o rechazado.
+
+**`POST /api/resident-lunches` — Generar los almuerzos de los residentes (nuevo)**
+
+Definido en `admin/src/web/api/almuerzos_residentes_api.py`; la lógica está en `ServicioAlmuerzosResidentes`.
+
+- **Roles:** Servicio de Alimentación, permiso `almuerzo_residente_new` (nuevo).
+- **Entrada:** `{"fecha_inicio": "2026-11-20", "fecha_fin": "2026-11-24", "excluir": [7, 12]}`. `fecha_inicio` es obligatoria; `fecha_fin` es opcional (si falta, se genera un solo día); `excluir` es una lista opcional con los `person_id` de los residentes que no reciben almuerzo.
+- **Salida:** HTTP `200` con `generados` (cantidad de almuerzos creados) y `omitidos`, una lista con `person_id`, `nombre`, `apellido`, `fecha`, `motivo` (`excluido`, `ya_generado` o `asignado_en_otro_sector`) y `detalle` (el texto para mostrar).
+- **Reglas de negocio:**
+  - Genera un almuerzo **ya autorizado**, con tipo de solicitud `Residente`, por cada persona activa de tipo Residente y cada fecha del rango, con el menú de la persona.
+  - Los almuerzos van al pedido diario del sector Residentes (el que tiene `es_residentes`). Si el pedido de esa fecha ya existe, solo se agregan los residentes que faltan; si no, se crea ya autorizado.
+  - No consume cupos de ningún sector.
+  - Omite a los excluidos y a quienes ya tienen el almuerzo de esa fecha en cualquier sector, aunque esté rechazado, porque el índice único de solicitudes no admite otro.
+  - Bloquea el sector Residentes mientras genera, así dos generaciones simultáneas no duplican pedidos ni solicitudes.
+  - Cada generación queda en el log con el usuario, la fecha y la hora.
+- **Errores:** `400` si falta `fecha_inicio`, alguna fecha no tiene formato `AAAA-MM-DD`, el inicio es anterior a hoy o posterior al fin, `excluir` no es una lista de ids válidos, alguno de esos ids no es un residente activo o no existe el sector Residentes; `409` si otra operación asignó almuerzos a los mismos residentes al mismo tiempo; `401`/`403` por acceso; `500` por error interno.
+
+**Fecha actual.** Las reglas que dependen de "hoy" (días anteriores en solo lectura, corrección, rechazo y almuerzos de residentes) toman la fecha de Argentina con `hoy_local()`, no la del servidor, que en Docker corre en UTC. Así, entre las 21 y las 24 h el día en curso se sigue tratando como el actual.
+
+**Cambios en el modelo y los permisos**
+
+- **`historial_autorizaciones`** (tabla nueva, modelo `HistorialAutorizacion`): una fila por cada solicitud que cambia de estado al autorizar o corregir un pedido, con `id_solicitud`, `id_usuario`, `id_estado_anterior`, `id_estado_nuevo` y la fecha y hora en `created_at`.
+- **`Sector.es_residentes`**: marca el sector Residentes, que no tiene Jefes de Servicio ni cupos.
+- **Tipo de solicitud `Residente`**, además de `Regular` y `Excepcion`.
+- **Permiso nuevo:** `almuerzo_residente_new` (Servicio de Alimentación y Admin).
+
+### Exportaciones a CSV
+
+**`GET /api/authorized-meals/` y `GET /api/summaries/*` con `formato=csv` (modificados)**
+
+- **Roles:** los mismos que la consulta en JSON: permiso `comida_show` para `authorized-meals`; `resumen_pedido`, `resumen_autorizacion` y `resumen_entrega` para cada resumen.
+- **Entrada:** los mismos filtros que la consulta, más `formato` (`json` por defecto, o `csv`). Para CSV, `fecha_desde` y `fecha_hasta` son obligatorias.
+- **Salida:** un archivo para descargar (`text/csv`), separado por punto y coma y con BOM UTF-8 para que lo abra bien una planilla de cálculo. Trae el resultado completo para los filtros, sin paginar.
+  - `authorized-meals` (`comidas_autorizadas.csv`): una fila por persona y fecha, con `fecha`, `apellido y nombre`, `DNI`, `sector`, una columna por comida (`desayuno`, `almuerzo`, `merienda` y `cena`, con `Sí` si está autorizada) y `tipo de menú`.
+  - `summaries/authorizations` (`resumen_autorizados.csv`): una fila por grupo de `agrupar_por` (`dia`, `semana`, `mes`, `sector`, `tipo_comida`, `tipo_menu` o `tipo_solicitud`), con `regulares`, `excepciones`, `residentes`, `total_solicitudes`, `total_autorizadas` y `diferencia`. Acepta `condicion`: `regulares`, `excepciones`, `residentes` o `todas`.
+  - `summaries/requests` y `summaries/deliveries` devuelven `resumen_pedidos.csv` y `resumen_entregas.csv`, con los mismos totales que su respuesta en JSON.
+- **Reglas de negocio:** se aplican los mismos filtros, permisos y validaciones que en la consulta en JSON. La pantalla de Autorización los usa en «Exportar CSV», con los filtros que tiene puestos la lista.
+- **Errores:** `400` si el formato no es `json` ni `csv`, si se pide CSV sin las dos fechas o si algún filtro es inválido; `401`/`403` por acceso.
 
 
 ## Instalación y ejecución
