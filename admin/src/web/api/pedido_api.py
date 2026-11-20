@@ -8,6 +8,9 @@ from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
 from datetime import datetime
 
+from src.core.servicios.servicio_permisos_operacion import ServicioPermisosOperacion
+from src.core.servicios.servicio_roles import servicio_roles
+
 from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
 
 
@@ -15,6 +18,7 @@ from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
 api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 
 servicio = servicio_pedidos.ServicioPedido()
+servicio_permisos = ServicioPermisosOperacion()
 
 @api_pedido_bp.route("/tipos-comida", methods=["GET"])
 @requiere_permiso_api("pedido_index")
@@ -40,6 +44,65 @@ def listar_tipos_comida_pedidos():
         }
         for tipo in tipos
     ]), 200
+
+
+@api_pedido_bp.route('/operation-permits', methods=['POST'])
+@requiere_permiso_api('pedido_index')
+@requiere_jefe_servicio()
+def abrir_operacion_pedido():
+    """Emite un permiso para un formulario abierto antes del horario de corte."""
+
+    datos = request.get_json(silent=True) or {}
+    operacion = datos.get('operacion')
+
+    permiso_necesario = {
+        'crear': 'pedido_new',
+        'modificar': 'pedido_update',
+        'eliminar': 'pedido_destroy'
+    }.get(operacion)
+
+    if permiso_necesario is None:
+        return jsonify({'error': 'Operación no válida.'}), 400
+
+    from werkzeug.exceptions import Forbidden
+
+    if not servicio_roles.rol_tiene_permisos(
+        g.usuario.rol_id,
+        [permiso_necesario]
+    ):
+        raise Forbidden(
+            'No tiene permisos para realizar esta operación.'
+        )
+
+    permiso = servicio_permisos.crear_permiso(
+        g.usuario_id,
+        operacion,
+        pedido_id=datos.get('pedido_id')
+    )
+
+    return jsonify({
+        'token': permiso.token,
+        'operacion': permiso.operacion,
+        'fecha_corte': permiso.fecha_corte.isoformat(),
+        'fecha_vencimiento': permiso.fecha_vencimiento.isoformat(),
+        'fecha_apertura': permiso.fecha_apertura.isoformat()
+    }), 201
+
+
+
+@api_pedido_bp.route('/operation-permits/<token>', methods=['DELETE'])
+@requiere_permiso_api('pedido_index')
+@requiere_jefe_servicio()
+def cancelar_operacion_pedido(token):
+    """Invalida la autorización cuando el usuario abandona su formulario."""
+
+    servicio_permisos.cancelar_permiso(
+        token,
+        g.usuario_id
+    )
+
+    return '', 204
+
 
 
 
