@@ -1,6 +1,7 @@
 import { fecha, validarCampo } from '@/utils/validaciones'
 
 const TIPOS_CSV = ['pedidos', 'autorizaciones', 'entregas']
+const ESTADOS_SOLICITUD = ['confirmado', 'autorizado', 'rechazado']
 
 /**
  * Valida los filtros de reportes y devuelve el primer mensaje de error.
@@ -56,6 +57,9 @@ export function obtenerErrorFiltrosReporte(
   }
   if (!condiciones.some((opcion) => opcion.id === estado.condicion)) {
     return 'Elegí una condición válida.'
+  }
+  if (estado.estado && !ESTADOS_SOLICITUD.includes(estado.estado)) {
+    return 'Elegí un estado de solicitud válido.'
   }
 
   return ''

@@ -123,7 +123,7 @@ class ResumenService:
             
         return columna, criterio
 
-    def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu):
+    def _aplicar_filtros(self, query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, estado=None):
         """
         Aplica los filtros opcionales a una consulta SQLAlchemy `Select`.
 
@@ -162,6 +162,8 @@ class ResumenService:
             query = query.where(Solicitud.id_tipo_comida == tipo_comida)
         if tipo_menu:
             query = query.where(Solicitud.id_menu == tipo_menu)
+        if estado:
+            query = query.where(func.lower(Estado.nombre) == estado.casefold())
         return query
 
     @staticmethod
@@ -210,7 +212,7 @@ class ResumenService:
             .join(TipoPersonalHospital, Personal.id_tipo_personal == TipoPersonalHospital.id)
         )
 
-    def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id, condicion):
+    def obtener_resumen(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, usuario_id, condicion, estado=None):
         """
         Cuenta las solicitudes activas agrupándolas por el criterio indicado.
 
@@ -240,12 +242,13 @@ class ResumenService:
         query = (
             select(columna_agrupador, *conteos_categoria, columna_conteo)
             .select_from(Solicitud)
+            .join(Estado, Solicitud.id_estado == Estado.id)
             .where(Solicitud.borrado_logico.is_(False))
         )
         query = self._joins_resumen(query)
         if agrupar_por == 'tipo_menu':
             query = query.outerjoin(Menu, Solicitud.id_menu == Menu.id)
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, estado)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(criterio_group).order_by(columna_conteo.desc())
 
@@ -254,7 +257,7 @@ class ResumenService:
         return [self._fila_conteos(fila) for fila in resultados]
 
     def obtener_evolucion_por_agrupacion(self, fecha_desde, fecha_hasta, sector_id, tipo_comida,
-                                         tipo_menu, periodo_por, agrupar_por, usuario_id, condicion):
+                                         tipo_menu, periodo_por, agrupar_por, usuario_id, condicion, estado=None):
         """Cuenta solicitudes por período y por una dimensión del reporte.
 
         Args:
@@ -292,12 +295,13 @@ class ResumenService:
         query = (
             select(columna_periodo, columna_agrupacion, total)
             .select_from(Solicitud)
+            .join(Estado, Solicitud.id_estado == Estado.id)
             .where(Solicitud.borrado_logico.is_(False))
         )
         query = self._joins_resumen(query)
         if agrupar_por == 'tipo_menu':
             query = query.join(Menu, Solicitud.id_menu == Menu.id)
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, estado)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(expresion_periodo, criterio_agrupacion).order_by(expresion_periodo, criterio_agrupacion)
 
@@ -330,7 +334,7 @@ class ResumenService:
             ),
         }
 
-    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
+    def obtener_resumen_autorizaciones(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion, estado=None):
         """
         Cuenta solicitudes activas y autorizadas, agrupándolas por el criterio indicado.
 
@@ -369,7 +373,7 @@ class ResumenService:
         query = self._joins_resumen(query)
         if agrupar_por == 'tipo_menu':
             query = query.join(Menu, Solicitud.id_menu == Menu.id)
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, estado)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(criterio_group).order_by(criterio_group)
 
@@ -388,7 +392,7 @@ class ResumenService:
         return resumen_final
         
     
-    def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion):
+    def obtener_resumen_entregas(self, fecha_desde, fecha_hasta, sector_id, tipo_comida, tipo_menu, agrupar_por, condicion, estado=None):
         """
         Cuenta solicitudes autorizadas y entregas activas, agrupándolas por el criterio indicado.
 
@@ -426,7 +430,7 @@ class ResumenService:
         query = self._joins_resumen(query)
         if agrupar_por == 'tipo_menu':
             query = query.join(Menu, Solicitud.id_menu == Menu.id)
-        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu)
+        query = self._aplicar_filtros(query, sector_id, fecha_desde, fecha_hasta, tipo_comida, tipo_menu, estado)
         query = self._aplicar_condicion_categoria(query, condicion)
         query = query.group_by(criterio_group).order_by(criterio_group)
 

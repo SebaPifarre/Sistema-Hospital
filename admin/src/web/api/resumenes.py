@@ -27,7 +27,7 @@ def resumen_pedidos():
         `filtro_aplicado_agrupacion` y `resumen` (HTTP 200). Con `formato=csv`,
         devuelve el archivo `resumen_pedidos.csv`.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado = _obtener_y_validar_parametros()
     usuario_actual = g.usuario 
     periodo_por = request.args.get('periodo_por') or None
     if periodo_por:
@@ -38,12 +38,12 @@ def resumen_pedidos():
             raise ValueError("La evolución por agrupación solo está disponible en formato JSON.")
         datos_resumen = servicio.obtener_evolucion_por_agrupacion(
             fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu,
-            periodo_por, agrupar_por, usuario_actual.id, condicion,
+            periodo_por, agrupar_por, usuario_actual.id, condicion, estado,
         )
     else:
         datos_resumen = servicio.obtener_resumen(
             fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu,
-            agrupar_por, usuario_actual.id, condicion,
+            agrupar_por, usuario_actual.id, condicion, estado,
         )
     
     if formato == "csv":
@@ -80,8 +80,8 @@ def resumen_autorizadas():
         `filtro_aplicado_agrupacion` y `resumen` (HTTP 200). Con `formato=csv`,
         devuelve el archivo `resumen_autorizados.csv`.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
-    datos_resumen= servicio.obtener_resumen_autorizaciones(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado = _obtener_y_validar_parametros()
+    datos_resumen= servicio.obtener_resumen_autorizaciones(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion,estado)
 
     if formato == "csv":
         columnas = [
@@ -116,8 +116,8 @@ def resumen_entregas():
         `filtro_aplicado_agrupacion` y `resumen` (HTTP 200). Con `formato=csv`,
         devuelve el archivo `resumen_entregas.csv`.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
-    datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado = _obtener_y_validar_parametros()
+    datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion,estado)
 
     if formato == "csv":
         columnas = [
@@ -160,11 +160,13 @@ def _obtener_y_validar_parametros():
     tipo_menu = request.args.get('tipo_menu', type=int)
     agrupar_por = request.args.get('agrupar_por', 'dia') # por defecto agrupa por dia
     condicion= request.args.get('condicion', 'todas')
+    estado = request.args.get('estado')
+    estado = estado.strip().lower() if estado else None
     formato= validar_formato(request.args.get('formato'), fecha_desde, fecha_hasta)
     
-    validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu ,condicion, sector)
+    validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu ,condicion, sector, estado)
     
-    return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato
+    return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado
 
 
 

@@ -37,6 +37,7 @@ const filtros = reactive({
   sector: '',
   tipo_comida: '',
   tipo_menu: '',
+  estado: '',
   agrupar_por: 'dia',
   condicion: 'todas',
 })

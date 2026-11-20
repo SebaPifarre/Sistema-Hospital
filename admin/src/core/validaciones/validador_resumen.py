@@ -24,7 +24,7 @@ def es_fecha_valida(fecha_str):
     except ValueError:
         raise ValueError("No se ingreso rango de fecha valido")
 
-def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu, condicion,sector):
+def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu, condicion,sector, estado=None):
     """
     Valida el rango de fechas, el agrupamiento y los filtros de catálogo del resumen.
 
@@ -75,6 +75,8 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         raise ValueError(f"El menu ingresado no existe o no es valido");
     if condicion not in opciones_condicion_validas:
          raise ValueError(f"La condicion de la solicitud no es valida")
+    if estado and estado not in ('confirmado', 'autorizado', 'rechazado'):
+         raise ValueError("El estado de la solicitud debe ser confirmado, autorizado o rechazado.")
 
 
 def validar_periodo_evolucion(periodo_por):

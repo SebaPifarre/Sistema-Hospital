@@ -65,6 +65,17 @@ defineEmits(['aplicar', 'limpiar-error'])
           </select>
         </div>
       </div>
+      <div class="campo">
+        <label for="filtro-estado">Estado de la solicitud</label>
+        <div class="control">
+          <select id="filtro-estado" v-model="filtros.estado">
+            <option value="">Todos los estados</option>
+            <option value="confirmado">Confirmado</option>
+            <option value="autorizado">Autorizado</option>
+            <option value="rechazado">Rechazado</option>
+          </select>
+        </div>
+      </div>
       <div class="campo campo-agrupacion">
         <label for="filtro-agrupacion">Agrupar resultados por</label>
         <div class="control">
