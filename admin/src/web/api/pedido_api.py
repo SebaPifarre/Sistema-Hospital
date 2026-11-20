@@ -55,7 +55,8 @@ def listar_tipos_comida_pedidos():
 @requiere_jefe_servicio()
 def abrir_operacion_pedido():
     """Emite un permiso para un formulario abierto antes del horario de corte."""
-
+    print("ENTRÉ AL ENDPOINT DE PERMISOS")
+    
     datos = request.get_json(silent=True) or {}
     operacion = datos.get('operacion')
 

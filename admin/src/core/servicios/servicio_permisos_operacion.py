@@ -55,14 +55,19 @@ class ServicioPermisosOperacion:
 
         if operacion not in {'crear', 'modificar', 'eliminar'}:
             raise BadRequest('La operación solicitada no es válida.')
+        
         usuario = db.session.get(Usuario, usuario_id)
+
         if usuario is None or usuario.sector_id is None:
             raise Forbidden('El usuario no tiene un sector asignado.')
+        
         ahora = ahora_local()
         horario = self._horario()
+
         if operacion == 'crear':
             if pedido_id is not None:
                 raise BadRequest('No se debe indicar un pedido al crear.')
+            
             # Para habilitar un formulario nuevo debe poder cargarse, al menos, mañana.
             fecha_inicio = ahora.date() + timedelta(days=1)
             fecha_fin = fecha_inicio
@@ -70,19 +75,26 @@ class ServicioPermisosOperacion:
             if pedido_id is None:
                 raise BadRequest('Debe indicar el pedido.')
             pedido = db.session.get(Pedido, pedido_id)
+
             if pedido is None or pedido.borrado_logico:
                 raise NotFound('El pedido no existe.')
+            
             if pedido.id_sector != usuario.sector_id:
                 raise Forbidden('El pedido no pertenece a tu sector.')
+            
             if pedido.estado.nombre.casefold() != 'confirmado':
                 raise Conflict('Solo se pueden gestionar pedidos confirmados.')
+            
             fecha_inicio = self._normalizar_fecha(pedido.fecha_inicio)
             fecha_fin = fecha_inicio
+
         corte = self._fecha_corte(fecha_inicio, horario)
+
         # Sin fecha elegida no bloqueamos el alta: quizás se soliciten días futuros.
         # Al guardar se comprueba la fecha elegida contra la apertura real.
         if operacion != 'crear' and ahora > corte:
             raise Conflict('El horario de corte ya venció para abrir esta operación.')
+        
         permiso = PermisoOperacionPedido(
             token=secrets.token_hex(32), usuario_id=usuario_id,
             operacion=operacion, pedido_id=pedido_id,
@@ -139,40 +151,70 @@ class ServicioPermisosOperacion:
             raise Conflict("El permiso ya fue utilizado o cancelado.")
 
         # Comprobar que todavía no venció.
+        # Obtengo el momento actual.
         ahora = ahora_local()
 
-        vencimiento = permiso.fecha_vencimiento
-
-        if vencimiento.tzinfo is None:
-            vencimiento = vencimiento.replace(tzinfo=ZONA_LOCAL)
-
-        if ahora > vencimiento:
-            raise Conflict("El plazo para realizar la operación ha vencido.")
-
-        # Comprobar el pedido o las fechas.
+        # Compruebo las fechas o el pedido según la operación.
         if operacion == "crear":
 
+            # El permiso de creación no está asociado a fechas fijas.
+            # El usuario selecciona las fechas después de abrir el formulario.
             if (
                 permiso.pedido_id is not None
-                or permiso.fecha_inicio != fecha_inicio
-                or permiso.fecha_fin != fecha_fin
+                or not isinstance(fecha_inicio, date)
+                or not isinstance(fecha_fin, date)
+                or fecha_fin < fecha_inicio
             ):
-                raise Forbidden(
-                    "El permiso no corresponde a las fechas solicitadas."
+                raise BadRequest("El rango de fechas no es válido.")
+
+            # Calculo el horario de corte de la fecha seleccionada.
+            corte = self._fecha_corte(
+                fecha_inicio,
+                self._horario()
+            )
+
+            # Recupero cuándo se abrió el formulario.
+            apertura = permiso.fecha_apertura
+
+            if apertura.tzinfo is None:
+                apertura = apertura.replace(tzinfo=ZONA_LOCAL)
+
+            # El formulario debía haberse abierto antes del corte.
+            if apertura > corte:
+                raise Conflict(
+                    "La fecha solicitada ya estaba cerrada al abrir el formulario."
                 )
+
+            # El vencimiento corresponde a la fecha realmente solicitada.
+            vencimiento = corte + timedelta(minutes=10)
 
         elif operacion in {"modificar", "eliminar"}:
 
+            # Compruebo que el permiso corresponde al pedido.
             if pedido_id is None or permiso.pedido_id != pedido_id:
                 raise Forbidden(
                     "El permiso no corresponde al pedido solicitado."
                 )
 
+            # Para modificar o eliminar, el permiso ya tiene
+            # el vencimiento correcto del pedido.
+            vencimiento = permiso.fecha_vencimiento
+
+            if vencimiento.tzinfo is None:
+                vencimiento = vencimiento.replace(tzinfo=ZONA_LOCAL)
+
         else:
             raise BadRequest("La operación indicada no es válida.")
 
-        return permiso
+        # Compruebo el vencimiento después de calcularlo
+        # según el tipo de operación.
+        if ahora > vencimiento:
+            raise Conflict(
+                "Terminó el período de gracia para guardar los cambios."
+            )
 
+        return permiso
+        
 
     def cancelar_permiso(self, token: str, usuario_id: int) -> None:
         """Cancela un permiso activo propio; llamadas repetidas no alteran su estado."""
