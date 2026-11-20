@@ -237,11 +237,11 @@
     }
 
     async function cargarOpciones() {
-        const [listaSectores, listaComidas, listaMenus] = await Promise.all([
-            listarSectores(),
-            listarTiposComida(),
-            listarMenus(),
-        ]).catch(() => [[], [], []])
+        const [listaSectores, listaComidas, listaMenus] = await Promise.all(
+            [listarSectores(), listarTiposComida(), listarMenus()].map((consulta) =>
+                consulta.catch(() => []),
+            ),
+        )
         sectores.value = listaSectores
         comidas.value = listaComidas
         menus.value = listaMenus
