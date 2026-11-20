@@ -199,19 +199,16 @@ onMounted(cargarCatalogos)
 
       <!-- BOTONES -->
       <div class="acciones-filtros">
-        <button
-            type="submit"
-            class="boton boton-primario"
-            >
-            Buscar
+        <button type="submit" class="boton boton-primario">
+          Buscar
         </button>
 
         <button
-            type="button"
-            class="boton boton-secundario"
-            @click="limpiarFiltros"
-            >
-            Limpiar filtros
+          type="button"
+          class="boton boton-secundario"
+          @click="limpiarFiltros"
+        >
+          Limpiar filtros
         </button>
       </div>
 
@@ -221,18 +218,19 @@ onMounted(cargarCatalogos)
 
 <style scoped>
 .filtros-pedidos {
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
   padding: 24px;
   margin-bottom: 24px;
+  color: var(--texto);
 }
 
 .filtros-pedidos h3 {
   font-size: 18px;
   font-weight: 600;
-  margin-bottom: 20px;
-  color: #1f2937;
+  margin: 0 0 20px;
+  color: var(--texto);
 }
 
 .campos-filtros {
@@ -249,60 +247,56 @@ onMounted(cargarCatalogos)
 
 .campo label {
   font-size: 14px;
-  font-weight: 500;
-  color: #374151;
+  font-weight: 600;
+  color: var(--texto-suave);
 }
 
 .campo input,
 .campo select {
   width: 100%;
+  min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: white;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-chico);
+  background: var(--superficie);
+  color: var(--texto);
+  color-scheme: normal;
+  font: inherit;
   font-size: 14px;
-  color: #1f2937;
+}
+
+/* Ajusta los controles nativos del navegador al tema elegido. */
+:global(:root[data-tema='oscuro']) .campo input,
+:global(:root[data-tema='oscuro']) .campo select {
+  color-scheme: dark;
 }
 
 .campo input:focus,
 .campo select:focus {
   outline: none;
-  border-color: #6366f1;
+  border-color: var(--datos);
+  box-shadow: var(--foco);
 }
 
-.campo select:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.campo input:disabled,
+.campo select:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .acciones-filtros {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 20px;
 }
 
-.acciones-filtros button {
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-
 .mensaje-error {
   margin-top: 12px;
-  color: #dc2626;
+  color: var(--rechazado);
   font-size: 14px;
 }
 
 @media (max-width: 600px) {
-  .acciones-filtros {
-    flex-direction: column;
-  }
-
-  .acciones-filtros button {
-    width: 100%;
-  }
+  .acciones-filtros { flex-direction: column; }
+  .acciones-filtros button { width: 100%; }
 }
 </style>
