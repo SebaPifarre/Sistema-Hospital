@@ -52,14 +52,19 @@ export async function crearPedido(datos) {
  * @returns {Promise<Object>} Permiso temporal y sus fechas de vigencia.
  */
 export async function abrirPermisoPedido(operacion, pedidoId = null) {
-  const { data } = await cliente.post('/requests/operation-permits', {
-    operacion,
-    ...(pedidoId != null ? { pedido_id: pedidoId } : {}),
-  })
+  const { data } = await cliente.post(
+    '/requests/operation-permits',
+    {
+      operacion,
+      ...(pedidoId != null ? { pedido_id: pedidoId } : {}),
+    },
+    {
+      errorCorteLocal: true,
+    }
+  )
 
   return data
 }
-
 
 /**
  * Cancela un permiso temporal cuando el usuario abandona el formulario.

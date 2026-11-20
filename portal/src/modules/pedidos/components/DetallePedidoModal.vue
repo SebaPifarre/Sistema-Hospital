@@ -8,6 +8,11 @@ const props = defineProps({
   pedido: {
     type: Object,
     required: true
+  },
+
+  errorCorte: {
+    type: String,
+    default: ''
   }
 })
 
@@ -313,6 +318,17 @@ function cerrarModal() {
       </div>
 
       <!-- PIE DEL MODAL -->
+      <!-- Error de horario de corte -->
+      <div
+        v-if="errorCorte"
+        class="aviso-corte"
+        role="alert"
+      >
+        <strong>⚠️ Operación no disponible</strong>
+
+        <p>{{ errorCorte }}</p>
+      </div>
+
       <footer class="pie-modal">
 
         <button
@@ -495,6 +511,29 @@ function cerrarModal() {
 
 .boton-volver {
   flex-shrink: 0;
+}
+
+
+.aviso-corte {
+  margin: 16px 24px;
+  padding: 14px 16px;
+
+  border: 1px solid #dc2626;
+  border-left: 4px solid #dc2626;
+  border-radius: 8px;
+
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.aviso-corte strong {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.aviso-corte p {
+  margin: 0;
 }
 
 @media (max-width: 700px) {

@@ -144,9 +144,21 @@ async function manejarError(error) {
     throw errorDelPortal
   }
 
+  // El componente mostrará localmente los errores del horario de corte.
+  // Los demás errores conservan el manejo centralizado.
+  const esErrorDeCorte =
+    status === 409 &&
+    /horario de corte|período de gracia|plazo.*venc|fecha.*cerrad/i.test(detalle)
+
+  if (error.config?.errorCorteLocal && esErrorDeCorte) {
+    throw errorDelPortal
+  }
+
   if (error.config?.sinAviso) throw errorDelPortal
   if (campo) throw errorDelPortal // lo muestra el formulario junto al campo
+
   const avisos = useAvisosStore()
+
   if (status === 0 || status >= 500) {
     if (await avisos.avisarConReintento(detalle)) return cliente.request(error.config)
     throw errorDelPortal

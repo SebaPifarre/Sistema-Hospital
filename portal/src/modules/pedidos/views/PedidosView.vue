@@ -30,6 +30,9 @@ const filtrosActivos = ref({})
 const pedidoDetalle = ref(null)
 const cargandoDetalle = ref(false)
 
+// Error de horario de corte al intentar modificar o eliminar.
+const errorCorteDetalle = ref('')
+
 
 const falloCargaPedidos = ref(false)
 
@@ -225,13 +228,17 @@ async function abrirGenerarPedido() {
 }
 
 
+
 /**
- * Solicita autorización para modificar un pedido y abre
- * el formulario existente con sus datos precargados.
+ * Solicita autorización para modificar un pedido.
+ * Si el horario de corte venció, conserva abierto el detalle
+ * y guarda el mensaje para mostrarlo dentro del modal.
  *
  * @param {Object} pedido - Pedido que se desea modificar.
  */
 async function abrirModificarPedido(pedido) {
+  errorCorteDetalle.value = ''
+
   try {
     const permiso = await abrirPermisoPedido(
       'modificar',
@@ -244,11 +251,18 @@ async function abrirModificarPedido(pedido) {
     pedidoDetalle.value = null
     mostrarModalPedido.value = true
 
-  } catch {
-    // El cliente HTTP centralizado ya informó el error.
+  } catch (error) {
+    if (
+      error.status === 409 &&
+      /horario de corte|período de gracia|plazo.*venc|fecha.*cerrad/i.test(error.detalle)
+    ) {
+      errorCorteDetalle.value =
+        `No se puede modificar el pedido. ${error.detalle}`
+    }
+
+    // Los demás errores los maneja cliente.js.
   }
 }
-
 
 /**
  * Cierra el formulario y limpia los datos de la operación.
@@ -287,8 +301,16 @@ async function abrirEliminarPedido(pedido) {
       relojEliminar.value = Date.now()
     }, 1000)
 
-  } catch {
-    // El cliente HTTP centralizado ya informó el error.
+  } catch(error) {
+    if (
+      error.status === 409 &&
+      /horario de corte|período de gracia|plazo.*venc|fecha.*cerrad/i.test(error.detalle)
+    ) {
+      errorCorteDetalle.value =
+        `No se puede eliminar el pedido. ${error.detalle}`
+    }
+
+    // Los demás errores los maneja cliente.js.
   }
 }
 
@@ -662,11 +684,14 @@ async function pedidoCreado() {
     <DetallePedidoModal
       v-if="pedidoDetalle"
       :pedido="pedidoDetalle"
-      @cerrar="pedidoDetalle = null"
+      :error-corte="errorCorteDetalle"
+      @cerrar="
+        pedidoDetalle = null;
+        errorCorteDetalle = ''
+      "
       @modificar="abrirModificarPedido"
       @eliminar="abrirEliminarPedido"
     />
-
 
     <!-- Confirmación de eliminación lógica -->
     <div
