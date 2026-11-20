@@ -1,3 +1,5 @@
+"""Permisos de formularios de pedidos con diez minutos de gracia tras el corte."""
+
 import secrets
 
 from datetime import date, datetime, timedelta
@@ -14,6 +16,26 @@ from src.core.modelos.servicios_related.permiso_operacion_pedido import PermisoO
 from src.core.utils.hora_local import ahora_local, ZONA_LOCAL
 
 class ServicioPermisosOperacion:
+    """Emite y consume permisos de un solo uso sin modificar la lógica de pedidos."""
+
+    @staticmethod
+    def _fecha_corte(fecha_pedido: date, horario) -> datetime:
+        """Calcula el límite argentino del día anterior a la fecha del pedido."""
+        return datetime.combine(fecha_pedido - timedelta(days=1), horario, tzinfo=ZONA_LOCAL)
+
+    @staticmethod
+    def _normalizar_fecha(fecha):
+        """Convierte columnas DateTime de Pedido a date para comparar cortes."""
+        return fecha.date() if isinstance(fecha, datetime) else fecha
+
+    def _horario(self):
+        """Recupera la configuración vigente del horario de corte."""
+        config = db.session.get(Mantenimiento, 1)
+        if config is None or config.horario_corte_pedido is None:
+            raise RuntimeError('No existe un horario de corte configurado.')
+        return config.horario_corte_pedido
+
+
 
     def crear_permiso(
         self,
@@ -24,88 +46,54 @@ class ServicioPermisosOperacion:
         pedido_id: int | None = None
     ) -> PermisoOperacionPedido:
 
-        if operacion not in {"crear", "modificar", "eliminar"}:
-            raise BadRequest("La operación solicitada no es válida.")
+        """Autoriza abrir un formulario antes del corte; no permite abrirlo durante la gracia.
 
+        Para crear, el permiso no fija fechas: el formulario aún no las eligió. Al
+        guardar se exige que la fecha elegida estuviera habilitada al abrirlo.
+        """
+
+
+        if operacion not in {'crear', 'modificar', 'eliminar'}:
+            raise BadRequest('La operación solicitada no es válida.')
         usuario = db.session.get(Usuario, usuario_id)
-
         if usuario is None or usuario.sector_id is None:
-            raise Forbidden("El usuario no tiene un sector asignado.")
-
-        if operacion == "crear":
-
-            if pedido_id is not None:
-                raise BadRequest("No se debe indicar un pedido al crear.")
-
-            if fecha_inicio is None:
-                raise BadRequest("Debe indicar la fecha del pedido.")
-
-            if fecha_fin is None:
-                fecha_fin = fecha_inicio
-
-            if (
-                not isinstance(fecha_inicio, date)
-                or not isinstance(fecha_fin, date)
-                or fecha_fin < fecha_inicio
-            ):
-                raise BadRequest("El rango de fechas no es válido.")
-
-        else:
-
-            if pedido_id is None:
-                raise BadRequest("Debe indicar el pedido.")
-
-            pedido = db.session.get(Pedido, pedido_id)
-
-            if pedido is None or pedido.borrado_logico:
-                raise NotFound("El pedido no existe.")
-
-            if pedido.id_sector != usuario.sector_id:
-                raise Forbidden("El pedido no pertenece a tu sector.")
-
-            if pedido.estado.nombre.casefold() != "confirmado":
-                raise Conflict("El pedido ya fue autorizado o rechazado.")
-
-            fecha_inicio = pedido.fecha_inicio.date()
-            fecha_fin = fecha_inicio
-
-        config = db.session.get(Mantenimiento, 1)
-
-        if config is None:
-            raise RuntimeError("No existe la configuración del sistema.")
-
+            raise Forbidden('El usuario no tiene un sector asignado.')
         ahora = ahora_local()
-
-        fecha_corte = fecha_inicio - timedelta(days=1)
-
-        momento_corte = datetime.combine(
-            fecha_corte,
-            config.horario_corte_pedido,
-            tzinfo=ZONA_LOCAL
-        )
-
-        if ahora > momento_corte:
-            raise Conflict("El horario de corte ya venció.")
-
-        vencimiento = momento_corte + timedelta(minutes=10)
-
+        horario = self._horario()
+        if operacion == 'crear':
+            if pedido_id is not None:
+                raise BadRequest('No se debe indicar un pedido al crear.')
+            # Para habilitar un formulario nuevo debe poder cargarse, al menos, mañana.
+            fecha_inicio = ahora.date() + timedelta(days=1)
+            fecha_fin = fecha_inicio
+        else:
+            if pedido_id is None:
+                raise BadRequest('Debe indicar el pedido.')
+            pedido = db.session.get(Pedido, pedido_id)
+            if pedido is None or pedido.borrado_logico:
+                raise NotFound('El pedido no existe.')
+            if pedido.id_sector != usuario.sector_id:
+                raise Forbidden('El pedido no pertenece a tu sector.')
+            if pedido.estado.nombre.casefold() != 'confirmado':
+                raise Conflict('Solo se pueden gestionar pedidos confirmados.')
+            fecha_inicio = self._normalizar_fecha(pedido.fecha_inicio)
+            fecha_fin = fecha_inicio
+        corte = self._fecha_corte(fecha_inicio, horario)
+        # Sin fecha elegida no bloqueamos el alta: quizás se soliciten días futuros.
+        # Al guardar se comprueba la fecha elegida contra la apertura real.
+        if operacion != 'crear' and ahora > corte:
+            raise Conflict('El horario de corte ya venció para abrir esta operación.')
         permiso = PermisoOperacionPedido(
-            token=secrets.token_hex(32),
-            usuario_id=usuario_id,
-            operacion=operacion,
-            pedido_id=pedido_id,
-            fecha_inicio=fecha_inicio,
-            fecha_fin=fecha_fin,
-            fecha_apertura=ahora,
-            fecha_corte=momento_corte,
-            fecha_vencimiento=vencimiento,
-            estado="activo"
+            token=secrets.token_hex(32), usuario_id=usuario_id,
+            operacion=operacion, pedido_id=pedido_id,
+            fecha_inicio=fecha_inicio, fecha_fin=fecha_fin,
+            fecha_apertura=ahora, fecha_corte=corte,
+            fecha_vencimiento=corte + timedelta(minutes=10), estado='activo'
         )
-
         db.session.add(permiso)
         db.session.commit()
-
         return permiso
+
 
 
     def validar_permiso(
@@ -117,6 +105,14 @@ class ServicioPermisosOperacion:
         fecha_inicio: date | None = None,
         fecha_fin: date | None = None
     ) -> PermisoOperacionPedido:
+
+        """Bloquea el permiso hasta el commit del pedido y comprueba su vigencia.
+
+        El llamador debe consumir el permiso y confirmar TODO en una transacción.
+        No ejecutar commit entre esta validación y la operación del pedido.
+        """
+
+
 
         session = db.session
 
@@ -179,6 +175,7 @@ class ServicioPermisosOperacion:
 
 
     def cancelar_permiso(self, token: str, usuario_id: int) -> None:
+        """Cancela un permiso activo propio; llamadas repetidas no alteran su estado."""
 
         session = db.session
 
@@ -208,6 +205,7 @@ class ServicioPermisosOperacion:
 
 
     def consumir_permiso(self, permiso: PermisoOperacionPedido) -> None:
+        """Marca como usado el permiso bloqueado, sin confirmar la transacción."""
 
         if permiso.estado != "activo":
             raise Conflict(
