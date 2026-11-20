@@ -1,4 +1,5 @@
 from datetime import date
+from src.core.utils.hora_local import hoy_local
 
 
 '''Validar el cuerpo de POST /api/resident-lunches:
@@ -35,7 +36,7 @@ def _validar_fechas(datos: dict, errores: list[str]) -> tuple[date | None, date 
     else:
         fin = _parsear_fecha(datos.get("fecha_fin"), "La fecha de fin", errores)
 
-    if inicio is not None and inicio < date.today():
+    if inicio is not None and inicio < hoy_local():
         errores.append("No se pueden generar almuerzos para fechas pasadas.")
 
     if inicio is not None and fin is not None and inicio > fin:

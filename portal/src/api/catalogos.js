@@ -1,4 +1,6 @@
 import cliente from '@/api/cliente'
+import { useAuthStore } from '@/stores/auth'
+import { ROLES } from '@/utils/roles'
 
 export async function listarSectores({ incluirInactivos = false } = {}) {
     const { data } = await cliente.get('/sectors', { params: incluirInactivos ? { estado: 'todos' } : {} })
@@ -6,7 +8,11 @@ export async function listarSectores({ incluirInactivos = false } = {}) {
 }
 
 export async function listarTiposComida() {
-    const { data } = await cliente.get('/requests/tipos-comida')
+    const ruta =
+        useAuthStore().usuario?.rol === ROLES.JEFE_SERVICIO
+            ? '/requests/tipos-comida'
+            : '/authorized-meals/tipos-comida'
+    const { data } = await cliente.get(ruta)
     return data // [{ id, nombre }]
 }
 
