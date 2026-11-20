@@ -98,11 +98,12 @@
         return COMIDAS.map((comida) => ({ comida, solicitud: persona.celdas[comida.id] }))
     }
 
-    /** Al cargar: por revisar → las regulares; autorizado → las que ya estaban autorizadas. */
+    /** Al cargar: por revisar y editable → las regulares; si no, las ya autorizadas. */
     function marcarSegunEstado() {
-        const lista = porRevisar.value
-            ? solicitudes.value.filter((s) => !esExcepcion(s))
-            : solicitudes.value.filter((s) => s.estado.toLowerCase() === 'autorizado')
+        const lista =
+            porRevisar.value && pedido.value.editable
+                ? solicitudes.value.filter((s) => !esExcepcion(s))
+                : solicitudes.value.filter((s) => s.estado.toLowerCase() === 'autorizado')
         marcadas.value = new Set(lista.map((s) => s.solicitud_id))
     }
 
@@ -182,9 +183,7 @@
             )
             const cantidad = marcadas.value.size
             avisos.avisar(
-                cantidad
-                    ? `Autorizaste ${cantidad} ${cantidad === 1 ? 'solicitud' : 'solicitudes'} de ${pedido.value.sector}`
-                    : `Dejaste sin efecto el pedido de ${pedido.value.sector}`,
+                `Autorizaste ${cantidad} ${cantidad === 1 ? 'solicitud' : 'solicitudes'} de ${pedido.value.sector}`,
                 'exito',
             )
             router.push({ name: 'autorizaciones', query: { fecha: fechaDelPedido.value } })
@@ -302,6 +301,10 @@
                     </tbody>
                 </table>
             </div>
+
+            <p v-if="excepciones" class="referencia">
+                <span class="sello-e" aria-hidden="true">E</span> Excepción, fuera del cupo
+            </p>
         </section>
 
         <div v-if="pedido.editable" class="barra-accion">
@@ -322,10 +325,10 @@
                 ref="botonAutorizar"
                 type="button"
                 class="boton boton-primario"
-                :disabled="enviando"
+                :disabled="enviando || (porRevisar && marcadas.size === 0)"
                 @click="confirmando = true"
             >
-                {{ marcadas.size ? `Autorizar ${marcadas.size}` : 'Dejar sin efecto' }}
+                Autorizar {{ marcadas.size }}
             </button>
         </div>
 
@@ -501,6 +504,17 @@
     color: var(--texto-suave);
 }
 
+.referencia {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 22px;
+    font-size: 13px;
+    color: var(--texto-suave);
+    border-top: 1px solid var(--borde);
+}
+
 /* ---------- barra de acción, fija abajo ---------- */
 
 .barra-accion {
@@ -573,6 +587,7 @@
 
 @media (max-width: 767px) {
     .atajos,
+    .referencia,
     .barra-accion {
         padding: 12px 16px;
     }

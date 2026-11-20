@@ -115,9 +115,6 @@ def create_app(env='development', static_folder="../../static"):
        if not request.path.startswith("/api/"):
           return None
 
-       if request.path == "/api/configuracion/" and request.method == "GET":
-          return None
-
        if request.method == "OPTIONS":
           return None
        servicio= ConfiguracionesService()

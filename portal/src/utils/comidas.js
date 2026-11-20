@@ -13,6 +13,38 @@ export const COMIDAS = Object.freeze([
 ])
 
 /**
+ * Devuelve las comidas con los horarios recibidos de la configuración.
+ * La API entrega `horarios_comidas` con `nombre`, `horario_inicio` y
+ * `horario_fin`; el resto de la aplicación usa `id`, `desde` y `hasta`.
+ * Si la configuración todavía no cargó, conserva los horarios por defecto.
+ *
+ * @param {{ valores?: { horarios_comidas?: Array } } | null} configuracion
+ * @returns {Array} comidas en el formato que usan los componentes del portal.
+ */
+export function obtenerComidas(configuracion) {
+  const horarios = configuracion?.valores?.horarios_comidas
+  if (!Array.isArray(horarios) || horarios.length === 0) return COMIDAS
+
+  const normalizar = (texto) =>
+    String(texto ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim()
+
+  return COMIDAS.map((comida) => {
+    const horario = horarios.find((item) => normalizar(item.nombre) === normalizar(comida.nombre))
+    if (!horario) return comida
+
+    return {
+      ...comida,
+      desde: horario.horario_inicio ?? horario.desde ?? comida.desde,
+      hasta: horario.horario_fin ?? horario.hasta ?? comida.hasta,
+    }
+  })
+}
+
+/**
  * Pasa una hora "HH:MM" a minutos desde la medianoche.
  *
  * @param {string} hora - hora en formato 24 h, por ejemplo "12:30".

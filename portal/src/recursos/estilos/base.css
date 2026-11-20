@@ -70,6 +70,25 @@
   --sombra-boton: 0 1px 1px rgb(13 42 71 / 20%), 0 4px 10px rgb(13 42 71 / 18%);
   --foco: 0 0 0 3px rgb(22 120 158 / 30%);
 
+  /* barra celeste del hospital y sus textos: no cambian en el modo oscuro (GUIA-CSS.md, sección 3) */
+  --barra-2: #4c9db4;
+  --barra-texto: #0d2a47;
+  --barra-texto-suave: #4a6572;
+  --celeste: #5db2ca;
+
+  /* relleno marino de lo principal o elegido (con texto blanco) y paso actual del kiosco: tampoco cambian */
+  --primario: linear-gradient(180deg, #24496f, #0d2a47);
+  --degrade-hoy: linear-gradient(150deg, #5db2ca, #1e3a5f);
+
+  /* bordes de campos y botones, velo detrás de los diálogos y sombra de los diálogos */
+  --borde-fuerte: #c3d4db;
+  --velo: rgb(9 27 45 / 46%);
+  --sombra-modal: 0 40px 90px -24px rgb(9 27 45 / 50%);
+
+  /* movimiento */
+  --suave: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --resorte: cubic-bezier(0.34, 1.4, 0.64, 1);
+
   /* tipografía */
   --fuente: 'Encode Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -116,6 +135,9 @@
   --sombra: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
   --sombra-boton: 0 1px 1px rgb(0 0 0 / 30%), 0 4px 10px rgb(0 0 0 / 30%);
   --foco: 0 0 0 3px rgb(108 192 221 / 40%);
+
+  --borde-fuerte: #2a4865;
+  --velo: rgb(0 0 0 / 60%);
 
   color-scheme: dark;
 }
@@ -259,6 +281,15 @@ a {
   background: transparent;
   border: 0;
   outline: none;
+}
+
+select {
+  color-scheme: inherit;
+}
+
+option {
+  color: var(--texto);
+  background-color: var(--superficie);
 }
 
 .control input::placeholder {

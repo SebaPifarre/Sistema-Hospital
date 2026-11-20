@@ -4,16 +4,18 @@ from werkzeug.exceptions import Conflict, BadRequest
 from datetime import datetime, time
 def validar_mensaje(mensaje :str):
     """
-    Valida que el mensaje ingresado no se encuentre vacío y cumpla con la longitud máxima permitida.
-
-    Verifica que el texto provisto no sea nulo, no esté compuesto únicamente por 
-    espacios en blanco y no exceda los 255 caracteres.
+    Comprueba que el mensaje no esté vacío ni supere los 255 caracteres.
 
     Args:
-        mensaje (str): Texto del mensaje que se desea validar.
+        mensaje (str): Texto que se validará. Los espacios exteriores no se
+            eliminan; se usan para detectar si el mensaje contiene solo espacios.
+
+    Returns:
+        None: No devuelve valor si el mensaje es válido.
 
     Raises:
-        ValueError: Si el mensaje está vacío, es nulo, solo contiene espacios o supera los 255 caracteres.
+        ValueError: Si el mensaje es falso, contiene solo espacios o supera los
+            255 caracteres.
     """
     if not mensaje or mensaje.strip() == "":
         raise ValueError("El mensaje no puede estar vacío")
@@ -22,16 +24,16 @@ def validar_mensaje(mensaje :str):
 
 def validar_cantidad_pag(paginacion:int):
     """
-    Valida que el valor de paginación se encuentre dentro de un rango permitido.
-
-    Verifica que la cantidad de elementos por página sea estrictamente mayor a cero 
-    y no supere el límite máximo establecido de 100 elementos.
+    Comprueba que la cantidad de elementos por página esté entre 1 y 100.
 
     Args:
-        paginacion (int): Número de elementos por página a validar.
+        paginacion (int): Cantidad de elementos por página.
+
+    Returns:
+        None: No devuelve valor si el número está dentro del rango.
 
     Raises:
-        ValueError: Si el valor de paginación es menor o igual a 0, o mayor a 100.
+        ValueError: Si el número es menor o igual a 0 o mayor que 100.
     """
     if paginacion <= 0 :
         raise ValueError("la paginacion debe ser mayor a 0")
@@ -40,10 +42,25 @@ def validar_cantidad_pag(paginacion:int):
 
 def validar_horarios_comidas(horarios_comidas, ids_validos):
     """
-    Valida que los horarios de las comidas sean correctos.
+    Comprueba IDs, formato, orden y superposición de los horarios de comidas.
 
-    Retorna una lista con los errores encontrados.
-    Si la lista está vacía, los horarios son válidos.
+    Cada horario debe incluir `horario_inicio` y `horario_fin` como textos en
+    formato `HH:MM`; puede incluir `nombre` para los mensajes de error e `id`
+    para identificarlo en el error de superposición. El inicio debe ser anterior
+    al fin y los rangos, ordenados por inicio, no deben superponerse.
+
+    Args:
+        horarios_comidas (dict): Mapa de ID de comida a diccionario de horario.
+        ids_validos (Iterable): IDs de comida esperados. Deben coincidir
+            exactamente con las claves de `horarios_comidas`.
+
+    Returns:
+        None: No devuelve valor si todos los horarios son válidos.
+
+    Raises:
+        ValueError: Si los IDs no coinciden, falta una hora, una hora no tiene
+            el formato esperado, el inicio no precede al fin o dos horarios se
+            superponen.
     """
 
     if set(horarios_comidas.keys()) != set(ids_validos):
@@ -90,16 +107,18 @@ def validar_horarios_comidas(horarios_comidas, ids_validos):
 
 def validar_hora_cierre(hora_cierre):
     """
-    Valida que la hora de cierre sea correcta.
-
-    Verifica que la hora de cierre no esté vacía, tenga el formato correcto y 
-    sea una hora válida.
+    Comprueba que la hora de cierre esté entre las 14:00 y las 21:00 inclusive.
 
     Args:
-        hora_cierre (str): Hora de cierre a validar en formato "HH:MM".
+        hora_cierre (str): Hora de cierre esperada en formato `HH:MM`.
+
+    Returns:
+        None: No devuelve valor si la hora es válida.
 
     Raises:
-        ValueError: Si la hora de cierre está vacía, tiene un formato incorrecto o no es válida.
+        ValueError: Si la hora está vacía, sus componentes no se pueden
+            convertir a números, no representan una hora válida o queda fuera
+            del rango permitido.
     """
     if not hora_cierre:
          raise ValueError("La hora de cierre no puede estar vacía.")

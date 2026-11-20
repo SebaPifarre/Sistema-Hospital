@@ -18,24 +18,28 @@ logger = logging.getLogger(__name__)
 @bp.get('/')
 @login_requerido
 def pagina_principal():
-    """Renderiza la vista principal de configuraciones del sistema.
+    """Muestra el formulario con la configuración actual del sistema.
 
-    Consulta los servicios de mantenimiento y paginación para obtener el estado 
-    actual de la plataforma (si el modo mantenimiento está activo, su mensaje 
-    asociado y la cantidad de elementos a mostrar por página) y compila estos 
-    datos para presentarlos en la plantilla de administración.
+    Requiere una sesión autenticada y carga mantenimiento, paginación y horarios
+    de comidas para `configuraciones/index.html`.
 
     Args:
-        None (requiere sesión autenticada mediante el decorador @login_requerido).
+        Ninguno.
 
     Returns:
-         HTML renderizado de la plantilla 'configuraciones/index.html' 
-        con el diccionario 'datos' cargado con los valores del sistema.
+        flask.Response: HTML de `configuraciones/index.html` con la configuración
+        actual en el contexto `datos`.
     """
 
     return render_template("configuraciones/index.html", datos=_datos_configuracion_formulario())
  
 def _datos_configuracion_formulario():
+    """Arma los valores iniciales del formulario y superpone los recibidos por POST.
+
+    Returns:
+        dict: Estado de mantenimiento, mensaje, horarios de corte y comidas,
+        límite de paginación.
+    """
     mantenimiento = servicio.obtener_config()
     paginacion = servicio.obtener_paginacion()
     horarios = servicio.obtener_horarios_comidas()
@@ -77,14 +81,22 @@ def _datos_configuracion_formulario():
 @login_requerido
 def actualizar_config():
     """
-        Actualiza la configuración general del sistema.
-    
-        Recibe un form con los nuevos parámetros para el modo mantenimiento 
-        (estado de activación y mensaje) y el límite de elementos por página, 
-        validando la información y aplicando los cambios en los servicios correspondientes.
-    
-        Returns:
-            Response: redirige a la pagina principal donde se carga de nuevo la pagina configuraciones con los valores actualizados
+    Valida y guarda la configuración enviada por el formulario.
+
+    Actualiza el estado y mensaje de mantenimiento, el horario de corte, los
+    horarios de comidas y el límite de elementos por página. Requiere una sesión
+    autenticada.
+
+    Args:
+        Ninguno. Los valores se reciben desde `request.form`.
+
+    Returns:
+        flask.Response: Redirección a `configuracion.pagina_principal` tras
+        guardar los cambios.
+
+    Raises:
+        ValueError: Si el mensaje, la paginación, los horarios o el horario de
+        corte no pasan la validación.
     """
     datos = request.form.to_dict()
     paginacion = int(datos['elementos_por_pagina'])
@@ -121,13 +133,14 @@ def actualizar_config():
 @bp.errorhandler(ValueError) 
 def error_inesperado(error):
    """
-       Manejador de excepciones para errores de validación de datos .
-   
-       Args:
-            Excepción capturada con el detalle del error.
-   
-       Returns:
-           Response: mensaje flash con el mensaje de error
+   Convierte `ValueError` en un aviso y vuelve a mostrar el formulario.
+
+   Args:
+       error (ValueError): Excepción con el mensaje de validación.
+
+   Returns:
+       flask.Response: HTML del formulario con un aviso flash y los datos
+       actuales del formulario.
    """ 
    flash(f"error : {str(error)}", "error")
    return render_template("configuraciones/index.html", datos=_datos_configuracion_formulario())
@@ -135,13 +148,13 @@ def error_inesperado(error):
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
     """
-        Manejador de excepciones para errores relacionados con la base de datos 
-    
-        Args:
-             Excepción de base de datos capturada.
-    
-        Returns:
-            Response: mensaje flash con el mensaje de error
+    Muestra un aviso para errores SQLAlchemy y redirige al inicio.
+
+    Args:
+        error (SQLAlchemyError): Error relacionado con la base de datos.
+
+    Returns:
+        flask.Response: Redirección a `home` después de agregar un aviso flash.
     """
     flash(f"error en la base de datos : {str(error)}", "error")
     return redirect(url_for("home"))
@@ -149,13 +162,13 @@ def error_bbdd(error):
 @bp.errorhandler(Exception) 
 def error_interno(error): 
     """
-        Manejador global de excepciones para cualquier error inesperado en el sistema.
-    
-        Args:
-            Excepción general capturada.
-    
-        Returns:
-            Response: mensaje flash con el mensaje de erro
+    Muestra un aviso para excepciones no manejadas y redirige al inicio.
+
+    Args:
+        error (Exception): Excepción capturada.
+
+    Returns:
+        flask.Response: Redirección a `home` después de agregar un aviso flash.
    """
     flash(f"error interno : {str(error)}", "error")
     return redirect(url_for("home"))

@@ -189,10 +189,23 @@ def normalizar(texto):
 
 
 def validar_formato(formato, fecha_desde, fecha_hasta):
-    """
-    Valida el formato de salida solicitado para una consulta.
+    """Normaliza y valida el formato de salida de una consulta.
 
-    Acepta JSON (por defecto) o CSV.
+    Si `formato` está vacío, usa `json`. Para `csv` exige que se indiquen ambos
+    extremos del rango; no valida aquí el contenido ni el orden de las fechas.
+
+    Args:
+        formato (str | None): Formato solicitado (`json` o `csv`), sin distinguir
+            mayúsculas.
+        fecha_desde (str | None): Inicio del rango, requerido para CSV.
+        fecha_hasta (str | None): Fin del rango, requerido para CSV.
+
+    Returns:
+        str: Formato normalizado en minúsculas.
+
+    Raises:
+        ValueError: Si el formato no es `json` ni `csv`, o si se solicita CSV
+            sin ambas fechas.
     """
     formato = (formato or "json").lower()
 

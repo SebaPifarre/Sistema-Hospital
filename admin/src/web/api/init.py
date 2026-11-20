@@ -12,6 +12,7 @@ from src.web.api.consultas_comidas import bp as consultas_comidas
 from src.web.api.solicitudes_comidas import bp as solicitudes_comidas
 from src.web.api.api_fechas_autorizacion import bp as fechas_autorizacion
 from src.web.api.almuerzos_residentes_api import bp as almuerzos_residentes
+from src.web.api.configuraciones import bp as configuraciones
 from werkzeug.exceptions import HTTPException, NotFound, Unauthorized, Forbidden # import not found/unauthorized/forbidden porque sino lo toma el error handler global (que tiene handler propio para esos codigos), y te muestra la pag de error
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ api_bp.register_blueprint(solicitudes_comidas)
 api_bp.register_blueprint(entregas)
 api_bp.register_blueprint(fechas_autorizacion)
 api_bp.register_blueprint(almuerzos_residentes)
+api_bp.register_blueprint(configuraciones)
 
 @api_bp.get("/health")
 def health():

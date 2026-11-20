@@ -11,9 +11,11 @@
         exportarTotalesPorSector,
         listarFechasConPedidos,
         listarPedidos,
+        listarTodosLosPedidos,
     } from '../servicio'
     import { listarMenus, listarSectores, listarTiposComida } from '@/api/catalogos'
     import { useAvisosStore } from '@/stores/avisos'
+    import { esExcepcion } from '../estados'
     import {
         fechaConPedidos,
         fechaLarga,
@@ -87,13 +89,39 @@
     })
 
     const pedidos = ref([])
+    const pedidosDelDia = ref([])
     const pagina = ref(1)
     const totalPaginas = ref(1)
     const cargando = ref(true)
     const errorCarga = ref(false)
 
+    const coincide = computed(() => {
+        const { tipo_comida, tipo_menu, condicion } = filtros.value
+        const nombre = (lista, id) =>
+            lista.find((item) => item.id === id)?.nombre.trim().toLowerCase()
+        const comida = nombre(comidas.value, tipo_comida)
+        const menu = nombre(menus.value, tipo_menu)
+        return (s) =>
+            (!comida || s.tipo_comida.trim().toLowerCase() === comida) &&
+            (!menu || s.tipo_menu.trim().toLowerCase() === menu) &&
+            (!condicion ||
+                (condicion === 'excepcion'
+                    ? esExcepcion(s)
+                    : s.tipo_solicitud.trim().toLowerCase() === 'regular'))
+    })
+
+    function soloLoFiltrado(lista) {
+        return lista.map((pedido) => ({
+            ...pedido,
+            solicitudes: pedido.solicitudes.filter(coincide.value),
+        }))
+    }
+
+    const visibles = computed(() => soloLoFiltrado(pedidos.value))
+    const visiblesDelDia = computed(() => soloLoFiltrado(pedidosDelDia.value))
+
     const pedidosOrdenados = computed(() =>
-        [...pedidos.value].sort(
+        [...visibles.value].sort(
             (a, b) =>
                 ORDEN_ESTADO[a.estado.toLowerCase()] - ORDEN_ESTADO[b.estado.toLowerCase()] ||
                 a.sector.localeCompare(b.sector),
@@ -116,37 +144,24 @@
         }
     }
 
-    async function pedidosDeLaSemana() {
-        const consulta = {
-            fecha_inicio: inicioDeSemana(fecha.value),
-            fecha_fin: finDeSemana(fecha.value),
-            ...filtros.value,
-        }
-        const primera = await listarPedidos({ ...consulta, pagina: 1 })
-        const resto = await Promise.all(
-            Array.from({ length: Math.max(primera.total_paginas - 1, 0) }, (_, i) =>
-                listarPedidos({ ...consulta, pagina: i + 2 }),
-            ),
-        )
-        return [primera, ...resto].flatMap((respuesta) => respuesta.pedidos)
-    }
-
     async function cargarPedidos() {
         cargando.value = true
         errorCarga.value = false
         try {
             if (modo.value === 'semana') {
-                pedidos.value = await pedidosDeLaSemana()
+                pedidos.value = await listarTodosLosPedidos({
+                    fecha_inicio: inicioDeSemana(fecha.value),
+                    fecha_fin: finDeSemana(fecha.value),
+                    ...filtros.value,
+                })
                 return
             }
-            const respuesta = await listarPedidos({
-                fecha_inicio: fecha.value,
-                fecha_fin: fecha.value,
-                pagina: pagina.value,
-                ...filtros.value,
-            })
-            pedidos.value = respuesta.pedidos
+            const consulta = { fecha_inicio: fecha.value, fecha_fin: fecha.value, ...filtros.value }
+            const respuesta = await listarPedidos({ ...consulta, pagina: pagina.value })
             totalPaginas.value = Math.max(respuesta.total_paginas, 1)
+            pedidosDelDia.value =
+                totalPaginas.value > 1 ? await listarTodosLosPedidos(consulta) : respuesta.pedidos
+            pedidos.value = respuesta.pedidos
         } catch {
             // el aviso ya lo muestra el cliente; acá queda el botón para reintentar
             errorCarga.value = true
@@ -409,7 +424,7 @@
 
         <MatrizSemana
             v-else-if="modo === 'semana'"
-            :pedidos="pedidos"
+            :pedidos="visibles"
             :dias="diasDeLaSemana"
             :conteos="conteos"
             :seleccionada="fecha"
@@ -417,7 +432,7 @@
         />
 
         <template v-else>
-            <ListaDelDia :pedidos="pedidosOrdenados" @abrir="abrir" />
+            <ListaDelDia :pedidos="pedidosOrdenados" :del-dia="visiblesDelDia" @abrir="abrir" />
 
             <nav v-if="totalPaginas > 1" class="paginador" aria-label="Páginas">
                 <button
