@@ -5,6 +5,15 @@ export async function listarCuposPorSector(filtros = {}){
     return data
 }
 
+/**
+ * Obtiene los cupos correspondientes al sector
+ * del Jefe de Servicio autenticado.
+ */
+export async function obtenerCuposDelSector() {
+    const { data } = await cliente.get('/quotas/')
+    return data.data
+}
+
 export async function crearCupo(cupo) {
     const { data } = await cliente.post('/quotas', cupo)
     return data.data
