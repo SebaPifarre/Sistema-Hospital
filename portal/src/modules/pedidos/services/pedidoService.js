@@ -93,6 +93,7 @@ export async function cancelarPermisoPedido(token) {
 export async function crearPedidoConPermiso(datos, token) {
   const { data } = await cliente.post('/requests', datos, {
     headers: { 'X-Pedido-Permiso': token },
+    conflictoPedidoLocal: true,
   })
 
   return data
@@ -130,6 +131,5 @@ export async function eliminarPedido(id, token) {
     headers: { 'X-Pedido-Permiso': token },
   })
 }
-
 
 

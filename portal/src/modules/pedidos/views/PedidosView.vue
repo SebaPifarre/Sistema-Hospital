@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.vue'
 import { useUsuario } from '@/stores/useUsuario'
@@ -41,6 +41,7 @@ const mostrarModalPedido = ref(false) // rep los filtros que el user ya aplicó.
 // Permiso y datos del formulario de creación/modificación.
 const permisoFormulario = ref(null)
 const pedidoEditar = ref(null)
+const errorEditarExistente = ref('')
 
 // Permiso y datos de la eliminación.
 const permisoEliminar = ref(null)
@@ -216,6 +217,7 @@ function obtenerEstado(pedido) {
  * para generar pedidos.
  */
 async function abrirGenerarPedido() {
+  errorEditarExistente.value = ''
   try {
     permisoFormulario.value = await abrirPermisoPedido('crear')
 
@@ -261,6 +263,32 @@ async function abrirModificarPedido(pedido) {
     }
 
     // Los demás errores los maneja cliente.js.
+  }
+}
+
+/**
+ * Abre la edición de un pedido cuya fecha ya estaba ocupada.
+ * Reutiliza el detalle, el permiso y el formulario de modificación existentes.
+ */
+async function editarPedidoExistente(pedidoId) {
+  errorEditarExistente.value = ''
+
+  try {
+    const pedido = await obtenerPedidoPorId(pedidoId)
+    const permiso = await abrirPermisoPedido('modificar', pedidoId)
+
+    // Desmontar creación para cancelar su permiso y volver a montar el formulario
+    // con los datos del pedido existente (precargarPedido se ejecuta onMounted).
+    mostrarModalPedido.value = false
+    await nextTick()
+    pedidoEditar.value = pedido
+    permisoFormulario.value = permiso
+    mostrarModalPedido.value = true
+  } catch (error) {
+    // El interceptor ya muestra los errores generales; el corte se presenta acá.
+    if (error?.status === 409 && /horario de corte|período de gracia|plazo.*venc|fecha.*cerrad/i.test(error.detalle ?? '')) {
+      errorEditarExistente.value = error.detalle
+    }
   }
 }
 
@@ -677,6 +705,8 @@ async function pedidoCreado() {
       v-if="mostrarModalPedido"
       :permiso="permisoFormulario"
       :pedido-editar="pedidoEditar"
+      :error-editar-existente="errorEditarExistente"
+      @editar-existente="editarPedidoExistente"
       @cerrar="cerrarFormulario"
       @creado="pedidoCreado"
       />

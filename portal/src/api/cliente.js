@@ -117,7 +117,10 @@ async function manejarError(error) {
   const erroresPorPersona = Array.isArray(error.response?.data?.errores_por_persona)
     ? error.response.data.errores_por_persona
     : null
-  const errorDelPortal = { status, detalle, campo, codigo, errores, erroresPorPersona }
+  const conflictos = Array.isArray(error.response?.data?.conflictos)
+    ? error.response.data.conflictos
+    : null
+  const errorDelPortal = { status, detalle, campo, codigo, errores, erroresPorPersona, conflictos }
 
   if (status === 503 && codigo === 'maintenance_mode') {
     // Cuando /auth/me falla dentro del guard, el guard decide la ruta de destino.
@@ -151,6 +154,11 @@ async function manejarError(error) {
     /horario de corte|período de gracia|plazo.*venc|fecha.*cerrad/i.test(detalle)
 
   if (error.config?.errorCorteLocal && esErrorDeCorte) {
+    throw errorDelPortal
+  }
+
+  // El formulario ofrece abrir cada pedido existente: no duplicar el error en un aviso global.
+  if (error.config?.conflictoPedidoLocal && status === 409 && codigo === 'PEDIDOS_EXISTENTES') {
     throw errorDelPortal
   }
 

@@ -30,11 +30,15 @@ const props = defineProps({
   pedidoEditar: {
     type: Object,
     default: null
+  },
+  errorEditarExistente: {
+    type: String,
+    default: ''
   }
 })
 
 // Comunicación con PedidosView.vue
-const emit = defineEmits(['cerrar', 'creado'])
+const emit = defineEmits(['cerrar', 'creado', 'editar-existente'])
 
 const {
   valores,
@@ -97,6 +101,9 @@ const {
   marcarConsumido
 } = usePermisoPedido(props.permiso, fechaInicio)
 
+
+// Conflictos devueltos por Flask: fecha y ID de cada pedido que ya existe.
+const pedidosExistentes = ref([])
 
 const mostrarDetalle = ref(false)
 /** Cuenta las personas seleccionadas para cada tipo de comida en la vista previa. */
@@ -246,8 +253,14 @@ const mesesCalendario = computed(() => {
 /** Limpia las exclusiones y pliega el calendario cuando cambian el rango o la periodicidad. */
 watch([fechaInicio, fechaFin, periodicidad], () => {
   fechasExcluidas.value = []
+  pedidosExistentes.value = []
   mostrarCalendario.value = false
 })
+
+// Los conflictos anteriores dejan de corresponder si se excluye/incluye otro día.
+watch(fechasExcluidas, () => {
+  pedidosExistentes.value = []
+}, { deep: true })
 
 // Cupos asignados al sector del Jefe de Servicio.
 const cupos = ref([])
@@ -651,6 +664,8 @@ async function confirmarPedido() {
       return
     }
 
+  pedidosExistentes.value = []
+
   try {
     /** Envía los datos validados con el permiso temporal para crear o modificar el pedido. */
     const enviado = await enviar(async () => {
@@ -677,8 +692,11 @@ async function confirmarPedido() {
     }
 
   } catch (err) {
-    // El interceptor HTTP ya mostró el error general.
-    // No cerramos el modal si el pedido no se creó.
+    // Un conflicto de fechas se muestra dentro del formulario con enlaces a los pedidos.
+    if (!props.pedidoEditar && err?.status === 409 && err?.codigo === 'PEDIDOS_EXISTENTES') {
+      pedidosExistentes.value = err.conflictos ?? []
+    }
+    // Los demás errores los continúa manejando el cliente HTTP centralizado.
   }
 }
 
@@ -835,6 +853,20 @@ onUnmounted(() => {
         vencido cuando abriste el formulario.
 
         Seleccioná otra fecha disponible.
+      </div>
+
+      <!-- Pedidos ya registrados: nunca se creó parcialmente el rango solicitado. -->
+      <div v-if="pedidosExistentes.length" class="error-creacion" role="alert">
+        <strong>Ya existen pedidos para algunas fechas</strong>
+        <p>No se registró ningún pedido nuevo. Podés abrir uno existente para editarlo.</p>
+        <div v-for="conflicto in pedidosExistentes" :key="`${conflicto.fecha}-${conflicto.request_id}`" class="pedido-existente">
+          <span>{{ mostrarFecha(conflicto.fecha) }} · Pedido #{{ conflicto.request_id }}</span>
+          <button type="button" class="boton boton-secundario" :disabled="creandoPedido"
+            @click="emit('editar-existente', conflicto.request_id)">
+            Editar pedido
+          </button>
+        </div>
+        <p v-if="errorEditarExistente" role="alert">{{ errorEditarExistente }}</p>
       </div>
 
       <!-- Formulario -->
@@ -2010,9 +2042,15 @@ onUnmounted(() => {
 
 
 .error-creacion {
-  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  padding: 22px 24px;
+  margin-bottom: 28px;
 
   border: 1px solid var(--rechazado);
+  border-left: 4px solid var(--rechazado);
   border-radius: var(--radio-chico);
 
   background: var(--rechazado-fondo);
@@ -2022,6 +2060,37 @@ onUnmounted(() => {
   line-height: 1.5;
 }
 
+/* Título del mensaje */
+.error-creacion strong {
+  display: block;
+  font-weight: 700;
+}
+
+/* Descripción */
+.error-creacion p {
+  margin: 0;
+}
+
+/* Fecha ocupada y botón de edición */
+.pedido-existente {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 16px;
+  padding: 12px 0;
+}
+
+/* Separación entre varias fechas ocupadas */
+.pedido-existente + .pedido-existente {
+  border-top: 1px solid var(--rechazado);
+}
+
+/* Evita que el botón se comprima */
+.pedido-existente .boton {
+  flex-shrink: 0;
+}
 
 /* Advertencias relacionadas con el horario de corte. */
 .aviso-corte {
