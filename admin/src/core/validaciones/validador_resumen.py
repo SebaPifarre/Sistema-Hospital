@@ -3,16 +3,17 @@ from src.core.servicios.resumen_service import ResumenService
 resumen_service = ResumenService()
 def es_fecha_valida(fecha_str):
     """
-    Valida que una cadena de texto represente una fecha con el formato correcto ('YYYY-MM-DD').
-
-    Verifica que la cadena no sea nula o vacía e intenta realizar el parseo 
-    mediante el formato de fecha esperado.
+    Comprueba que el texto represente una fecha válida con formato `AAAA-MM-DD`.
 
     Args:
-        fecha_str (str): Cadena de texto que contiene la fecha a validar.
+        fecha_str (str): Fecha que se validará.
+
+    Returns:
+        None: No devuelve valor si la fecha es válida.
 
     Raises:
-        ValueError: Si la cadena está vacía, es nula o no cumple con el formato 'YYYY-MM-DD'.
+        ValueError: Si el valor está vacío o no representa una fecha válida con
+            el formato esperado.
     """
     
     if not fecha_str:
@@ -25,22 +26,29 @@ def es_fecha_valida(fecha_str):
 
 def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu, condicion,sector):
     """
-    Valida el conjunto completo de parámetros requeridos para la generación de resúmenes.
+    Valida el rango de fechas, el agrupamiento y los filtros de catálogo del resumen.
 
-    Comprueba la validez y coherencia temporal del rango de fechas (desde y hasta), 
-    así como también que el criterio de agrupación y el tipo de comida especificados 
-    se encuentren dentro de las opciones permitidas por el sistema.
+    Las fechas son opcionales, pero deben proporcionarse juntas. Si se indican,
+    deben tener formato `AAAA-MM-DD` y la fecha inicial no puede ser posterior a
+    la final.
 
     Args:
-        fecha_desde (str): Fecha de inicio del rango en formato 'YYYY-MM-DD'.
-        fecha_hasta (str): Fecha de fin del rango en formato 'YYYY-MM-DD'.
-        tipo_comida (str | None): Tipo de comida opcional a filtrar.
-        agrupar_por (str): Criterio de agrupación seleccionado.
-        condicion (str | None): Condición específica para filtrar las solicitudes.
+        fecha_desde (str | None): Inicio del rango de retiro.
+        fecha_hasta (str | None): Fin del rango de retiro.
+        tipo_comida (int | str | None): ID o nombre del tipo de comida.
+        agrupar_por (str): Criterio: `dia`, `semana`, `mes`, `sector`,
+            `tipo_comida` o `tipo_solicitud`.
+        tipo_menu (int | str | None): ID o nombre del menú.
+        condicion (str | None): Condición recibida por la función.
+        sector (int | str | None): ID o nombre del sector.
+
+    Returns:
+        None: No devuelve valor si los parámetros validados son correctos.
+
     Raises:
-        ValueError: Si alguna de las fechas es inválida, si el rango es incoherente 
-        (fecha_desde posterior a fecha_hasta), o si el criterio de agrupación 
-        o tipo de comida no están permitidos.
+        ValueError: Si una fecha no es válida, falta uno de los extremos, el rango
+            está invertido, el criterio de agrupación no está permitido, o el tipo
+            de comida, menú o sector no existe.
     """
     
     if fecha_desde:
@@ -56,6 +64,7 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
             raise ValueError("El rango de fecha ingresado es incoherente.")
     
     opciones_agrupacion_validas = ['dia', 'semana', 'mes', 'sector', 'tipo_comida', 'tipo_solicitud']
+    opciones_condicion_validas = ['regulares', 'excepciones','residentes' ,'todas']
     if agrupar_por not in opciones_agrupacion_validas:
         raise ValueError(f"Parámetro para agrupar invalido, Opciones permitidas: {opciones_agrupacion_validas}")
     if (tipo_comida and not resumen_service.existe_comida(tipo_comida) ):
@@ -64,3 +73,5 @@ def validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_m
         raise ValueError(f"El sector ingresado no existe o no es valido");
     if (tipo_menu and not resumen_service.existe_menu(tipo_menu)):
         raise ValueError(f"El menu ingresado no existe o no es valido");
+    if condicion not in opciones_condicion_validas:
+         raise ValueError(f"La condicion de la solicitud no es valida")
