@@ -173,9 +173,9 @@ class ConfiguracionesService:
          if (not config):
               raise ValueError("No se encontro ninguna configuracion en el sistema")
          ahora = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires"))
-         mañana = (ahora + timedelta(days=1)).date()
+         fecha_corte = fecha_pedido - timedelta(days=1)
 
-         momento_corte = datetime.combine(mañana, config.horario_corte_pedido, ahora)
+         momento_corte = datetime.combine(fecha_corte, config.horario_corte_pedido, tzinfo=ZoneInfo("America/Argentina/Buenos_Aires"))
 
          return ahora <= momento_corte
          
