@@ -25,6 +25,8 @@ const emit = defineEmits(['ver', 'editar', 'eliminar'])
 </template>
 
 <style scoped>
+.total-personal { color: var(--texto-suave); }
+
 .listado-personal {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
