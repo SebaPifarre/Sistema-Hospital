@@ -29,7 +29,7 @@ export const useKioscoStore = defineStore('kiosco', () => {
 
   const configuracion = useConfiguracionStore()
 
-  // las cuatro comidas con los horarios que configuró el Servicio de Alimentación (GET /configuracion/);
+  // las cuatro comidas con los horarios que configuró el Servicio de Alimentación (GET /configuration);
   // si todavía no llegaron, los de utils/comidas
   const horarios = computed(() => obtenerComidas(configuracion))
   const enCurso = computed(() => comidaEnCurso(ahora.value, horarios.value))

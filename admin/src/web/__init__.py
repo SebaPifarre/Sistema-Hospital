@@ -1,4 +1,4 @@
-from flask import Flask, flash, session, request
+from flask import Flask
 from flask import render_template
 from flask_session import Session
 from flask_cors import CORS
@@ -7,7 +7,7 @@ from src.core import database
 from src.web.controllers.usuarios import bp as usuarios_bp
 from src.core.database import db, reset_db
 from sqlalchemy.exc import ProgrammingError
-from src.web.controllers.auth import auth_bp, login_requerido, es_admin
+from src.web.controllers.auth import auth_bp, login_requerido
 from src.config import config
 from src.core.logs import configurar_logs
 import logging
@@ -22,8 +22,6 @@ from src.web.controllers.sectores import bp as sectores_bp
 from src.web.controllers.personal import bp as personal_bp
 from src.web.controllers.menus import bp as menus_bp
 from src.web.controllers.configuraciones import bp as config_bp
-from src.core.servicios.service_configuraciones import ConfiguracionesService
-from src.core.servicios.servicio_usuarios import servicio_usuarios
 
 def create_app(env='development', static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
@@ -84,47 +82,6 @@ def create_app(env='development', static_folder="../../static"):
 
 
 
-    @app.before_request
-    def verificar_mantenimiento():
-         #Dejar pasar los archivos estáticos (CSS, JS, imágenes) 
-        if request.endpoint and 'static' in request.endpoint:
-            return None
-        # La API responde con JSON desde controlar_mantenimiento(); no devolver HTML aquÃ­.
-        if request.path.startswith("/api/"):
-            return None
-        servicio = ConfiguracionesService()
-        config = servicio.obtener_config()
-        
-        if config.mantenimiento_activo:
-           if request.endpoint in ['auth.login', 'auth.authenticate']:   # authenticate tambien, si no el admin no puede iniciar sesion
-             return None    
-       #Permitir navegar a los administradores logueados para que puedan apagar el mantenimiento
-           usuario_id = session.get('user_id')
-           usuario = servicio_usuarios.obtener_usuario_id(usuario_id) if usuario_id else None
-           if usuario and not usuario.borrado_logico and es_admin(usuario):
-             return None 
-           return render_template("mantenimiento.html", mensaje=config.mensaje_mantenimiento), 503
-
     logger.info("Aplicacion iniciada (entorno=%s)", env)
 
-    from flask import request, jsonify
-
-    @app.before_request
-    def controlar_mantenimiento():
-
-       if not request.path.startswith("/api/"):
-          return None
-
-       if request.method == "OPTIONS":
-          return None
-       servicio= ConfiguracionesService()
-       configuracion = servicio.obtener_config()
-
-       if configuracion.mantenimiento_activo:
-          return jsonify({
-             "error": "maintenance_mode",
-             "mensaje": configuracion.mensaje_mantenimiento
-          }), 503
-
-       return None
     return app

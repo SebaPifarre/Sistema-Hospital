@@ -10,6 +10,7 @@
  */
 import { START_LOCATION } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useConfiguracionStore } from '@/stores/configuracion'
 
 /**
  * Indica si la navegación no la pidió el usuario actual: llega con las flechas del
@@ -52,17 +53,27 @@ function navegacionHeredada(destino, origen) {
 export function protegerRutas(router) {
   router.beforeEach(async (destino, origen) => {
     const auth = useAuthStore()
+    const configuracion = useConfiguracionStore()
+
+    // Consultar el modo mantenimiento antes de solicitar una sesión.
+    if (destino.name !== 'mantenimiento') {
+      try {
+        await configuracion.cargar({ actualizar: true })
+        if (configuracion.valores?.mantenimiento_activo) {
+          return {
+            name: 'mantenimiento',
+            query: { mensaje: configuracion.valores.mensaje_mantenimiento },
+          }
+        }
+      } catch {
+        // Si no se obtiene la configuración, continúa el flujo normal de sesión.
+      }
+    }
 
     if (!auth.logueado && !destino.meta.publica) {
       try {
         await auth.cargarUsuario()
-      } catch(error) {
-        if (error?.codigo === 'maintenance_mode') {
-          return {
-            name: 'mantenimiento',
-            query: { mensaje: error.detalle },
-          }
-        }
+      } catch {
         return { name: 'login', query: { volver: destino.fullPath } }
       }
     }

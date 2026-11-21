@@ -1,10 +1,8 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify
 from src.core.servicios.service_configuraciones import ConfiguracionesService
-from src.core.validaciones.validador_config import validar_cantidad_pag, validar_mensaje
 from sqlalchemy.exc import SQLAlchemyError
-from src.web.api.auth import requiere_permiso_api
-# Es buena práctica ponerle el prefijo /api para no chocar con las rutas web
-bp = Blueprint("api_configuracion", __name__, url_prefix="/configuracion")
+# Endpoint público para que el portal consulte mantenimiento antes del login.
+bp = Blueprint("api_configuracion", __name__, url_prefix="/configuration")
 
 servicio = ConfiguracionesService()
 

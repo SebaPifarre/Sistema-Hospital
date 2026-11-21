@@ -10,10 +10,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useConfiguracionStore } from '@/stores/configuracion'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const configuracion = useConfiguracionStore()
 /** Evita iniciar otra comprobación mientras una petición anterior sigue pendiente. */
 const comprobando = ref(false)
 /** Identificador del temporizador que repite la comprobación cada 15 segundos. */
@@ -42,12 +44,25 @@ async function comprobarDisponibilidad() {
 
   comprobando.value = true
   try {
-    await auth.cargarUsuario()
-    await router.replace({ name: 'inicio' })
-  } catch (error) {
-    if (error?.status === 401) {
-      await router.replace({ name: 'login' })
+    await configuracion.cargar({ actualizar: true })
+    if (configuracion.valores?.mantenimiento_activo) {
+      if (configuracion.valores.mensaje_mantenimiento !== route.query.mensaje) {
+        await router.replace({
+          name: 'mantenimiento',
+          query: { mensaje: configuracion.valores.mensaje_mantenimiento },
+        })
+      }
+      return
     }
+
+    try {
+      await auth.cargarUsuario()
+      await router.replace({ name: 'inicio' })
+    } catch (error) {
+      if (error?.status === 401) await router.replace({ name: 'login' })
+    }
+  } catch (error) {
+    // Ante un fallo de red se conserva la pantalla y se reintenta luego.
   } finally {
     comprobando.value = false
   }

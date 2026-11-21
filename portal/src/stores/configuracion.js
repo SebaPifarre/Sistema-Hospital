@@ -7,7 +7,7 @@ let cargaEnCurso = null
 /**
  * Configuración general del portal.
  *
- * Conserva en memoria los valores obtenidos de GET /configuracion/. El primer
+ * Conserva en memoria los valores obtenidos de GET /configuration. El primer
  * componente que necesite la configuración puede llamar a cargar(); las llamadas
  * posteriores reutilizan los datos ya cargados, salvo que pidan actualizarlos.
  *
@@ -56,7 +56,7 @@ export const useConfiguracionStore = defineStore('configuracion', {
 
       this.cargando = true
       cargaEnCurso = cliente
-        .get('/configuracion/', { sinAviso: true })
+        .get('/configuration', { sinAviso: true })
         .then(({ data }) => {
           this.valores = data
           this.cargada = true

@@ -100,15 +100,13 @@ function mensajeDeError(status, cuerpo) {
  *   errores: string[]|null, erroresPorPersona: {person_id: number, mensaje: string}[]|null}} el error
  *   con el formato único; campo es el dato inválido que
  *   informó la API en un 400, o null; codigo es el "error" de la respuesta (por ejemplo
- *   'maintenance_mode'); errores es la lista de mensajes cuando la API informa varios
+ *   de error de la API); errores es la lista de mensajes cuando la API informa varios
  *   (las entregas: una línea por persona y comida), o null.
  */
 async function manejarError(error) {
   const status = error.response?.status ?? 0
   const codigo = error.response?.data?.error
-  const detalle = codigo === 'maintenance_mode'
-    ? (error.response?.data?.mensaje ?? 'El sistema está en mantenimiento')
-    : mensajeDeError(status, error.response?.data)
+  const detalle = mensajeDeError(status, error.response?.data)
   const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
   // errores: la lista de mensajes (una por persona y comida) que informan las entregas, o null
   const errores = Array.isArray(error.response?.data?.errores) ? error.response.data.errores : null
@@ -121,21 +119,6 @@ async function manejarError(error) {
     ? error.response.data.conflictos
     : null
   const errorDelPortal = { status, detalle, campo, codigo, errores, erroresPorPersona, conflictos }
-
-  if (status === 503 && codigo === 'maintenance_mode') {
-    // Cuando /auth/me falla dentro del guard, el guard decide la ruta de destino.
-    // Durante el login, en cambio, el interceptor debe llevar directamente a mantenimiento.
-    const consultaSesionEnGuard =
-      error.config?.url === '/auth/me' && router.currentRoute.value.name !== 'login'
-
-    if (!consultaSesionEnGuard && router.currentRoute.value.name !== 'mantenimiento') {
-      await router.replace({
-        name: 'mantenimiento',
-        query: { mensaje: detalle },
-      })
-    }
-    throw errorDelPortal
-  }
 
   if (status === 401) {
     useAuthStore().limpiar()
