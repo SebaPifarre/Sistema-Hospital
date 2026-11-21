@@ -10,6 +10,11 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import IconoLinea from './IconoLinea.vue'
 
+defineProps({
+  /** versión de 52 px, para el kiosco (áreas táctiles grandes). */
+  grande: { type: Boolean, default: false },
+})
+
 const raiz = document.documentElement
 const tema = ref(raiz.dataset.tema)
 
@@ -37,6 +42,7 @@ onBeforeUnmount(() => observador.disconnect())
   <button
     type="button"
     class="boton-tema"
+    :class="{ grande }"
     :aria-label="tema === 'oscuro' ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'"
     :title="tema === 'oscuro' ? 'Tema claro' : 'Tema oscuro'"
     @click="cambiar"
@@ -58,6 +64,13 @@ onBeforeUnmount(() => observador.disconnect())
   border-radius: 10px;
   cursor: pointer;
   transition: background 0.15s;
+}
+
+.boton-tema.grande {
+  width: 52px;
+  height: 52px;
+  background: rgb(255 255 255 / 90%);
+  border-radius: 14px;
 }
 
 .boton-tema:hover {

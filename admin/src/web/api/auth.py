@@ -47,13 +47,29 @@ bp = Blueprint("api_auth", __name__, url_prefix="/auth")
 jwt = JWTManager()    # se inicializa en create_app con jwt.init_app(app)
 
 
+def duracion_de_sesion(usuario):
+    """
+    Cuánto dura la sesión de un usuario.
+
+    Todos tienen JWT_ACCESS_TOKEN_EXPIRES, menos el Sector Comedor: su tablet queda con la sesión
+    abierta todo un turno, así que usa JWT_ACCESS_TOKEN_EXPIRES_COMEDOR.
+
+    Returns:
+        timedelta: La duración del token y de las cookies de la sesión.
+    """
+    if usuario.tipo_usuario.rol == "Sector Comedor":
+        return current_app.config["JWT_ACCESS_TOKEN_EXPIRES_COMEDOR"]
+    return current_app.config["JWT_ACCESS_TOKEN_EXPIRES"]
+
+
 def crear_token(usuario):
     """
     Devuelve un JWT firmado que identifica al usuario y expira solo.
     Adentro va solo el id (campo "sub"); el contenido de un JWT se puede leer,
     así que no hay que poner datos sensibles.
     """
-    return create_access_token(identity=str(usuario.id))    # la extension exige que identity sea texto
+    # la extension exige que identity sea texto
+    return create_access_token(identity=str(usuario.id), expires_delta=duracion_de_sesion(usuario))
 
 
 def usuario_del_token():
@@ -158,7 +174,7 @@ def respuesta_con_sesion(usuario):
     """
     token = crear_token(usuario)
     # Estó tengo que ver todavía porque varía en un caso en particular.
-    expira_en = int(current_app.config["JWT_ACCESS_TOKEN_EXPIRES"].total_seconds())
+    expira_en = int(duracion_de_sesion(usuario).total_seconds())
     respuesta = jsonify(data={
         "expira_en": expira_en,
         "usuario": datos_usuario(usuario),

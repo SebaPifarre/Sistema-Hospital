@@ -60,13 +60,23 @@ def get_persona(id_personal):
 def get_personal_de_sector(id_sector):
     """
     Lista el personal activo de un sector, paginado.
+    Permite buscar por nombre, apellido o DNI.
+
     Errores:
         403 si el usuario del token es un Jefe de Servicio de otro sector
         404 si el sector no existe
     """
-    validador.validar_sector_del_usuario(g.usuario, id_sector)    # 403 si es un Jefe de Servicio de otro sector
+    validador.validar_sector_del_usuario(g.usuario, id_sector)
     validar_sector_existente(id_sector)
-    return listar({"sector_id": id_sector, "activo": True})
+
+    criterios = {
+        "sector_id": id_sector,
+        "activo": True,
+        "texto": request.args.get("texto", "").strip() or None,
+        "dni": request.args.get("dni", "").strip() or None,
+    }
+
+    return listar(criterios)
 
 
 @bp.post("/personal")

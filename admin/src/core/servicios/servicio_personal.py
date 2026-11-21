@@ -11,6 +11,7 @@ from src.core.modelos.servicios_related.solicitudes import Solicitud
 from sqlalchemy import select, func, or_, update, cast, String, exists
 from sqlalchemy.orm import joinedload
 from src.core.database import db
+from src.core.utils.busqueda_texto import contiene_sin_tildes
 from src.core.servicios.servicio_menu import ServicioMenu
 import logging
 
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 # como se aplica cada filtro de buscar_personal: criterio -> funcion que recibe el valor y devuelve la condicion
 FILTROS = {
     # texto es nombre o apellido
-    "texto": lambda v: or_(Personal.nombre.ilike(f"%{v}%"), Personal.apellido.ilike(f"%{v}%")),
+    "texto": lambda v: or_(contiene_sin_tildes(Personal.nombre, v), contiene_sin_tildes(Personal.apellido, v)),
     "sector_id": lambda v: Personal.sector_id == v,
     "tipo_id": lambda v: Personal.id_tipo_personal == v,
     "activo": lambda v: Personal.activo == v,

@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from src.core.utils.hora_local import hoy_local
 
 from werkzeug.exceptions import Conflict, BadRequest
 
@@ -114,7 +115,7 @@ def validar_rechazo(datos):
 
 def motivo_bloqueo(pedido) -> str | None:
     """Devuelve por qué el pedido no puede autorizarse ni corregirse, o None si se puede."""
-    if pedido.fecha_inicio.date() < date.today():
+    if pedido.fecha_inicio.date() < hoy_local():
         return "No se pueden autorizar pedidos de días anteriores."
     if pedido.estado.nombre.casefold() == "rechazado":
         return "El pedido fue rechazado y no puede autorizarse."

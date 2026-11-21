@@ -6,71 +6,224 @@ from src.core.validaciones.validador_pedido import validar_datos_pedido
 from src.web.handlers.decorador_pedido import requiere_jefe_servicio
 from werkzeug.exceptions import Conflict, HTTPException
 from flask import current_app
+from datetime import datetime
+
+from src.core.servicios.servicio_permisos_operacion import ServicioPermisosOperacion
+from src.core.servicios.servicio_roles import servicio_roles
+
+from src.core.servicios.servicio_tipo_comida import ServicioTipoComida
 
 
 
 api_pedido_bp = Blueprint("api_pedido", __name__, url_prefix="/requests")
 
 servicio = servicio_pedidos.ServicioPedido()
+servicio_permisos = ServicioPermisosOperacion()
+
+def _token_operacion():
+    """Lee el permiso del header separado del JWT y del token CSRF."""
+    return request.headers.get("X-Pedido-Permiso", "")
+
+@api_pedido_bp.route("/tipos-comida", methods=["GET"])
+@requiere_permiso_api("pedido_index")
+@requiere_jefe_servicio()
+def listar_tipos_comida_pedidos():
+    """
+    Obtiene los tipos de comida disponibles para filtrar pedidos.
+
+    Permite al Jefe de Servicio consultar los identificadores
+    y nombres de los tipos de comida, sin otorgarle permisos
+    sobre las operaciones del Servicio de Alimentación.
+
+    Returns:
+        Response: JSON con los tipos de comida disponibles (200).
+    """
+
+    tipos = ServicioTipoComida.get_all_tipos_de_comida()
+
+    return jsonify([
+        {
+            "id": tipo.id,
+            "nombre": tipo.tipo
+        }
+        for tipo in tipos
+    ]), 200
+
+
+@api_pedido_bp.route('/operation-permits', methods=['POST'])
+@requiere_permiso_api('pedido_index')
+@requiere_jefe_servicio()
+def abrir_operacion_pedido():
+    """Emite un permiso para un formulario abierto antes del horario de corte."""
+    print("ENTRÉ AL ENDPOINT DE PERMISOS")
+    
+    datos = request.get_json(silent=True) or {}
+    operacion = datos.get('operacion')
+
+    permiso_necesario = {
+        'crear': 'pedido_new',
+        'modificar': 'pedido_update',
+        'eliminar': 'pedido_destroy'
+    }.get(operacion)
+
+    if permiso_necesario is None:
+        return jsonify({'error': 'Operación no válida.'}), 400
+
+    from werkzeug.exceptions import Forbidden
+
+    if not servicio_roles.rol_tiene_permisos(
+        g.usuario.rol_id,
+        [permiso_necesario]
+    ):
+        raise Forbidden(
+            'No tiene permisos para realizar esta operación.'
+        )
+
+    permiso = servicio_permisos.crear_permiso(
+        g.usuario_id,
+        operacion,
+        pedido_id=datos.get('pedido_id')
+    )
+
+    return jsonify({
+        'token': permiso.token,
+        'operacion': permiso.operacion,
+        'fecha_corte': permiso.fecha_corte.isoformat(),
+        'fecha_vencimiento': permiso.fecha_vencimiento.isoformat(),
+        'fecha_apertura': permiso.fecha_apertura.isoformat()
+    }), 201
+
+
+
+@api_pedido_bp.route('/operation-permits/<token>', methods=['DELETE'])
+@requiere_permiso_api('pedido_index')
+@requiere_jefe_servicio()
+def cancelar_operacion_pedido(token):
+    """Invalida la autorización cuando el usuario abandona su formulario."""
+
+    servicio_permisos.cancelar_permiso(
+        token,
+        g.usuario_id
+    )
+
+    return '', 204
+
+
+
+
+def _leer_fecha(param):
+    """
+    Lee una fecha opcional de la URL en formato YYYY-MM-DD.
+    """
+    valor = request.args.get(param)
+
+    if valor is None or valor == "":
+        return None
+
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(
+            f"{param} debe tener el formato YYYY-MM-DD."
+        )
+
+
+def _leer_entero_positivo(param):
+    """
+    Lee un entero positivo opcional de la URL.
+    """
+    valor = request.args.get(param)
+
+    if valor is None or valor == "":
+        return None
+
+    try:
+        numero = int(valor)
+    except (ValueError, TypeError):
+        raise ValueError(
+            f"{param} debe ser un número entero válido."
+        )
+
+    if numero <= 0:
+        raise ValueError(
+            f"{param} debe ser mayor que cero."
+        )
+
+    return numero
+
 
 @api_pedido_bp.route("", methods=["GET"])
 @requiere_permiso_api("pedido_index")
 @requiere_jefe_servicio()
 def listar_pedidos():
     """
-    Obtiene un listado paginado de pedidos del sector del Jefe de Servicio.
+    Obtiene los pedidos paginados del sector del Jefe de Servicio.
 
-    Recupera los pedidos correspondientes al sector del usuario autenticado,
-    permitiendo ordenar los resultados por un campo y sentido determinados
-    mediante parámetros de consulta.
+    Permite filtrar por rango de fechas, tipo de comida,
+    tipo de menú y estado.
 
-    El sector se obtiene del decorador de autorización, evitando que
-    el usuario consulte pedidos pertenecientes a otros sectores.
+    El sector se obtiene del usuario autenticado.
 
     Returns:
-        Response: Respuesta JSON con los pedidos paginados (200)
+        Response: JSON con los pedidos paginados (200)
         o un mensaje de error (400 o 500).
     """
 
     try:
-        page = request.args.get("page", default=1) # Agarro la página que el usuario quiere ver.
-        try:
-            page = int(page)
-        except (ValueError, TypeError):
-            raise ValueError("El número de página debe ser un entero válido.")
-        sort_by = request.args.get('sort_by', default='fecha_inicio', type=str) # Agarro el campo por el que quiere ordenar.
-        order = request.args.get('order', 'asc')
-        pedidos = servicio.obtener_pedidos_paginados(page, sort_by, order, g.sector_id) # g.sector_id sale del decorador.
-        # pipiripi
+        page = _leer_entero_positivo("page") # Agarro la página que el usuario quiere ver.
 
-        # Construyo la respuesta JSON.
-        ''' Ejemplo de respuesta:
-                {
-                    "pages": 3,
-                    "current_page": 1,
-                    "total": 60,
-                    "pedidos": [
-                        {
-                            "id": 1,
-                            "fecha_inicio": "2026-10-01",
-                            "fecha_fin": "2026-10-05",
-                            "estado": "pendiente"
-                        },
-                        {
-                            "id": 2,
-                            "fecha_inicio": "2026-10-03",
-                            "fecha_fin": "2026-10-08",
-                            "estado": "aprobado"
-                        }
-                    ]
-                }
-        '''
+        if page is None: 
+            page = 1
+
+
+        # Ordenamiento x default 
+
+        sort_by = request.args.get(
+            "sort by",
+            default="fecha_inicio",
+            type=str
+        )
+
+        order = request.args.get(
+            "order",
+            default="asc",
+            type=str
+        )
+
+        # Filtros
+        fecha_desde = _leer_fecha("fecha_desde")
+        fecha_hasta = _leer_fecha("fecha_hasta")
+
+        tipo_comida = _leer_entero_positivo("tipo_comida")
+        tipo_menu = _leer_entero_positivo("tipo_menu")
+
+        estado = request.args.get("estado", type=str)
+
+        if estado is not None:
+            estado = estado.strip().casefold() or None
+
+        pedidos = servicio.obtener_pedidos_paginados(
+            page=page,
+            sort_by=sort_by,
+            order=order,
+            sector_id=g.sector_id,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            tipo_comida=tipo_comida,
+            tipo_menu=tipo_menu,
+            estado=estado
+        )
+
         return jsonify({
-            "pages": pedidos.pages, # Cant total de páginas
-            "current_page": pedidos.page, # Número de la página actual
-            "total": pedidos.total, # Cant total de pedidos
-            "pedidos": [pedido.to_dict() for pedido in pedidos.items] 
+            "pages": pedidos.pages,
+            "current_page": pedidos.page,
+            "total": pedidos.total,
+            "pedidos": [
+                pedido.to_dict()
+                for pedido in pedidos.items
+            ]
         }), 200
+
     
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
@@ -109,18 +262,31 @@ def crear_pedido_api():
         # Valido y normalizo el JSON.
         datos = validar_datos_pedido(json_data)
 
-        pedido = servicio.crear_pedido(
+        pedidos = servicio.crear_pedido(
             usuario_id = g.usuario_id,
             sector_id = g.sector_id,
-            datos = datos
+            datos = datos,
+            permiso_token = _token_operacion()
         )
 
         return jsonify({
-            "message": "Pedido creado exitosamente.",
-            "id": pedido.id
+            "message": "Pedidos creados exitosamente.",
+            "pedidos": [
+                {
+                    "id": pedido.id,
+                    "fecha": pedido.fecha_inicio.isoformat()
+                }
+                for pedido in pedidos
+            ]
         }), 201
     
     except HTTPException as e: # HTTPException captura excepciones tipo Conflict (409), Forbidden (403), NotFound (404)
+        if isinstance(e, Conflict) and hasattr(e, "conflictos"):
+            return jsonify({
+                "error": "PEDIDOS_EXISTENTES",
+                "detalle": e.description,
+                "conflictos": e.conflictos
+            }), 409
         return jsonify({"error": e.description}), e.code
         
     except ValueError as ve:
@@ -163,7 +329,7 @@ def obtener_pedido(pedido_id):
 
     try:
         pedido = g.pedido
-        return jsonify(pedido.to_dict()), 200
+        return jsonify(pedido.to_dict_detalle()), 200
    
     except Exception as e:
         current_app.logger.exception(
@@ -199,7 +365,7 @@ def eliminar_pedido(pedido_id):
 
     try:
         pedido = g.pedido
-        servicio.eliminar_log_pedido(pedido)
+        servicio.eliminar_log_pedido(pedido, usuario_id=g.usuario_id, permiso_token=_token_operacion())
 
         return "", 204 # Salida: confirmación vacía. 204 es como un okay sin content.
 
@@ -247,7 +413,8 @@ def modificar_pedido(pedido_id):
             pedido = g.pedido,
             usuario_id = g.usuario_id,
             sector_id = g.sector_id,
-            datos = datos
+            datos = datos, 
+            permiso_token = _token_operacion()
         )
 
         return jsonify({

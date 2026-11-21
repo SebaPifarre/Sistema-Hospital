@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify, g
 from src.core.servicios.paginacion_service import Paginacion_Service
 from src.core.servicios.resumen_service import ResumenService
-from src.core.validaciones.validador_resumen import validar_parametros
+from src.core.validaciones.validador_resumen import validar_parametros, validar_periodo_evolucion
 from src.core.validaciones.validador_csv import validar_formato
 from src.core.utils.exportacon_cdv import crear_respuesta_csv
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,59 +14,78 @@ servicio=ResumenService()
 @bp.get('/requests')
 @requiere_permiso_api('resumen_pedido')
 def resumen_pedidos():
-    """Obtiene el resumen de solicitudes.
+    """Devuelve un resumen de solicitudes agrupado según los filtros recibidos.
 
-    Procesa los parámetros de filtrado y agrupación recibidos por URL y 
-    los delega al servicio de resúmenes para calcular métricas de pedidos
-    según el usuario autenticado.
+    Los filtros se leen de la query string. Para usuarios jefes de servicio, el
+    servicio fuerza el sector asignado. Requiere el permiso `resumen_pedido`.
 
     Args:
-        None (los parámetros provienen de request.args).
+        Ninguno. Los parámetros se obtienen de `request.args`.
 
     Returns:
-        tuple[Response, int]: Respuesta JSON con el filtro de agrupación 
-        aplicado y los datos del resumen, junto con el código de estado 200 OK.
+        flask.Response: Con `formato=json`, devuelve JSON con
+        `filtro_aplicado_agrupacion` y `resumen` (HTTP 200). Con `formato=csv`,
+        devuelve el archivo `resumen_pedidos.csv`.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado = _obtener_y_validar_parametros()
     usuario_actual = g.usuario 
-    datos_resumen = servicio.obtener_resumen(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por, usuario_actual.id, condicion)
+    periodo_por = request.args.get('periodo_por') or None
+    if periodo_por:
+        validar_periodo_evolucion(periodo_por)
+        if agrupar_por in ('dia', 'semana', 'mes'):
+            raise ValueError("El período adicional solo se usa cuando la agrupación es sector, tipo_comida o tipo_solicitud.")
+        if formato == 'csv':
+            raise ValueError("La evolución por agrupación solo está disponible en formato JSON.")
+        datos_resumen = servicio.obtener_evolucion_por_agrupacion(
+            fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu,
+            periodo_por, agrupar_por, usuario_actual.id, condicion, estado,
+        )
+    else:
+        datos_resumen = servicio.obtener_resumen(
+            fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu,
+            agrupar_por, usuario_actual.id, condicion, estado,
+        )
     
     if formato == "csv":
-       columnas = ["agrupacion", "regulares", "excepciones", "residentes", "otros", "total"]
- 
+       columnas = ["agrupacion", "regulares", "excepciones", "residentes", "total"]
+        
        return crear_respuesta_csv(
         datos_resumen,
         columnas,
         "resumen_pedidos.csv"
         )
 
-    return jsonify({
+    respuesta = {
         "filtro_aplicado_agrupacion": agrupar_por,
-        "resumen": datos_resumen
-    }), 200
-    
+        "resumen": datos_resumen,
+    }
+    if periodo_por:
+        respuesta["filtro_aplicado_periodo"] = periodo_por
+    return jsonify(respuesta), 200
 
+    
 @bp.get('/authorizations')
 @requiere_permiso_api('resumen_autorizacion')
 def resumen_autorizadas():
-    """Obtiene el resumen de comidas autorizadas.
+    """Devuelve el resumen de solicitudes y autorizaciones por agrupación.
 
-    Calcula los totales de viandas aprobadas/autorizadas aplicando los filtros
-    de rango de fechas, sector, tipo de comida, menú y criterio de agrupación.
+    Aplica los filtros de fecha, sector, tipo de comida, menú y categoría de
+    solicitud. Requiere el permiso `resumen_autorizacion`.
 
     Args:
-        None (los parámetros provienen de request.args).
+        Ninguno. Los parámetros se obtienen de `request.args`.
 
     Returns:
-        tuple[Response, int]: Respuesta JSON con el criterio de agrupación 
-        y la lista de resúmenes autorizados, junto con el código 200 OK.
+        flask.Response: Con `formato=json`, devuelve JSON con
+        `filtro_aplicado_agrupacion` y `resumen` (HTTP 200). Con `formato=csv`,
+        devuelve el archivo `resumen_autorizados.csv`.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
-    datos_resumen= servicio.obtener_resumen_autorizaciones(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado = _obtener_y_validar_parametros()
+    datos_resumen= servicio.obtener_resumen_autorizaciones(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion,estado)
 
     if formato == "csv":
         columnas = [
-            "agrupacion", "regulares", "excepciones", "residentes", "otros",
+            "agrupacion", "regulares", "excepciones", "residentes",
             "total_solicitudes", "total_autorizadas", "diferencia",
         ]
      
@@ -84,24 +103,25 @@ def resumen_autorizadas():
 @bp.get('/deliveries')
 @requiere_permiso_api('resumen_entrega')
 def resumen_entregas():
-    """Obtiene el resumen entre comidas autorizadas y entregadas.
+    """Devuelve un resumen de solicitudes autorizadas y entregas por agrupación.
 
-    Consulta las comidas entregadas contra las comidas 
-    autorizadas, calculando totales y diferencias según la agrupación indicada.
+    Aplica los filtros de fecha, sector, tipo de comida, menú y categoría de
+    solicitud. Requiere el permiso `resumen_entrega`.
 
     Args:
-        None (los parámetros provienen de request.args).
+        Ninguno. Los parámetros se obtienen de `request.args`.
 
     Returns:
-        tuple[Response, int]: Respuesta JSON con la agrupación aplicada y
-        los datos comparativos de entregas, junto con el código 200 OK.
+        flask.Response: Con `formato=json`, devuelve JSON con
+        `filtro_aplicado_agrupacion` y `resumen` (HTTP 200). Con `formato=csv`,
+        devuelve el archivo `resumen_entregas.csv`.
     """
-    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato = _obtener_y_validar_parametros()
-    datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion)
+    fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado = _obtener_y_validar_parametros()
+    datos_resumen= servicio.obtener_resumen_entregas(fecha_desde,fecha_hasta,sector,tipo_comida,tipo_menu,agrupar_por,condicion,estado)
 
     if formato == "csv":
         columnas = [
-            "agrupacion", "regulares", "excepciones", "residentes", "otros",
+            "agrupacion", "regulares", "excepciones", "residentes",
             "total_autorizadas", "total_entregadas", "diferencia",
         ]
      
@@ -117,23 +137,21 @@ def resumen_entregas():
             }), 200
 
 def _obtener_y_validar_parametros():
-    """Extrae y valida los parámetros de consulta de la petición.
+    """Lee los filtros de `request.args`, valida algunos y devuelve sus valores.
 
-    Obtiene los valores de rango de fecha, sector, tipo de comida, tipo de menú 
-    y modalidad de agrupación enviados en la URL, y ejecuta las validaciones 
-    de formato y coherencia sobre ellos.
+    Usa `dia` como agrupación por defecto y `todas` como categoría por defecto.
+    El formato de salida se normaliza a `json` o `csv`; CSV exige ambas fechas.
+    La validación de parámetros comprueba fechas, agrupación y existencia de
+    tipo de comida, menú y sector.
 
     Returns:
-        tuple: Tupla conteniendo en orden:
-            - fecha_desde (str | None): Fecha inicial del rango (YYYY-MM-DD).
-            - fecha_hasta (str | None): Fecha final del rango (YYYY-MM-DD).
-            - sector (int | None): ID del sector a filtrar.
-            - tipo_comida (str | None): Identificador o nombre del tipo de comida.
-            - tipo_menu (int | None): ID del menú seleccionado.
-            - agrupar_por (str): Criterio de agrupación ('dia', 'sector', 'tipo_comida', etc.).
+        tuple: Valores en orden: `fecha_desde`, `fecha_hasta` (str | None),
+        `sector`, `tipo_comida`, `tipo_menu` (int | None), `agrupar_por` (str),
+        `condicion` (str) y `formato` (str).
 
     Raises:
-        ValueError: Si los formatos de fecha o el criterio de agrupación no son válidos.
+        ValueError: Si el formato de salida, fechas, criterio de agrupación o
+        filtros de catálogo no son válidos.
     """
     fecha_desde = request.args.get('fecha_desde')
     fecha_hasta = request.args.get('fecha_hasta')
@@ -142,47 +160,49 @@ def _obtener_y_validar_parametros():
     tipo_menu = request.args.get('tipo_menu', type=int)
     agrupar_por = request.args.get('agrupar_por', 'dia') # por defecto agrupa por dia
     condicion= request.args.get('condicion', 'todas')
+    estado = request.args.get('estado')
+    estado = estado.strip().lower() if estado else None
     formato= validar_formato(request.args.get('formato'), fecha_desde, fecha_hasta)
     
-    validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu ,condicion, sector)
+    validar_parametros(fecha_desde, fecha_hasta, tipo_comida, agrupar_por,tipo_menu ,condicion, sector, estado)
     
-    return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato
+    return fecha_desde, fecha_hasta, sector, tipo_comida, tipo_menu, agrupar_por, condicion, formato, estado
 
 
 
 @bp.errorhandler(ValueError) 
 def error_datos(error):
-    """Manejador de excepciones para errores de validación de datos.
+    """Convierte `ValueError` de este blueprint en una respuesta JSON 400.
 
     Args:
-       Instancia de la excepción capturada.
+        error (ValueError): Excepción con el mensaje que se devolverá.
 
     Returns:
-        tuple[Response, int]: Respuesta JSON con la descripción del error y código HTTP 400.
+        tuple[flask.Response, int]: JSON con la clave `Error` y el código 400.
     """
     return jsonify({"Error": str(error)}), 400
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
-    """Manejador de excepciones para fallos en la base de datos.
+    """Convierte errores de SQLAlchemy de este blueprint en respuestas JSON 500.
     
         Args:
-           Excepción de SQLAlchemy capturada.
+            error (SQLAlchemyError): Error de base de datos capturado.
     
         Returns:
-            tuple[Response, int]: Respuesta JSON estructurada y código HTTP 500.
+            tuple[flask.Response, int]: JSON con la clave `error` y el código 500.
         """
     return jsonify(error=f"Error al conectarse con la base de datos: {str(error)}"), 500
 
 @bp.errorhandler(Exception) 
 def error_inesperado(error):
-    """Manejador global de excepciones no contempladas.
+    """Convierte excepciones no manejadas de este blueprint en respuestas JSON 500.
 
     Args:
-       Excepción general capturada.
+        error (Exception): Excepción capturada.
 
     Returns:
-        tuple[Response, int]: Respuesta JSON indicando error en el sistema y código HTTP 500.
+        tuple[flask.Response, int]: JSON con la clave `error` y el código 500.
     """ 
     return jsonify(error=f"Error en el sistema: {str(error)}"), 500
 

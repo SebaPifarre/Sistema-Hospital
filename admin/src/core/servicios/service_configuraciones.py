@@ -3,7 +3,7 @@ from src.core.modelos.configuracion.mantenimiento import Mantenimiento
 from src.core.modelos.configuracion.horarios_comidas import HorariosComidas
 from src.core.modelos.comida_menu_related.tipos_de_comida import TipoDeComida
 from sqlalchemy import select, update, Time
-from datetime import time, datetime
+from datetime import date, time, datetime, timedelta
 from zoneinfo import ZoneInfo
 from src.core.database import db
 import logging
@@ -14,20 +14,14 @@ class ConfiguracionesService:
 
      def obtener_paginacion(self):
             """
-            Recupera la paginacion configurada en el sistema.
-    
-            Consulta el registro de configuración de paginación almacenado 
-            en la base de datos (con ID = 1) para obtener el límite de elementos por página.
-    
-            Args:
-                self: Instancia actual de la clase (`self`).
-    
+            Obtiene el registro de configuración de paginación (ID 1).
+
             Returns:
-                paginacion.
-    
+                Paginacion: Registro con el límite de elementos por página.
+
             Raises:
-                ValueError: Si no se encuentra ninguna configuración de paginación registrada.
-                Exception: Si ocurre un error interno durante la lectura en la base de datos.
+                ValueError: Si no existe el registro de configuración.
+                Exception: Si ocurre un error al consultar la base de datos.
             """
             try: 
                 paginacion= db.session.get(Paginacion,1)
@@ -43,17 +37,14 @@ class ConfiguracionesService:
 
      def actualizar_paginacion(self,datos:int):
             """
-            Actualiza el límite de elementos por página en la configuración del sistema.
-    
-            Modifica el registro único de configuración de paginación con el nuevo
-            valor de elementos por página provisto.
-    
+            Actualiza el límite de elementos por página y confirma la transacción.
+
             Args:
-                datos (int): Nueva cantidad de elementos por página.
-    
+                datos (int): Nuevo valor para `elementos_por_pagina`.
+
             Raises:
-                ValueError: Si no se encuentra la configuración de paginación existente.
-                Exception: Si ocurre un error inesperado al realizar la operación, aplicando rollback.
+                ValueError: Si no existe el registro de configuración.
+                Exception: Si falla la escritura; se revierte la transacción.
             """
             try:
                 paginacion=db.session.get(Paginacion,1)
@@ -74,17 +65,14 @@ class ConfiguracionesService:
 
      def obtener_config(self):
              """
-             Recupera la configuración actual de mantenimiento del sistema.
-     
-             Consulta el registro de configuración de mantenimiento almacenado 
-             en la base de datos (con ID = 1).
-     
+             Obtiene el registro de configuración de mantenimiento (ID 1).
+
              Returns:
-                 Mantenimiento: Instancia del modelo de configuración de mantenimiento.
-     
+                 Mantenimiento: Registro con el estado, mensaje y horario de corte.
+
              Raises:
-                 ValueError: Si no se encuentra ninguna configuración registrada en el sistema.
-                 Exception: Si ocurre un error interno durante la lectura en la base de datos.
+                 ValueError: Si no existe el registro de configuración.
+                 Exception: Si ocurre un error al consultar la base de datos.
              """
              try:
                  config = db.session.get(Mantenimiento, 1)
@@ -99,20 +87,23 @@ class ConfiguracionesService:
      
      def actualizar_config(self,mensaje: str, actividad: bool, horario_corte: time, horarios_comidas: dict):
          """
-         Actualiza los parámetros del modo mantenimiento en el sistema.
-     
-         Modifica el estado de activación del mantenimiento y el mensaje informativo 
-         asociado, validando previamente que el mensaje no supere la longitud permitida.
-     
+         Actualiza el mantenimiento, el horario de corte y los horarios de comidas.
+
          Args:
-         mensaje (str): Mensaje descriptivo que se mostrará durante el mantenimiento.
-         actividad (bool): Estado de activación del mantenimiento 
-         horario_corte (time): Horario de corte para los pedidos.
-         horarios_comidas (dict): Diccionario con los horarios de las comidas.
-     
+             mensaje (str): Mensaje de mantenimiento; no puede superar 255 caracteres.
+             actividad (bool): Indica si el modo mantenimiento queda activo.
+             horario_corte (time): Hora de corte para los pedidos.
+             horarios_comidas (dict): Mapa de ID de comida a diccionarios con
+                 `horario_inicio` y `horario_fin`. Debe existir un registro de
+                 horario para cada ID enviado.
+
+         Returns:
+             None: Confirma los cambios en una única transacción.
+
          Raises:
-          ValueError: Si no se encuentra la configuración o si el mensaje excede los 255 caracteres.
-          Exception: Si ocurre un error inesperado al realizar la operación, aplicando rollback.
+             ValueError: Si no existe la configuración, el mensaje excede el
+                 máximo o falta el registro de horario de alguna comida enviada.
+             Exception: Si falla la escritura; se revierte la transacción.
          """
          try:
              config = db.session.get(Mantenimiento, 1)
@@ -141,6 +132,15 @@ class ConfiguracionesService:
              raise Exception(f"Error interno en la base de datos: {str(e)}")
      
      def dentro_de_horario_corte(self):
+          """Indica si la hora local actual aún no superó el horario de corte configurado.
+
+          Returns:
+              bool: `True` si la hora actual es menor o igual al corte; `False` si
+              ya pasó.
+
+          Raises:
+              Exception: Si no existe la configuración o falla la consulta.
+          """
           try:
                 config=db.session.get(Mantenimiento,1)
                 if not config:
@@ -154,6 +154,15 @@ class ConfiguracionesService:
                raise Exception(f"Error interno en la base de datos: {str(e)}")
 
      def obtener_horarios_comidas(self):
+          """Lista los horarios configurados de las comidas, ordenados por ID.
+
+          Returns:
+              list[dict]: Cada elemento tiene `id`, `nombre`, `horario_inicio` y
+              `horario_fin`; las horas se representan como `HH:MM`.
+
+          Raises:
+              Exception: Si falla la consulta a la base de datos.
+          """
           try:
                 consulta = (select(TipoDeComida.id,TipoDeComida.tipo,HorariosComidas.horario_inicio,HorariosComidas.horario_fin).join(HorariosComidas,TipoDeComida.id == HorariosComidas.id_comida).order_by(TipoDeComida.id))
                 resultados = db.session.execute(consulta).all()
@@ -168,14 +177,17 @@ class ConfiguracionesService:
           except Exception as e:
                raise Exception(f"Error interno en la base de datos: {str(e)}")
 
-     def en_horario_de_corte(self):
+     def en_horario_de_corte(self, fecha_pedido: date):
          config = db.session.get(Mantenimiento, 1)
          if (not config):
               raise ValueError("No se encontro ninguna configuracion en el sistema")
-         hora_act=datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).time()
-         if (hora_act <= config.horario_corte_pedido):
-             return True;
-         return False;
+         ahora = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires"))
+         fecha_corte = fecha_pedido - timedelta(days=1)
+
+         momento_corte = datetime.combine(fecha_corte, config.horario_corte_pedido, tzinfo=ZoneInfo("America/Argentina/Buenos_Aires"))
+
+         return ahora <= momento_corte
+         
         
 
 

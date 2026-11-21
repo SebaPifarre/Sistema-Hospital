@@ -2,6 +2,9 @@ from flask import session, jsonify, g
 from src.core.servicios import servicio_pedidos
 from functools import wraps # Fn que se ua para crear decoradores que preserven los metadatos de la fn original.
 from werkzeug.exceptions import NotFound
+from flask import current_app
+from werkzeug.exceptions import HTTPException
+
 '''
 Para chequear que el usuario autenticado sea un jds.
 Y que solo se puede operar sobre pedidos que pertenezcan a su sector.
@@ -66,11 +69,21 @@ def requiere_jefe_servicio(pedido_id_param = None):
                 return func(*args, **kwargs)
                 
             except ValueError:
-                return jsonify({"error": "No se pudo verificar el usuario o su sector."}), 403
-            
+                return jsonify({
+                    "error": "No se pudo verificar el usuario o su sector."
+                }), 403
+
+            except HTTPException:
+                raise
+
             except Exception:
-                return jsonify({"error": "Ocurrió un error interno del servidor."}), 500
-                
+                current_app.logger.exception(
+                    "Error inesperado al operar sobre pedidos"
+                )
+
+                return jsonify({
+                    "error": "Ocurrió un error interno del servidor."
+                }), 500
         return wrapper
     
     return decorator

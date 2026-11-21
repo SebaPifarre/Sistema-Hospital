@@ -6,6 +6,7 @@ from src.core.database import db
 from src.core.servicios.servicio_entregas import servicio_entregas
 from src.core.validaciones.validador_entregas import validador_entrega
 from src.core.validaciones.utils import validar_JSON
+from src.core.utils.hora_local import hoy_local
 from src.web.api.auth import requiere_permiso_api
 from flask import g
 
@@ -25,6 +26,8 @@ from flask import g
 
 bp = Blueprint("api_deliveries", __name__, url_prefix="/deliveries")
 
+ROL_SECTOR_COMEDOR = "Sector Comedor"
+
 # ahora responsable agrupa los datos del personal o del 3ro que retira
 CAMPOS_ENTREGA = ("id_tipo_comida", "personas", "responsable", "usuario_que_entrega")
 POR_PAGINA_DEFECTO = 25
@@ -38,7 +41,9 @@ def get_entregas():
 
     Permite filtrar por fecha, sector y tipo de comida mediante
     parámetros de consulta. Si no se indica una fecha, se muestran
-    las entregas del día actual.
+    las entregas del día actual. El Sector Comedor ve solo las entregas
+    que registró él; el Servicio de Alimentación ve todas. Las entregas
+    anuladas no se listan, salvo que se mande incluir_anuladas=true.
 
     Returns:
         Response: Respuesta JSON con las entregas paginadas (200)
@@ -50,9 +55,12 @@ def get_entregas():
     
     filtros = {
         # si no se ingresa una fecha muestro el día de hoy ? muestro todas?
-        "fecha": leer_fecha("fecha") or date.today(),
+        "fecha": leer_fecha("fecha") or hoy_local(),
         "id_sector": request.args.get("id_sector", type=int),
         "tipo_comida_id": request.args.get("tipo_comida_id", type=int),
+        # el Sector Comedor solo ve las propias; el Servicio de Alimentación (reportes) ve todas
+        "usuario_que_entrega": None if ve_todas_las_entregas() else usuario_actual_id(),
+        "incluir_anuladas": request.args.get("incluir_anuladas") == "true",
     }
     entregas, total = servicio_entregas.obtener_entregas_paginadas(filtros, page, por_pagina)
 
@@ -86,7 +94,7 @@ def post_entrega():
     validar_JSON(datos)
     datos["usuario_que_entrega"] = usuario_actual_id()
     datos = {k: v for k, v in datos.items() if k in CAMPOS_ENTREGA}    # descarto lo que no corresponda
-    datos["fecha"] = date.today() 
+    datos["fecha"] = hoy_local() 
     validador_entrega.validar_campos(datos)
     validador_entrega.validar_responsable(datos)
     validador_entrega.validar_autorizaciones(datos)
@@ -95,6 +103,21 @@ def post_entrega():
     # el servicio completa fecha y hora, y registra todas las personas en una sola operacion
     entrega = servicio_entregas.registrar_entrega(datos, usuario_actual_id())
     return jsonify(mensaje="Entrega registrada exitosamente.", data=entrega.to_dict()), 201
+
+
+@bp.get("/config/")
+@requiere_permiso_api("delivery_new")
+def get_config_entregas():
+    """
+    Devuelve los límites que tiene que respetar quien registra entregas.
+
+    Hoy es la cantidad máxima de personas por entrega (MAX_PERSONAS_POR_ENTREGA), para que
+    el kiosco la conozca y avise antes de enviar. Quien la hace cumplir es el servidor.
+
+    Returns:
+        Response: Respuesta JSON con max_personas (200).
+    """
+    return jsonify(max_personas=current_app.config.get("MAX_PERSONAS_POR_ENTREGA", 20)), 200
 
 
 @bp.get("/summary/")
@@ -116,7 +139,7 @@ def get_resumen():
     tipo_comida_id = request.args.get("tipo_comida_id", type=int)
     id_sector = request.args.get("id_sector", type=int)    # opcional
     if fecha is None and tipo_comida_id is None:
-        fecha = date.today()    # sin parametros: el dia en curso
+        fecha = hoy_local()    # sin parametros: el dia en curso
     resumen = servicio_entregas.obtener_resumen(fecha, tipo_comida_id, id_sector)
     return jsonify(data=resumen), 200
 
@@ -140,6 +163,30 @@ def get_entrega(delivery_id):
 
 
 
+@bp.post("/<int:delivery_id>/cancel/")
+@requiere_permiso_api("delivery_cancel")
+def post_anular_entrega(delivery_id):
+    """
+    Anula una entrega cargada por error (por ejemplo, un DNI equivocado).
+
+    No la borra: queda marcada como anulada, con quién y cuándo, y las comidas vuelven a
+    quedar pendientes de entrega. Solo la puede anular quien la registró, el mismo día.
+
+    Args:
+        delivery_id: Identificador de la entrega que se desea anular.
+
+    Returns:
+        Response: Respuesta JSON con la entrega anulada (200) o un mensaje de error
+        (403 si la registró otro usuario, 404 si no existe, 409 si ya estaba anulada
+        o no es de hoy).
+    """
+    validador_entrega.validar_entrega(delivery_id)
+    entrega = servicio_entregas.obtener_entrega_id(delivery_id)
+    validador_entrega.validar_anulable(entrega, g.usuario)
+    entrega = servicio_entregas.anular_entrega(entrega, usuario_actual_id())
+    return jsonify(mensaje="Entrega anulada.", data=entrega.to_dict()), 200
+
+
 @bp.errorhandler(HTTPException)    # NotFound, BadRequest, UnprocessableEntity, Conflict, Forbidden, etc.
 def error_http(error):
     """
@@ -154,7 +201,8 @@ def error_http(error):
     Returns:
         Response: Respuesta JSON con el detalle del error y su código HTTP.
     """
-    return responder_error(error.description, error.code)
+    return responder_error(error.description, error.code, error.name, getattr(error, "campo", None),
+                           getattr(error, "personas_afectadas", None))
 
 @bp.errorhandler(SQLAlchemyError)
 def error_bbdd(error):
@@ -167,7 +215,7 @@ def error_bbdd(error):
     Returns:
         Response: Respuesta JSON con el mensaje descriptivo del error y código HTTP 500.
     """
-    return responder_error(f"Error al conectarse con la base de datos. {str(error)}", 500)
+    return responder_error(f"Error al conectarse con la base de datos. {str(error)}", 500, "Internal Server Error")
 
 
 @bp.errorhandler(Exception)
@@ -181,22 +229,41 @@ def error_inesperado(error):
     Returns:
         Response: Respuesta JSON indicando el fallo del sistema y código HTTP 500.
     """
-    return responder_error(f"Error en el sistema. {str(error)}", 500)
+    return responder_error(f"Error en el sistema. {str(error)}", 500, "Internal Server Error")
 
 
-def responder_error(mensaje, codigo):
+def responder_error(mensaje, codigo, nombre=None, campo=None, por_persona=None):
     """
     Deshace los cambios pendientes de la sesión y arma la respuesta de error.
+
+    Sigue el formato del resto de la API ({"error", "detalle"}). Cuando el error
+    afecta a varias personas, el mensaje es una lista: "detalle" las une en un solo
+    texto (el que muestra el cliente HTTP del portal) y "errores" conserva la lista,
+    una línea por persona y comida, para que la pantalla las muestre por separado.
 
     Args:
         mensaje (str | list): Detalle del error.
         codigo (int): Código HTTP de la respuesta.
+        nombre (str | None): Nombre del error HTTP (por ejemplo "Conflict").
+        campo (str | None): Dato inválido, si el error lo informa.
+        por_persona (list[dict] | None): Las personas afectadas, {"person_id", "mensaje"} cada una,
+            para que la pantalla marque a quién corresponde cada error.
 
     Returns:
-        Response: Respuesta JSON con el mensaje de error y el código indicado.
+        Response: Respuesta JSON con el error y el código indicado.
     """
     db.session.rollback()
-    return jsonify(error=mensaje), codigo
+    cuerpo = {"error": nombre or "Error"}
+    if isinstance(mensaje, (list, tuple)):
+        cuerpo["errores"] = [str(m).strip() for m in mensaje]
+        cuerpo["detalle"] = " ".join(cuerpo["errores"])
+    else:
+        cuerpo["detalle"] = str(mensaje)
+    if campo:
+        cuerpo["campo"] = campo
+    if por_persona:
+        cuerpo["errores_por_persona"] = por_persona
+    return jsonify(cuerpo), codigo
 
 
 # metodos
@@ -240,8 +307,7 @@ def ve_todas_las_entregas():
     reportes, mientras que el Sector Comedor solo ve las propias.
 
     Returns:
-        booleano: True si el rol guardado en la sesión es Servicio de Alimentación,
-        False en caso contrario.
+        booleano: False si el usuario es del Sector Comedor, True en caso contrario.
     """
     # Servicio de Alimentacion (reportes) ve todas; Sector Comedor solo las propias
-    return session.get("rol") == "Servicio de Alimentación"
+    return g.usuario.tipo_usuario.rol != ROL_SECTOR_COMEDOR

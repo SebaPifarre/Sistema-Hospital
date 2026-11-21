@@ -35,6 +35,15 @@
   --merienda: #4e9532;
   --cena: #5457c2;
 
+  /* menús y series de gráficos */
+  --vegetariano: #3a8a3a;
+  --vegetariano-fondo: #e2f1df;
+  --celiaco: #8a3da2;
+  --celiaco-fondo: #f2e5f7;
+  --graf-pedidas: #b8d6e3;
+  --graf-autorizadas: #3e9bc0;
+  --graf-entregadas: #0d2a47;
+
   /* estados (pastillas) */
   --revisar: #1a86ae;
   --revisar-fondo: #dbeef6;
@@ -45,6 +54,14 @@
   --excepcion: #b26a00;
   --excepcion-fondo: #fdecc8;
 
+  /* fondos hundidos, celeste de selección, elemento activo y colores sólidos (puntos de la tira) */
+  --hundido: #e6eef1;
+  --celeste-fondo: #dff0f6;
+  --activo: #0d2a47;
+  --sobre-activo: #ffffff;
+  --autorizado-solido: #1d8757;
+  --rechazado-solido: #c7372f;
+
   /* forma y profundidad: radios de 12, 18 y 24 px y sombra en dos capas */
   --radio-chico: 12px;
   --radio: 18px;
@@ -52,6 +69,25 @@
   --sombra: 0 1px 2px rgb(13 42 71 / 6%), 0 8px 24px rgb(13 42 71 / 8%);
   --sombra-boton: 0 1px 1px rgb(13 42 71 / 20%), 0 4px 10px rgb(13 42 71 / 18%);
   --foco: 0 0 0 3px rgb(22 120 158 / 30%);
+
+  /* barra celeste del hospital y sus textos: no cambian en el modo oscuro (GUIA-CSS.md, sección 3) */
+  --barra-2: #4c9db4;
+  --barra-texto: #0d2a47;
+  --barra-texto-suave: #4a6572;
+  --celeste: #5db2ca;
+
+  /* relleno marino de lo principal o elegido (con texto blanco) y paso actual del kiosco: tampoco cambian */
+  --primario: linear-gradient(180deg, #24496f, #0d2a47);
+  --degrade-hoy: linear-gradient(150deg, #5db2ca, #1e3a5f);
+
+  /* bordes de campos y botones, velo detrás de los diálogos y sombra de los diálogos */
+  --borde-fuerte: #c3d4db;
+  --velo: rgb(9 27 45 / 46%);
+  --sombra-modal: 0 40px 90px -24px rgb(9 27 45 / 50%);
+
+  /* movimiento */
+  --suave: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --resorte: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   /* tipografía */
   --fuente: 'Encode Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -79,9 +115,29 @@
   --excepcion: #f2c26b;
   --excepcion-fondo: #4a3613;
 
+  --vegetariano: #73c873;
+  --vegetariano-fondo: #16361a;
+  --celiaco: #cc92e4;
+  --celiaco-fondo: #2f1a3a;
+  --graf-pedidas: #2c4d66;
+  --graf-autorizadas: #3e9bc0;
+  --graf-entregadas: #a9e0f2;
+
+  /* con el --datos del modo claro, los puntos de la tira no se ven sobre --celeste-fondo */
+  --datos: #63bcde;
+  --hundido: #0b1b2b;
+  --celeste-fondo: #133a4e;
+  --activo: #8ed3ea;
+  --sobre-activo: #062033;
+  --autorizado-solido: #47c28b;
+  --rechazado-solido: #f06a5f;
+
   --sombra: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
   --sombra-boton: 0 1px 1px rgb(0 0 0 / 30%), 0 4px 10px rgb(0 0 0 / 30%);
   --foco: 0 0 0 3px rgb(108 192 221 / 40%);
+
+  --borde-fuerte: #2a4865;
+  --velo: rgb(0 0 0 / 60%);
 
   color-scheme: dark;
 }
@@ -227,6 +283,15 @@ a {
   outline: none;
 }
 
+select {
+  color-scheme: inherit;
+}
+
+option {
+  color: var(--texto);
+  background-color: var(--superficie);
+}
+
 .control input::placeholder {
   color: var(--texto-tenue);
 }
@@ -307,4 +372,57 @@ a {
 .pastilla-excepcion {
   color: var(--excepcion);
   background: var(--excepcion-fondo);
+}
+
+/* ---------- botón de ícono y segmentado ---------- */
+
+/* Botón de solo ícono: cuadrado, siempre con aria-label */
+.boton-icono {
+  width: 44px;
+  padding: 0;
+}
+
+/* Segmentado (Día/Semana, Próximos/Anteriores, ...): el botón activo lleva aria-pressed="true" */
+.segmentado {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--hundido) 80%, var(--celeste-fondo));
+  border-radius: var(--radio-chico);
+}
+
+.segmentado button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 620;
+  color: var(--texto-suave);
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.segmentado button[aria-pressed='true'] {
+  color: var(--texto);
+  background: var(--superficie);
+  box-shadow: 0 4px 12px -6px rgb(13 42 71 / 45%);
+}
+
+/* sin animaciones para quien lo pide en su sistema (guía de estilos, sección 5) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.001ms !important;
+  }
 }

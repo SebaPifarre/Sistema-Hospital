@@ -10,7 +10,7 @@
  *
  * El cliente maneja todos los errores antes que las vistas: los muestra en un aviso
  * flotante (con "Reintentar" en errores de red y del servidor) y los entrega con la
- * forma { status, detalle, campo }. Ante un 401 cierra la sesión local y va al login.
+ * forma { status, detalle, campo, codigo, errores }. Ante un 401 cierra la sesión local y va al login.
  * Las vistas no tienen que mostrar nada; solo recargar sus datos ante un 409.
  *
  * La excepción es el 400 que la API informa con "campo" (el dato que no pasó la
@@ -96,14 +96,29 @@ function mensajeDeError(status, cuerpo) {
  *
  * @param {import('axios').AxiosError} error - el error que devolvió axios.
  * @returns {Promise<import('axios').AxiosResponse>} la respuesta, si se reintentó y salió bien.
- * @throws {{status: number, detalle: string, campo: string|null}} el error con el formato
- *   único; campo es el dato inválido que informó la API en un 400, o null.
+ * @throws {{status: number, detalle: string, campo: string|null, codigo: string|undefined,
+ *   errores: string[]|null, erroresPorPersona: {person_id: number, mensaje: string}[]|null}} el error
+ *   con el formato único; campo es el dato inválido que
+ *   informó la API en un 400, o null; codigo es el "error" de la respuesta (por ejemplo
+ *   de error de la API); errores es la lista de mensajes cuando la API informa varios
+ *   (las entregas: una línea por persona y comida), o null.
  */
 async function manejarError(error) {
   const status = error.response?.status ?? 0
+  const codigo = error.response?.data?.error
   const detalle = mensajeDeError(status, error.response?.data)
   const campo = status === 400 ? (error.response?.data?.campo ?? null) : null
-  const errorDelPortal = { status, detalle, campo }
+  // errores: la lista de mensajes (una por persona y comida) que informan las entregas, o null
+  const errores = Array.isArray(error.response?.data?.errores) ? error.response.data.errores : null
+  // erroresPorPersona: [{ person_id, mensaje }] cuando la API sabe a qué persona corresponde cada error
+  // (las entregas), para que la pantalla lo marque en su ficha; o null
+  const erroresPorPersona = Array.isArray(error.response?.data?.errores_por_persona)
+    ? error.response.data.errores_por_persona
+    : null
+  const conflictos = Array.isArray(error.response?.data?.conflictos)
+    ? error.response.data.conflictos
+    : null
+  const errorDelPortal = { status, detalle, campo, codigo, errores, erroresPorPersona, conflictos }
 
   if (status === 401) {
     useAuthStore().limpiar()
@@ -115,10 +130,26 @@ async function manejarError(error) {
     throw errorDelPortal
   }
 
+  // El componente mostrará localmente los errores del horario de corte.
+  // Los demás errores conservan el manejo centralizado.
+  const esErrorDeCorte =
+    status === 409 &&
+    /horario de corte|período de gracia|plazo.*venc|fecha.*cerrad/i.test(detalle)
+
+  if (error.config?.errorCorteLocal && esErrorDeCorte) {
+    throw errorDelPortal
+  }
+
+  // El formulario ofrece abrir cada pedido existente: no duplicar el error en un aviso global.
+  if (error.config?.conflictoPedidoLocal && status === 409 && codigo === 'PEDIDOS_EXISTENTES') {
+    throw errorDelPortal
+  }
+
   if (error.config?.sinAviso) throw errorDelPortal
   if (campo) throw errorDelPortal // lo muestra el formulario junto al campo
 
   const avisos = useAvisosStore()
+
   if (status === 0 || status >= 500) {
     if (await avisos.avisarConReintento(detalle)) return cliente.request(error.config)
     throw errorDelPortal

@@ -1,7 +1,7 @@
 from collections import defaultdict
 import logging
 from datetime import date, datetime, timedelta
-from sqlalchemy import func, select
+from sqlalchemy import func, select, and_
 from src.core.database import db
 from src.core.servicios.comidas_asignadas import comidas_asignadas
 
@@ -21,6 +21,11 @@ from src.core.modelos.sector_related.sector import Sector
 from src.core.modelos.sector_related.cupos import Cupo
 from src.core.modelos.personal_hospital_related.personales import Personal
 from src.core.modelos.usuario_related.usuarios import Usuario
+from src.core.servicios.comidas_asignadas import comidas_asignadas
+from src.core.servicios.service_configuraciones import ConfiguracionesService
+
+from src.core.servicios.servicio_permisos_operacion import ServicioPermisosOperacion
+from src.core.utils.hora_local import hoy_local
 
 
 def _a_fecha(valor) -> date:
@@ -94,7 +99,7 @@ class ServicioPedido:
 
     def _chequear_comidas_de_residentes(self, session, personas: dict[int, Personal], por_comida: dict,
                                         mapa_comidas: dict[str, int], inicio: date, fin: date,
-                                        sector, id_rechazado: int) -> None:
+                                        sector, id_rechazado: int, fechas_excluidas=None) -> None:
         """
         Valida que los residentes del pedido no tengan ya esa comida en otro sector.
 
@@ -127,6 +132,10 @@ class ServicioPedido:
 
         errores = []
         for id_personal, fecha, id_comida, otro_sector, rechazada in sorted(filas, key=lambda f: (f[1], f[0], f[2])):
+
+            if fechas_excluidas and _a_fecha(fecha) in fechas_excluidas:
+                continue
+
             if (id_personal, id_comida) not in pedidas:
                 continue
 
@@ -272,10 +281,145 @@ class ServicioPedido:
         pedido_id = session.scalar(consulta.limit(1))
 
         return pedido_id is not None
-    
 
-        
-    def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict) -> Pedido:
+
+    def _obtener_pedidos_en_rango(self, session, sector_id, inicio, fin, pedido_id_excluir=None) -> list[dict]:
+        """
+        Obtiene los pedidos activos de un sector cuyas fechas
+        se superponen con el período indicado.
+
+        Devuelve una lista con las fechas ocupadas y los IDs
+        de los pedidos correspondientes.
+        """
+
+        consulta = select(Pedido).where(
+            Pedido.id_sector == sector_id,
+
+            # Los rangos de fechas se superponen
+            Pedido.fecha_inicio <= fin,
+            Pedido.fecha_fin >= inicio,
+
+            # Solo considero los pedidos no eliminados.
+            Pedido.borrado_logico.is_(False)
+        )
+
+        if pedido_id_excluir is not None:
+            consulta = consulta.where(Pedido.id != pedido_id_excluir)
+
+        pedidos = session.scalars(consulta).all() # QUiero que me devuelva TODOS los objetos Pedido encontrados.
+
+        conflictos = []
+
+        for pedido in pedidos:
+            for fecha in self._rango(
+                max(inicio, _a_fecha(pedido.fecha_inicio)),
+                min(fin, _a_fecha(pedido.fecha_fin))
+            ):
+                conflictos.append({
+                    "fecha": fecha.isoformat(),
+                    "request_id": pedido.id
+                })
+
+        return conflictos
+
+
+    def _validar_residentes_entre_sectores(self, session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin, fechas_excluidas=None):
+        """
+        Verifica que los residentes no tengan asignada la misma comida
+        en la misma fecha en otro sector.
+
+        Si encuentra conflictos, devuelve HTTP 409 indicando
+        persona, fecha, comida y sector.
+        """
+
+        # Me quedo solamente con las solicitudes de residentes.
+        solicitudes_residentes = [
+            s for s in solicitudes
+            if self._es_residente(personas[s["id_personal"]])
+        ]
+
+        if not solicitudes_residentes:
+            return
+
+        # Me agarro los ids de residentes y los ids de sus comidas.
+        ids_residentes = sorted({
+            s["id_personal"] for s in solicitudes_residentes
+        })
+
+        ids_comidas = {
+            mapa_comidas[s["tipo_comida"].casefold()]
+            for s in solicitudes_residentes
+        }
+
+        # Busco solicitudes existentes en otros sectores.
+        consulta = (
+            select(Solicitud, Sector.nombre, TipoDeComida.tipo) # Lo que quiero.
+            .join(Pedido, Solicitud.id_pedido == Pedido.id) # Relaciones ...
+            .join(Sector, Solicitud.id_sector == Sector.id)
+            .join(TipoDeComida, Solicitud.id_tipo_comida == TipoDeComida.id)
+            .where(
+                Solicitud.id_personal.in_(ids_residentes), # filtro x residentes involucrados.
+                Solicitud.id_tipo_comida.in_(ids_comidas),
+                Solicitud.id_sector != sector_id, # excluyo el sector que está llamando.
+                func.date(Solicitud.fecha_para_retiro).between(inicio, fin),
+                Solicitud.borrado_logico.is_(False),
+                Pedido.borrado_logico.is_(False)
+            )
+        )
+
+        existentes = session.execute(consulta).all()
+
+        # Ignoro solicitudes de fechas que no vamos a cargar.
+        if fechas_excluidas:
+            existentes = [
+                fila
+                for fila in existentes
+                if _a_fecha(fila[0].fecha_para_retiro) not in fechas_excluidas
+            ]
+
+        # Armo las combinaciones que se quieren solicitar.
+        # Me va a quedar algo con id_personal, tipo_de_comida.
+        combinaciones_nuevas = {
+            (
+                s["id_personal"],
+                mapa_comidas[s["tipo_comida"].casefold()]
+            )
+            for s in solicitudes_residentes
+        }
+
+        conflictos = []
+
+        # Compruebo si alguna solicitud existente coincide.
+        for solicitud, nombre_sector, nombre_comida in existentes:
+
+            # Armamos la clave (personal con tipo de comida) (partiendo de existentes)
+            clave = (
+                solicitud.id_personal,
+                solicitud.id_tipo_comida
+            )
+
+            # Si estamos intentando agregar una clave que YA existe.
+            if clave in combinaciones_nuevas:
+                conflictos.append({
+                    "persona": solicitud.id_personal,
+                    "fecha": _a_fecha(
+                        solicitud.fecha_para_retiro
+                    ).isoformat(),
+                    "comida": nombre_comida,
+                    "sector": nombre_sector
+                })
+
+        # Si hay conflictos, rechazo toda la operación.
+        if conflictos:
+            raise Conflict(
+                f"Los residentes ya tienen comidas asignadas "
+                f"en otros sectores: {conflictos}"
+            )
+
+
+
+
+    def crear_pedido(self, usuario_id: int, sector_id: int, datos: dict, permiso_token: str = "") -> Pedido:
         """
             Crea un pedido de comidas para el sector indicado.
 
@@ -288,6 +432,9 @@ class ServicioPedido:
                 sector_id (int): ID del sector al que pertenece el pedido.
                 datos (dict): Información validada del pedido, incluyendo fechas,
                     periodicidad y solicitudes de comidas.
+                permiso_token (str): Token temporal que acredita que el usuario
+                        inició la operación dentro del horario permitido.
+    
 
             Returns:
                 Pedido: Pedido creado con sus solicitudes asociadas.
@@ -322,24 +469,60 @@ class ServicioPedido:
             inicio = datos["fecha_inicio"]
             fin = datos["fecha_fin"]
             solicitudes = datos["solicitudes"]
+            fechas_excluidas = datos.get("fechas_excluidas", set())
 
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < hoy_local():
                 raise ValueError("Fechas inválidas")
 
+
+            # Valido el horario de corte.
+            configuraciones = ConfiguracionesService()
+
+            # Valido que la operación se haya iniciado dentro del horario y que su autorización temporal siga vigente.
+            permiso = ServicioPermisosOperacion().validar_permiso(permiso_token, usuario_id, 'crear', fecha_inicio=inicio, fecha_fin=fin)
+
+            
             if not solicitudes:
                 raise ValueError("Se requere al menos una solicitud")
-            
+
+
+            # Bloqueo sector.
             self._bloquear_sector(session, sector_id)
-            if self._existe_pedido_en_rango(session, sector_id, inicio, fin):
-                raise Conflict("Ya existe un pedido activo para ese sector en esas fechas.")
+
+            conflictos_fechas = self._obtener_pedidos_en_rango(session, sector_id, inicio, fin)
+
+            conflictos_fechas = [
+                conflicto
+                for conflicto in conflictos_fechas
+                if date.fromisoformat(conflicto["fecha"]) not in fechas_excluidas
+            ]
+
+            
+            if conflictos_fechas:
+                fechas = ", ".join(
+                    date.fromisoformat(conflicto["fecha"]).strftime("%d/%m/%Y")
+                    for conflicto in conflictos_fechas
+                )
+
+                error = Conflict(
+                    f"Ya existen pedidos para las siguientes fechas: {fechas}."
+                )
+                # Conservamos los IDs para que el portal ofrezca editar el pedido existente.
+                error.conflictos = conflictos_fechas
+                raise error
             
             personas = self._chequear_personal(session, solicitudes, sector)
+
             
             # Quiero para cada comida del pedido, su id y sus soli.
             nombres_comidas = {soli["tipo_comida"].casefold()
                                 for soli in solicitudes}
             
             mapa_comidas = self._mapear_tipos_comida(session, nombres_comidas)
+
+
+            # Chequeo de residentes.
+            self._validar_residentes_entre_sectores(session, solicitudes, personas, mapa_comidas, sector_id, inicio, fin, fechas_excluidas=fechas_excluidas)
 
             # Hay que agrupar las solicitudes según su tipo de comida.
             por_comida = defaultdict(list) # Al acceder a una clave que no existe, crea automáticamente una lista vacía para esa clave.
@@ -352,7 +535,10 @@ class ServicioPedido:
                 id_comida = mapa_comidas[nom_comida]
 
                 # Agrego la soli a la lista correspondiente.
-                por_comida[id_comida].append(soli) # Como uso append() -> se agregan las solis al final de la listaaaaaa
+                por_comida[id_comida].append(soli)  # Como uso append() -> se agregan las solis al final de la listaaaaaa
+
+
+            # Obtengo los ids necesarios: 
 
             ids_comidas = sorted(por_comida.keys()) # Obtener lista ordenada de los ids de las comidas que aparecen en el pedido.
 
@@ -366,41 +552,57 @@ class ServicioPedido:
                 session, personas, por_comida, mapa_comidas, inicio, fin, sector, id_rechazado
             )
 
+
+            # Consulto cupos. 
             cupos = self._cupos_bloqueados(session, sector.id, ids_comidas)
             usados = self._regulares_usados(
                 session, sector.id, inicio, fin,
                 ids_comidas, id_regular, id_rechazado
             )
 
-            # Armo pedido
-            pedido = Pedido(
-                id_periodicidad = id_periodicidad,
-                id_sector = sector.id,
-                id_estado = id_confirmado,
-                fecha_inicio = inicio,
-                fecha_fin = fin,
-                borrado_logico = False
-            )
+            pedidos_creados = []        
 
-            combinaciones = set()
+            # Crear pedidos por cada fecha.
 
-            # Crear solicitudes por cada combinación de fecha, comida y persona.
             for fecha in self._rango(inicio, fin):
+
+                if fecha in fechas_excluidas:
+                    continue
+
+                # Armo pedido
+                pedido = Pedido(
+                    id_periodicidad = id_periodicidad,
+                    id_sector = sector.id,
+                    id_estado = id_confirmado,
+                    fecha_inicio = fecha,
+                    fecha_fin = fecha,
+                    borrado_logico = False
+                )
+    
+                combinaciones = set() 
+
+                # El orden comienza en 1 para cada pedido.
                 orden = 1
-                for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
+    
+                # Creo las solicitudes del día.
+
+                for id_comida, items in por_comida.items(): # p/cada comida del pedido, con la lista de solicitudes de esa comida
 
                     # Calcular cuánto del cupo queda.
                     restantes = max(cupos.get(id_comida, 0) - usados.get((fecha, id_comida), 0), 0)
 
                     for item in items:
+
                         persona_id = item["id_personal"]
-                        clave = (persona_id, sector.id, fecha, id_comida)
+
+                        clave = (persona_id, id_comida)
                         if clave in combinaciones:
                             raise ValueError(f"Solicitud repetida: {clave}")
                         
                         combinaciones.add(clave)
 
                         es_regular = restantes > 0 # Lo recalculo por persona.
+
                         if es_regular:
                             restantes -= 1
 
@@ -418,18 +620,25 @@ class ServicioPedido:
                         )
                         orden += 1
 
-            session.add(pedido)
+                session.add(pedido) # Guardo el pedido del día
+                pedidos_creados.append(pedido)
+
+
             session.flush() # Envía las operaciones pendientes a la base de datos sin confirmar definitivamente la transacción
+
+            # Esta acá pq la creación de pedidos y el consumo del permiso sea pt de la misma transacción
+            ServicioPermisosOperacion().consumir_permiso(permiso)
+
             session.commit() # Confirma los cambios.
 
             current_app.logger.info(
-                "Pedido %s creado por el usuario %s para el sector %s",
-                pedido.id,
+                "Pedidos %s creados por el usuario %s para el sector %s",
+                [pedido.id for pedido in pedidos_creados],
                 usuario_id,
                 sector_id
             )
 
-            return pedido
+            return pedidos_creados
         
         except IntegrityError:
             session.rollback()
@@ -479,7 +688,7 @@ class ServicioPedido:
         return True
 
 
-    def modificar_pedido(self, pedido: Pedido , usuario_id: int , sector_id: int, datos: dict) -> Pedido:
+    def modificar_pedido(self, pedido: Pedido , usuario_id: int , sector_id: int, datos: dict, permiso_token: str = "") -> Pedido:
         """
             Modifica un pedido de comidas existente.
 
@@ -500,6 +709,8 @@ class ServicioPedido:
                 sector_id (int): ID del sector al que pertenece el pedido.
                 datos (dict): Información validada del pedido, incluyendo
                     periodicidad, fechas y solicitudes de comidas.
+                permiso_token (str): Token temporal que acredita que el usuario
+                    inició la operación dentro del horario permitido.
 
             Returns:
                 Pedido: Pedido actualizado con sus solicitudes modificadas.
@@ -513,6 +724,7 @@ class ServicioPedido:
         # datos es lo que viene del json, ya validado por validador_pedido.py
 
         session = db.session # Para tenerlo más a mano.
+
         try:
             usuario = session.get(Usuario, usuario_id)
             if usuario is None:
@@ -534,7 +746,7 @@ class ServicioPedido:
             solicitudes = datos["solicitudes"]
 
             # Los chequeo.
-            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < date.today():
+            if not isinstance(inicio, date) or not isinstance(fin, date) or fin < inicio or inicio < hoy_local():
                 raise ValueError("Fechas inválidas")
 
             if not solicitudes:
@@ -558,11 +770,31 @@ class ServicioPedido:
             # Chequeo que el estado del pedido siga siendo confirmado.
             estado_pedido = self._obtener_estado(pedido.id_estado)
             if estado_pedido is None:
-                raise ValueError("El pedido tiene un estado inválido")
+                raise ValueError("El pedido tiene un estado inválido.")
             
             if estado_pedido.nombre.lower() != 'confirmado':
-                raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados")
-            
+                raise Conflict("Solo se pueden modificar pedidos en estado 'confirmado', que no hayan sido autorizados o rechazados.")
+
+
+            # Compruebo que la operación de modificación fue iniciada dentro del plazo permitido y que el permiso sigue vigente.
+            permiso = ServicioPermisosOperacion().validar_permiso(
+                permiso_token,
+                usuario_id,
+                "modificar",
+                pedido_id=pedido.id
+            )
+
+
+
+            # Etapa 2: Valido fecha única.
+            if inicio != fin: 
+                raise ValueError("Un pedido solo puede corresponder a una fecha.")
+
+            # Etapa 2: Ahora tmp se puede cambiar la fecha del pedido.
+            if inicio != _a_fecha(pedido.fecha_inicio) or fin != _a_fecha(pedido.fecha_fin):
+                raise ValueError("No se puede modificar la fecha de un pedido existente.")
+
+
 
             # Valido personal + chequeo que no haya más pedidos en las fechas nuevas.
             personas = self._chequear_personal(session, solicitudes, sector)
@@ -631,7 +863,7 @@ class ServicioPedido:
             # Creo las nuevas:
             nuevas = set()
 
-            for fecha in self._rango(inicio, fin):
+            for fecha in self._rango(inicio, fin): # Etapa 2: Ahora esto se va a ejecutar solo una vez. 
                 for id_comida, items in por_comida.items(): # pcada comida del pedido, con la lista de solicitudes de esa comida
                     for item in items:
                         clave = (fecha, item["id_personal"], id_comida)
@@ -647,6 +879,28 @@ class ServicioPedido:
             a_eliminar = claves_originales - nuevas
             a_agregar = nuevas - claves_originales
             a_conservar = claves_originales & nuevas
+
+
+            # Una vez que sé cuáles voy a agregar -> tengo que validar que no se estén superponiendo comidas de los mismos residentes con otros sectores.
+            # Esto es para convertir esas solis nuevas al formato que espera la función auxiliar que chequea eso.
+
+            
+            # Convierto los ids de comida a sus nombres.
+            nombres_por_id = {
+                id_comida: nombre
+                for nombre, id_comida in mapa_comidas.items()
+            }
+
+
+            solicitudes_a_agregar = [
+                {
+                    "id_personal": id_personal,
+                    "tipo_comida": nombres_por_id[id_comida]
+                }
+                for fecha, id_personal, id_comida in a_agregar
+            ]
+
+            self._validar_residentes_entre_sectores(session, solicitudes_a_agregar, personas, mapa_comidas, sector_id, inicio, fin)
 
             # Tengo que saber el mayor orden que se usó en cada fecha.
             orden_por_fecha_comida = defaultdict(int) 
@@ -696,11 +950,12 @@ class ServicioPedido:
 
             # Actualizo los datos grales del pedido.
             pedido.id_periodicidad = id_periodicidad
-            pedido.fecha_inicio = inicio
-            pedido.fecha_fin = fin
 
             # Solicitudes finales: 
             finales = defaultdict(list)
+
+
+            # Reorganizo solicitudes finales.
 
             # Primero acomodo las que no cambian (las súper originales)
             for clave in a_conservar:
@@ -729,6 +984,9 @@ class ServicioPedido:
 
             session.flush() # Ejecuta los INSERT;
 
+            ServicioPermisosOperacion().consumir_permiso(permiso)
+
+
             session.commit() # Confirma los cambios.
 
             current_app.logger.info(
@@ -755,22 +1013,32 @@ class ServicioPedido:
             raise
 
 
-    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int):
+    def obtener_pedidos_paginados(self, page: int, sort_by: str, order: str, sector_id: int,
+        fecha_desde: date | None = None, 
+        fecha_hasta: date | None = None, 
+        tipo_comida: int | None = None, 
+        tipo_menu: int | None = None,
+        estado: str | None = None):
         """
             Obtiene un listado paginado de los pedidos de un sector.
 
-            Permite ordenar los resultados por un campo determinado,
-            en sentido ascendente o descendente.
+            Permite filtrar por rango de fechas, tipo de comida,
+            tipo de menú y estado, además de ordenar los resultados.
 
             Args:
                 page (int): Número de página solicitada.
                 sort_by (str): Campo por el cual ordenar los pedidos.
                 order (str): Sentido del ordenamiento ('asc' o 'desc').
                 sector_id (int): ID del sector cuyos pedidos se consultan.
+                fecha_desde (date | None): Fecha inicial del rango.
+                fecha_hasta (date | None): Fecha final del rango.
+                tipo_comida (int | None): ID del tipo de comida.
+                tipo_menu (int | None): ID del tipo de menú.
+                estado (str | None): Nombre del estado.
+
 
             Returns:
-                Paginador: Objeto con los pedidos de la página y los datos
-                    necesarios para la paginación.
+                Paginador: Pedidos de la página y datos de paginación.
 
             Raises:
                 ValueError: Si los parámetros de paginación u ordenamiento son inválidos.
@@ -785,12 +1053,103 @@ class ServicioPedido:
                 raise ValueError("El número de página debe ser mayor o igual a 1.")
 
 
+            # Validar rango de fechas.
+            if fecha_desde is not None and not isinstance(fecha_desde, date):
+                raise ValueError("Fecha desde inválida.")
+
+            if fecha_hasta is not None and not isinstance(fecha_hasta, date):
+                raise ValueError("Fecha hasta inválida.")
+
+            if (
+                fecha_desde is not None
+                and fecha_hasta is not None
+                and fecha_desde > fecha_hasta
+            ):
+                raise ValueError(
+                    "La fecha desde no puede ser posterior a la fecha hasta."
+                )
+
+            # Validar IDs recibidos.
+            if tipo_comida is not None:
+                if type(tipo_comida) is not int or tipo_comida <= 0:
+                    raise ValueError("Tipo de comida inválido.")
+
+            if tipo_menu is not None:
+                if type(tipo_menu) is not int or tipo_menu <= 0:
+                    raise ValueError("Tipo de menú inválido.")
+
+
             # Agarro solo los pedidos del sector.
             query = db.session.query(Pedido).filter(
                 Pedido.id_sector == sector_id,
                 Pedido.borrado_logico.is_(False)
             )
 
+
+            # Filtros por fecha
+            if fecha_desde is not None:
+                query = query.filter(
+                    Pedido.fecha_inicio >= datetime.combine(
+                        fecha_desde,
+                        datetime.min.time()
+                    )
+                )
+
+            if fecha_hasta is not None:
+                query = query.filter(
+                    Pedido.fecha_inicio < datetime.combine(
+                        fecha_hasta + timedelta(days=1),
+                        datetime.min.time()
+                    )
+                )
+
+
+            # Filtros por comida y menú
+            condiciones_solicitud = [
+                Solicitud.borrado_logico.is_(False)
+            ]
+
+            if tipo_comida is not None:
+                condiciones_solicitud.append(
+                    Solicitud.id_tipo_comida == tipo_comida
+                )
+
+            if tipo_menu is not None:
+                condiciones_solicitud.append(
+                    Solicitud.id_menu == tipo_menu
+                )
+
+            # Filtramos por solicitudes solo cuando el usuario
+            # seleccionó al menos uno de estos dos criterios.
+            if tipo_comida is not None or tipo_menu is not None:
+                query = query.filter(
+                    Pedido.solicitudes.any(
+                        and_(*condiciones_solicitud)
+                    )
+                )
+
+            # Filtros por estado
+
+            # Necesitamos unir Estado si filtramos u ordenamos
+            # utilizando el nombre del estado.
+            if estado is not None or sort_by == "estado":
+                query = query.join(
+                    Estado,
+                    Pedido.id_estado == Estado.id
+                )
+
+            if estado is not None:
+                estado = estado.strip().casefold()
+
+                if estado not in ("confirmado", "autorizado", "rechazado"):
+                    raise ValueError("Estado inválido.")
+
+                query = query.filter(
+                    func.lower(Estado.nombre) == estado
+                )
+
+
+            # Ordenamiento.
 
             campos_ordenables = {
                 "fecha_inicio": Pedido.fecha_inicio,
@@ -813,10 +1172,12 @@ class ServicioPedido:
                 query = query.join(Estado, Pedido.id_estado == Estado.id)
 
             if order == "asc":
-                query = query.order_by(campo.asc())
+                query = query.order_by(campo.asc(), Pedido.id.asc())
             else: 
-                query = query.order_by(campo.desc())
+                query = query.order_by(campo.desc(), Pedido.id.desc())
 
+
+            # Pagnación.
             total = query.count()
             items = query.offset((page - 1) * per_page).limit(per_page).all()
 
@@ -874,7 +1235,7 @@ class ServicioPedido:
         return estado
 
 
-    def eliminar_log_pedido(self, pedido: Pedido):
+    def eliminar_log_pedido(self, pedido: Pedido, usuario_id: int, permiso_token: str):
         """
             Elimina lógicamente un pedido que se encuentra en estado confirmado.
 
@@ -883,6 +1244,9 @@ class ServicioPedido:
 
             Args:
                 pedido (Pedido): Pedido que se desea eliminar.
+                usuario_id (int): ID del usuario autenticado.
+                permiso_token (str): Token temporal de autorización
+                    para eliminar el pedido.
 
             Raises:
                 NotFound: Si el pedido ya fue eliminado lógicamente.
@@ -890,6 +1254,14 @@ class ServicioPedido:
                 ValueError: Si no se encuentra el estado asociado al pedido.
         """
         try: 
+
+            pedido = db.session.scalar(select(Pedido).where(Pedido.id == pedido.id).with_for_update())
+
+            if pedido is None:
+                raise NotFound('El pedido no existe.')
+            
+            permiso = ServicioPermisosOperacion().validar_permiso(permiso_token, usuario_id, 'eliminar', pedido_id=pedido.id)
+
             if pedido.borrado_logico:
                 raise NotFound("El pedido ya no existe como recurso activo.")
             
@@ -905,6 +1277,10 @@ class ServicioPedido:
             pedido.borrado_logico = True
             for solicitud in pedido.solicitudes:    # asi liberan la restriccion de unicidad de solicitudes
                 solicitud.borrado_logico = True
+
+            
+            ServicioPermisosOperacion().consumir_permiso(permiso)
+
             db.session.commit()
 
             current_app.logger.info(

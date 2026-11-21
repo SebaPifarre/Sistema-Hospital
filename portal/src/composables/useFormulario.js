@@ -104,7 +104,7 @@ export function useFormulario(iniciales, reglas = {}, { reglasGenerales = [] } =
    * @param {(datos: object) => Promise<*>} accion - recibe una copia de los valores.
    * @returns {Promise<boolean>} true si se envió bien; false si hubo errores para
    *   mostrar en el formulario (o si ya había un envío en curso).
-   * @throws {{status: number, detalle: string, campo: string|null}} los errores que
+   * @throws {{status: number, detalle: string, campo: string|null, errores: string[]|null}} los errores que
    *   no son de un campo (409, 403, 404...), para que la vista recargue si hace
    *   falta. El cliente HTTP ya los mostró en un aviso.
    */

@@ -5,13 +5,30 @@ from src.core.servicios.servicio_menu import ServicioMenu
 from src.core.servicios.servicio_sectores import ServicioSector
 from src.core.servicios.servicio_usuarios import servicio_usuarios
 from src.core.servicios.servicio_solicitudes import ServicioSolicitud
-from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequest
+from werkzeug.exceptions import Conflict, NotFound, UnprocessableEntity, BadRequest, Forbidden
 from datetime import date
+from src.core.utils.hora_local import a_hora_local, hoy_local
+from flask import current_app
 import re
 
 CAMPOS_NECESARIOS = ("personas", "id_tipo_comida", "usuario_que_entrega")
 AUTORIZADO = "autorizado"
 DNI_RE = re.compile(r"^\d{7,8}$")
+
+
+def con_personas_afectadas(error, afectadas):
+    """
+    Adjunta a un error las personas afectadas, para que la API las informe una por una.
+
+    Args:
+        error (HTTPException): El error que se va a lanzar (400 o 409).
+        afectadas (list[dict]): Una entrada {"person_id", "mensaje"} por cada persona con problemas.
+
+    Returns:
+        HTTPException: El mismo error, con el atributo personas_afectadas.
+    """
+    error.personas_afectadas = afectadas
+    return error
 
 
 class validador_entrega:
@@ -32,6 +49,26 @@ class validador_entrega:
         if not servicio_entregas.existe_entrega(id_entrega):
             raise NotFound(f"No existe la entrega con id {id_entrega}")
 
+    def validar_anulable(entrega, usuario):
+        """
+        Valida que una entrega se pueda anular.
+
+        Solo la puede anular quien la registró, el mismo día y mientras no esté anulada.
+
+        Args:
+            entrega (Entrega): La entrega que se quiere anular.
+            usuario (Usuario): El usuario que pide anularla.
+
+        Raises:
+            Forbidden: Si la entrega la registró otro usuario.
+            Conflict: Si ya estaba anulada o si no es de hoy.
+        """
+        if entrega.usuario_que_entrega != usuario.id:
+            raise Forbidden("Solo quien registró la entrega puede anularla.")
+        if entrega.anulada:
+            raise Conflict("La entrega ya fue anulada.")
+        if a_hora_local(entrega.created_at).date() != hoy_local():
+            raise Conflict("Solo se pueden anular las entregas de hoy.")
 
     def validar_campos(datos:dict):
         """
@@ -57,6 +94,9 @@ class validador_entrega:
                 or not all(isinstance(p, int) and not isinstance(p, bool) for p in personas)
                 or len(set(personas)) != len(personas)):
             raise UnprocessableEntity(["error: las personas deben ser una lista de ids enteros sin repetidos"])
+        maximo = current_app.config.get("MAX_PERSONAS_POR_ENTREGA", 20)
+        if len(personas) > maximo:
+            raise BadRequest(f"error: una entrega puede incluir hasta {maximo} personas")
         for persona_id in datos["personas"]:
             if ServicioPersonal.get_personal_by_id(persona_id) is None:
                 errores.append(f"error: no existe el personal con id {persona_id} (solicitud de retiro)")
@@ -136,17 +176,18 @@ class validador_entrega:
         """
         personas = datos["personas"]
         errores=[]
+        afectadas = []
         # el tipo de comida es el mismo para toda la entrega: lo busco una sola vez
         tipo_comida = ServicioTipoComida.get_tipo_de_comida_by_id(datos["id_tipo_comida"]).tipo
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             # chequeo que exista y este autorizada
             if solicitud is None or (solicitud.estado.nombre.lower()!=AUTORIZADO):
-                errores.append(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada para {tipo_comida}. "
-                    )
+                mensaje = f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} no tiene una solicitud autorizada para {tipo_comida}. "
+                errores.append(mensaje)
+                afectadas.append({"person_id": persona_id, "mensaje": mensaje.strip()})
         if(len(errores) > 0):
-            raise BadRequest(errores)
+            raise con_personas_afectadas(BadRequest(errores), afectadas)
         
     def validar_no_entregadas(datos):
         """
@@ -164,11 +205,12 @@ class validador_entrega:
         """
         personas = datos["personas"]
         errores = []
+        afectadas = []
         for persona_id in personas:
             solicitud = ServicioSolicitud.obtener_solicitud_filtrada(persona_id,datos)
             if solicitud.id_entrega is not None:
-                errores.append(
-                    f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
-                    )
+                mensaje = f"error: la persona {ServicioPersonal.get_personal_by_id(persona_id).dni} ya retiró su comida para {solicitud.tipo_comida.tipo}. "
+                errores.append(mensaje)
+                afectadas.append({"person_id": persona_id, "mensaje": mensaje.strip()})
         if(len(errores) > 0):
-            raise Conflict(errores)
+            raise con_personas_afectadas(Conflict(errores), afectadas)
