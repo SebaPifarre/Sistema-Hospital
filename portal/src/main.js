@@ -15,7 +15,31 @@ app.use(router)
 
 app.mount('#app')
 
-useConfiguracionStore(pinia).cargar().catch(() => {
-  // El cliente HTTP ya informa el error; la aplicación puede funcionar
-  // y volver a intentar cargar la configuración desde una vista.
-})
+const configuracion = useConfiguracionStore(pinia)
+let consultaEnCurso = false
+
+async function consultarMantenimiento() {
+  if (consultaEnCurso) return
+
+  consultaEnCurso = true
+  try {
+    await configuracion.cargar({ actualizar: true })
+    const estado = configuracion.valores
+    const rutaActual = router.currentRoute.value
+
+    if (estado?.mantenimiento_activo && rutaActual.name !== 'mantenimiento') {
+      await router.replace({
+        name: 'mantenimiento',
+        query: { mensaje: estado.mensaje_mantenimiento },
+      })
+    }
+  } catch {
+    // Si la API no responde, se conserva la pantalla actual y se vuelve a intentar.
+  } finally {
+    consultaEnCurso = false
+  }
+}
+
+// Consulta al iniciar y luego periódicamente, incluso si el usuario no navega.
+consultarMantenimiento()
+window.setInterval(consultarMantenimiento, 30_000)
