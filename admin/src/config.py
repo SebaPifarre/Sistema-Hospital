@@ -1,24 +1,15 @@
 from datetime import timedelta
 import os
-from cachelib.file import FileSystemCache
 from dotenv import load_dotenv
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'mysecretkey')
     TESTING = False
-    SESSION_TYPE = 'cachelib'
-
-    SESSION_PERMANENT = True
-
     PERMANENT_SESSION_LIFETIME = timedelta(hours=1)
 
     SESSION_COOKIE_HTTPONLY = True
 
     SESSION_COOKIE_SAMESITE = 'Lax'
-
-    SESSION_CACHELIB = FileSystemCache(cache_dir='flask_session', threshold=500)
-
-    SESSION_USE_SIGNER = True
 
     # cantidad máxima de personas en una misma entrega (configurable por variable de entorno)
     MAX_PERSONAS_POR_ENTREGA = int(os.environ.get('MAX_PERSONAS_POR_ENTREGA', 20))
@@ -82,9 +73,11 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     JWT_COOKIE_SECURE = True    # en produccion la cookie del JWT solo viaja por HTTPS
+    SESSION_COOKIE_SECURE = True
 
     SQLALCHEMY_ENGINES = {
-        'default': os.environ.get('DATABASE_URL')
+        # pre_ping: Neon se suspende sin uso y corta las conexiones que quedaron abiertas
+        'default': {'url': os.environ.get('DATABASE_URL'), 'pool_pre_ping': True}
     }
 
 class TestingConfig(Config):

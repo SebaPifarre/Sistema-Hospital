@@ -9,7 +9,7 @@ from src.core.validaciones.validador_login import validar_credenciales, usuario_
 import logging
 
 """
-Autenticación de la app privada usando flask-session.
+Autenticación de la app privada usando la sesión de Flask (cookie firmada).
 Solo los administradores pueden usar la app privada.
 Define el login y logout junto con los decoradores de login_requerido y requiere_permiso.
 """
@@ -123,6 +123,7 @@ def authenticate():
         return redirect(url_for('auth.login'))
 
     session.clear()
+    session.permanent = True    # se renueva con cada request y vence a la hora sin uso
     session['user_id'] = user.id
     session['nombre'] = user.nombre
     session['apellido'] = user.apellido

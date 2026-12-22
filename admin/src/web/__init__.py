@@ -1,6 +1,5 @@
 from flask import Flask
 from flask import render_template
-from flask_session import Session
 from flask_cors import CORS
 from src.web.handlers import error
 from src.core import database
@@ -11,10 +10,10 @@ from src.web.controllers.auth import auth_bp, login_requerido
 from src.config import config
 from src.core.logs import configurar_logs
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
-server_session = Session()
 from src.config import config
 from src.web.api.init import api_bp
 from src.web.api.auth import jwt
@@ -24,6 +23,11 @@ from src.web.controllers.menus import bp as menus_bp
 from src.web.controllers.configuraciones import bp as config_bp
 
 def create_app(env='development', static_folder="../../static"):
+    # la sesión viaja en una cookie firmada con SECRET_KEY: con la clave por defecto, que es pública,
+    # cualquiera podría armarse una sesión de administrador
+    if env == 'production' and not os.environ.get('SECRET_KEY'):
+        raise RuntimeError("Falta definir la variable de entorno SECRET_KEY")
+
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(config[env])
@@ -31,7 +35,6 @@ def create_app(env='development', static_folder="../../static"):
     configurar_logs()
 
     database.init_app(app)
-    server_session.init_app(app)
     jwt.init_app(app)   # JWT de la API
     # el portal (otro dominio en producción) puede llamar a /api mandando las cookies de la sesión.
     # Solo los orígenes de CORS_ORIGINS; el panel de administración no se expone
@@ -42,16 +45,19 @@ def create_app(env='development', static_folder="../../static"):
         allow_headers=["Content-Type", "X-CSRF-TOKEN", "X-Pedido-Permiso"],
     )
 
-    with app.app_context():   # Esto es para probar el deploy
-        try:
-            database.init_db()
-            logger.info("Base de datos lista (esquema y datos iniciales verificados)")
-        except ProgrammingError:   # esquema de la bd desactualizado: se deja arrancar para poder correr 'flask reset-db'
-            db.session.rollback()
-            database.reset_db()
-            # Cuando pusheemos a producción vamos a tener problemas con que la db remota no respeta
-            # el modelo actual, vamos a tener que hacer reset-db acá para actualizar el esquema
-            logger.warning("El esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
+    # en producción la base se carga a mano con 'flask reset-db': en Vercel la app arranca muchas
+    # veces y este bloque puede borrar los datos
+    if env != 'production':
+        with app.app_context():   # Esto es para probar el deploy
+            try:
+                database.init_db()
+                logger.info("Base de datos lista (esquema y datos iniciales verificados)")
+            except ProgrammingError:   # esquema de la bd desactualizado: se deja arrancar para poder correr 'flask reset-db'
+                db.session.rollback()
+                database.reset_db()
+                # Cuando pusheemos a producción vamos a tener problemas con que la db remota no respeta
+                # el modelo actual, vamos a tener que hacer reset-db acá para actualizar el esquema
+                logger.warning("El esquema de la base de datos esta desactualizado, corre 'flask reset-db'")
 
     @app.route('/')
     @login_requerido

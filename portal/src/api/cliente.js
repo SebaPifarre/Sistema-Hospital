@@ -2,8 +2,8 @@
  * Cliente HTTP único del portal: todas las llamadas a la API pasan por acá.
  *
  * La URL base sale de la variable de entorno VITE_API_URL: en desarrollo "/api", que
- * la reenvía el proxy de Vite; en producción la URL completa de la API, que está en
- * otro dominio (Flask responde con CORS). La sesión viaja en una cookie HttpOnly que
+ * la reenvía el proxy de Vite; en producción también "/api", que Vercel reenvía al
+ * backend (vercel.json). La sesión viaja en una cookie HttpOnly que
  * el navegador manda solo; JavaScript no puede leer el token. El token CSRF de la
  * sesión lo devuelve /api/auth/me, se guarda en el store de auth y se manda en el
  * header X-CSRF-TOKEN en los métodos que modifican datos.
