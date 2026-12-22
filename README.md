@@ -1,6 +1,8 @@
 # Grupo 27
 ### Emilio Jauregui Lorda, Álvaro Francisco Aufmuth, Catalina Brochero, Sebastián Pifarre, Julieta Murias
 
+**App publicada:** [portal del personal](https://sistema-hospital-portal.vercel.app) · [panel de administración](https://sistema-hospital-admin.vercel.app)
+
 ## Índice del README:
 - [Descripción general](#descripción-general)
 - [Tecnologías y arquitectura](#tecnologías-y-arquitectura)
