@@ -53,6 +53,7 @@
   - [Resúmenes: condición y evolución (Etapa 2)](#resúmenes-condición-y-evolución-etapa-2)
 
 - [Instalación y ejecución](#instalación-y-ejecución)
+- [Despliegue en Vercel y Neon](#despliegue-en-vercel-y-neon)
 - [Entorno de desarrollo con Docker](#entorno-de-desarrollo-con-docker)
 
 ## Descripción general
@@ -66,7 +67,7 @@ La **aplicación privada** está hecha con Flask y plantillas Jinja para adminis
 ## Tecnologías y arquitectura
 
 - **Backend**: Python, Flask, SQLAlchemy mediante flask-sqlalchemy-lite, PostgreSQL y psycopg.
-- **Interfaz privada**: Jinja, HTML/CSS, sesiones del lado del servidor con Flask-Session/Cachelib.
+- **Interfaz privada**: Jinja, HTML/CSS, sesiones de Flask en una cookie firmada.
 - **Seguridad**: bcrypt para comprobar contraseñas, permisos por rol, y tokens firmados con itsdangerous para la API.
 - **Entorno**: Docker Compose (backend, bd, pgadmin) y Poetry para dependencias.
 
@@ -86,6 +87,7 @@ El siguiente inventario incluye los archivos del proyecto.
 | `admin/Dockerfile` | Imagen Python 3.14 con Poetry y arranque de Flask. |
 | `admin/README.md` | Archivo introductorio del paquete backend. |
 | `admin/main.py` | Punto de entrada para ejecutar la aplicación Flask localmente. |
+| `admin/wsgi.py` | Punto de entrada en producción (Vercel). |
 | `admin/poetry.lock` | Versiones resueltas de las dependencias. |
 | `admin/poetry.toml` | Preferencias locales de Poetry. |
 | `admin/pyproject.toml` | Metadatos del paquete y dependencias Python. |
@@ -257,7 +259,7 @@ Cada usuario referencia un rol; `roles.py`, `permissions.py` y `role_permissions
 
 ### Módulo 4 — Login y sesiones
 
-`GET /auth/login/` muestra `auth/login.html`; `POST /auth/authenticate` recibe email/contraseña y `check_user` compara con bcrypt el hash de la base. Si son válidos y el usuario está activo se limpia la sesión y se guardan `user_id`, `nombre`, `apellido`, luego se redirige al inicio. `GET /auth/perfil/` muestra el perfil; `POST /auth/logout` limpia la sesión. Flask-Session almacena la sesión en Cachelib, con duración configurada de una hora.
+`GET /auth/login/` muestra `auth/login.html`; `POST /auth/authenticate` recibe email/contraseña y `check_user` compara con bcrypt el hash de la base. Si son válidos y el usuario está activo se limpia la sesión y se guardan `user_id`, `nombre`, `apellido`, luego se redirige al inicio. `GET /auth/perfil/` muestra el perfil; `POST /auth/logout` limpia la sesión. La sesión viaja en una cookie firmada con `SECRET_KEY` y vence a la hora sin uso.
 
 ### Módulo 5 — Sectores
 
@@ -944,6 +946,17 @@ Requisitos
 - Puertos locales 5000, 5432 y 5050 disponibles.
 Desde la raíz del repositorio: `docker compose up --build`
 
+
+## Despliegue en Vercel y Neon
+
+Son dos proyectos de Vercel creados desde el mismo repositorio, más una base PostgreSQL en Neon. Cada push a `main` despliega los dos.
+
+1. **Base:** crear un proyecto en Neon y copiar la cadena de conexión directa (sin *connection pooling*).
+2. **Backend:** proyecto de Vercel `sistema-hospital-admin` con *Root Directory* `admin` y las variables `DATABASE_URL` (la de Neon), `SECRET_KEY` y `JWT_SECRET_KEY` (dos claves largas y aleatorias distintas).
+3. **Portal:** otro proyecto con *Root Directory* `portal`. Si el backend quedó con otro dominio, corregirlo en `portal/vercel.json`.
+4. **Google:** agregar el dominio del portal a los orígenes autorizados del Client ID en Google Cloud Console.
+5. **Cargar la base**, una sola vez, desde `admin/` con `DATABASE_URL` y `SECRET_KEY` definidas en la terminal: `flask --app wsgi reset-db`. **Borra todos los datos** y carga los de prueba. En producción la app no crea ni modifica tablas al arrancar: si cambian los modelos hay que repetir este paso o modificar las tablas a mano.
+6. **Contraseñas:** las de los usuarios de prueba están en el código, que es público. Cambiar las de los administradores apenas se carga la base.
 
 ## Entorno de desarrollo con Docker
 

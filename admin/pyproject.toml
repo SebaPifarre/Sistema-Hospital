@@ -12,8 +12,6 @@ dependencies = [
     "flask-sqlalchemy-lite (>=0.2.1,<0.3.0)",
     "psycopg[binary] (>=3.3.6,<4.0.0)",
     "python-dotenv (>=1.2.3,<2.0.0)",
-    "cachelib (>=0.17.0,<0.18.0)",
-    "flask-session (>=0.8.0,<0.9.0)",
     "sqlalchemy (>=2.1.3,<3.0.0)",
     "bcrypt (>=5.0.0,<6.0.0)",
     "marshmallow (>=4.3.1,<5.0.0)",
@@ -22,6 +20,9 @@ dependencies = [
     "requests (>=2.34.2,<3.0.0)",
     "flask-cors (>=6.0.0,<7.0.0) ; python_version >= \"3.12\" and python_version < \"4\""
 ]
+
+[tool.vercel]
+entrypoint = "wsgi:app"
 
 [tool.poetry]
 packages = [{include = "web", from = "src"}]
